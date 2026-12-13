@@ -149,28 +149,31 @@ jobs:
 
       - name: Build & Push API Image
         if: steps.filter.outputs.build_api == 'true'
+        env:
+          DOCKER_BUILDKIT: "1"
         run: |
           TAG="ghcr.io/nst-sdc/nst-api:${{ steps.vars.outputs.target_sha }}"
           echo "Building API image: ${TAG}"
-          docker builder prune -f --filter "until=1h" || true
           docker build -f docker/Dockerfile.api -t "${TAG}" .
           docker push "${TAG}"
 
       - name: Build & Push Worker Image
         if: steps.filter.outputs.build_worker == 'true'
+        env:
+          DOCKER_BUILDKIT: "1"
         run: |
           TAG="ghcr.io/nst-sdc/nst-worker:${{ steps.vars.outputs.target_sha }}"
           echo "Building Worker image: ${TAG}"
-          docker builder prune -f --filter "until=1h" || true
           docker build -f docker/Dockerfile.worker -t "${TAG}" .
           docker push "${TAG}"
 
       - name: Build & Push Dashboard Image
         if: steps.filter.outputs.build_dashboard == 'true'
+        env:
+          DOCKER_BUILDKIT: "1"
         run: |
           TAG="ghcr.io/nst-sdc/nst-dashboard:${{ steps.vars.outputs.target_sha }}"
           echo "Building Dashboard image: ${TAG}"
-          docker builder prune -f --filter "until=1h" || true
           docker build -f docker/Dockerfile.dashboard -t "${TAG}" .
           docker push "${TAG}"
 
@@ -247,6 +250,11 @@ jobs:
           else
             echo "::error title=CD Deployment Failed::One or more deployment steps failed or timed out. Review annotations and step summary for component-level details."
           fi
+
+      - name: Prune Stale Docker Build Cache
+        if: always()
+        run: |
+          docker builder prune -f --keep-storage=10GB --filter "until=24h" || true
 
   update-mobile:
     name: Mobile Over-The-Air (OTA) Production Update
