@@ -2,620 +2,309 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useClubs } from '../../../../../hooks/useClubs';
+import { Search, X, Users, ArrowUpRight, RefreshCw, Compass } from 'lucide-react';
+import { useClubs, type ClubListItem } from '../../../../../hooks/useClubs';
 import { useDebounce } from '../../../../../hooks/useDebounce';
+import { Skeleton } from '../../../../../components/ui/Skeleton';
 
-const clubsStyles = `
+const CLUB_GRADIENTS = [
+  'from-[#1E3A8A] via-[#274690] to-[#3B5998]',
+  'from-[#134E4A] via-[#115E59] to-[#2B8A82]',
+  'from-[#4C1D95] via-[#5B21B6] to-[#7C3AED]',
+  'from-[#9A3412] via-[#B45309] to-[#D97706]',
+  'from-[#1E293B] via-[#334155] to-[#475569]',
+  'from-[#14532D] via-[#166534] to-[#2E7D4F]',
+];
 
-  :root {
-    --bg-black: #050505;
-    --bg-paper-white: #F5F5F2;
-    --bg-dark-card: #0d0e12;
-    --electric-blue: #0057FF;
-    --electric-blue-dark: #0042c7;
-    --acid-green: #C8FF00;
-    --warm-red: #FF3B30;
-    --font-display: 'Syne', 'Outfit', sans-serif;
-    --font-body: 'Inter', sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
+function formatNumber(num: number) {
+  if (num >= 1000) {
+    return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
   }
+  return new Intl.NumberFormat('en-US').format(num);
+}
 
-  .clubs-page {
-    width: 100%;
-    min-height: 100vh;
-    background-color: var(--bg-black);
-    color: var(--bg-paper-white);
-    font-family: var(--font-body);
-    position: relative;
-    overflow-x: hidden;
-  }
+function getInitials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 3)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
+}
 
-  .clubs-inner {
-    max-width: 1320px;
-    margin: 0 auto;
-    padding: 60px 32px 100px 32px;
-  }
+function ClubCard({
+  club,
+  index,
+  onOpen,
+}: {
+  club: ClubListItem;
+  index: number;
+  onOpen: (id: string) => void;
+}) {
+  const [failedBannerUrl, setFailedBannerUrl] = useState<string | null>(null);
+  const bannerUrl =
+    typeof club.banner_url === 'string' && club.banner_url.trim()
+      ? club.banner_url.trim()
+      : null;
 
-  /* ── Texture & Noise ── */
-  .collage-noise-overlay {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-    opacity: 0.35;
-    background-image: radial-gradient(rgba(245, 245, 242, 0.08) 1px, transparent 1px);
-    background-size: 24px 24px;
-  }
+  const imgFailed = Boolean(bannerUrl && failedBannerUrl === bannerUrl);
+  const showImage = Boolean(bannerUrl && !imgFailed);
+  const gradientClass = CLUB_GRADIENTS[index % CLUB_GRADIENTS.length];
+  const description = typeof club.description === 'string' && club.description.trim() ? club.description.trim() : null;
 
-  /* ── Micro Annotations ── */
-  .c-micro {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    color: #a0a4b8;
-  }
-  .c-micro-blue { color: var(--electric-blue); }
-  .c-micro-green { color: var(--acid-green); }
+  return (
+    <article
+      onClick={() => onOpen(club.id)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpen(club.id);
+        }
+      }}
+      tabIndex={0}
+      role="button"
+      aria-label={`View ${club.name}`}
+      className="group flex flex-col rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#111625] overflow-hidden shadow-[0_4px_20px_rgba(15,23,42,0.05)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.35)] hover:shadow-[0_16px_38px_rgba(15,23,42,0.12)] dark:hover:shadow-[0_16px_38px_rgba(0,87,255,0.16)] hover:border-[#0057FF]/35 dark:hover:border-[#7AA2FF]/40 hover:-translate-y-1 transition-all duration-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0057FF]"
+    >
+      {/* Banner Header */}
+      <div className="relative h-44 w-full overflow-hidden bg-slate-900">
+        {showImage ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={bannerUrl!}
+              alt={`${club.name} banner`}
+              loading="lazy"
+              decoding="async"
+              onError={() => setFailedBannerUrl(bannerUrl)}
+              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-black/25" />
+          </>
+        ) : (
+          <div
+            className={`relative w-full h-full bg-gradient-to-br ${gradientClass} p-5 flex flex-col items-center justify-center text-white overflow-hidden`}
+          >
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none opacity-25 flex items-center justify-center"
+            >
+              <div className="w-40 h-40 rounded-full border border-white/40 transition-transform duration-500 group-hover:scale-110" />
+              <div className="absolute w-60 h-60 rounded-full border border-white/25" />
+            </div>
+            <span className="relative z-10 font-display font-extrabold text-3xl sm:text-4xl tracking-tight">
+              {getInitials(club.name)}
+            </span>
+            <span className="relative z-10 font-mono text-[10px] font-semibold tracking-[0.16em] uppercase text-white/75 mt-1.5">
+              NST CHAPTER
+            </span>
+          </div>
+        )}
+      </div>
 
-  /* ── Display Typography ── */
-  .c-hero-title {
-    font-family: var(--font-display);
-    font-size: clamp(52px, 8.5vw, 120px);
-    font-weight: 900;
-    line-height: 0.88;
-    letter-spacing: -2px;
-    text-transform: uppercase;
-    color: var(--bg-paper-white);
-  }
+      {/* Body */}
+      <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+        <div>
+          <div className="flex items-center justify-between gap-2 mb-2.5">
+            <span className="font-mono text-[10px] font-bold tracking-[0.12em] uppercase text-[#0057FF] dark:text-[#7AA2FF]">
+              STUDENT CHAPTER
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-[#334155] border border-slate-200 dark:bg-white/10 dark:text-[#CBD5E1] dark:border-white/15">
+              <Users className="w-3 h-3" />
+              {formatNumber(club.member_count)} {club.member_count === 1 ? 'member' : 'members'}
+            </span>
+          </div>
 
-  .c-header {
-    border-bottom: 3px solid var(--bg-paper-white);
-    padding-bottom: 32px;
-    margin-bottom: 40px;
-    position: relative;
-  }
+          <h2 className="font-display font-bold text-lg text-[#0F172A] dark:text-white leading-snug mb-2 group-hover:text-[#0057FF] dark:group-hover:text-[#93B4FF] transition-colors line-clamp-2">
+            {club.name}
+          </h2>
 
-  .c-watermark {
-    position: absolute;
-    top: -20px;
-    right: 0;
-    font-family: var(--font-display);
-    font-size: clamp(70px, 12vw, 160px);
-    font-weight: 900;
-    color: rgba(245, 245, 242, 0.03);
-    text-transform: uppercase;
-    pointer-events: none;
-    user-select: none;
-    line-height: 0.8;
-  }
+          {description && (
+            <p className="text-[13px] text-[#475467] dark:text-[#94A3B8] leading-relaxed line-clamp-2">
+              {description}
+            </p>
+          )}
+        </div>
 
-  /* ── Search Bar ── */
-  .c-search-bar {
-    width: 100%;
-    height: 60px;
-    background: var(--bg-dark-card);
-    border: 3px solid #fff;
-    padding: 0 24px;
-    color: #fff;
-    font-family: var(--font-mono);
-    font-size: 16px;
-    outline: none;
-    display: block;
-    margin-bottom: 36px;
-    border-radius: 0 !important;
-  }
-  .c-search-bar::placeholder {
-    color: #a0a4b8;
-  }
-
-  /* ── Meta Row ── */
-  .c-meta-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 1px solid rgba(245,245,242,0.2);
-    padding-bottom: 16px;
-    margin-bottom: 44px;
-  }
-
-  /* ── Clubs Poster Grid ── */
-  .c-poster-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-    gap: 40px;
-  }
-
-  .c-poster-card {
-    background: var(--bg-paper-white);
-    color: var(--bg-black);
-    border: 3px solid #000000;
-    padding: 20px;
-    box-shadow: 10px 10px 0px #000000;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    transition: transform 0.2s, box-shadow 0.2s;
-    cursor: pointer;
-    position: relative;
-    text-decoration: none;
-    border-radius: 0 !important;
-  }
-
-  .c-poster-card:hover {
-    transform: translate(-4px, -4px) rotate(-0.5deg);
-    box-shadow: 14px 14px 0px #000000;
-  }
-
-  .c-poster-card:nth-child(even) {
-    transform: rotate(1deg);
-  }
-
-  .c-poster-card:nth-child(even):hover {
-    transform: translate(-4px, -4px) rotate(0.5deg);
-  }
-
-  .c-poster-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 2px solid #000;
-    padding-bottom: 10px;
-    margin-bottom: 14px;
-  }
-
-  .c-member-badge {
-    background: #000;
-    color: #fff;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    padding: 4px 10px;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-  }
-
-  .c-banner-frame {
-    width: 100%;
-    height: 180px;
-    background: #111;
-    border: 2px solid #000;
-    margin-bottom: 16px;
-    position: relative;
-    overflow: hidden;
-  }
-
-  .c-banner-img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    filter: contrast(125%) grayscale(60%);
-    transition: filter 0.3s;
-  }
-
-  .c-poster-card:hover .c-banner-img {
-    filter: contrast(110%) grayscale(0%);
-  }
-
-  .c-banner-placeholder {
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(135deg, #0d0e12 0%, #161b26 50%, #002570 100%);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    overflow: hidden;
-  }
-
-  .c-banner-placeholder::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background-image: radial-gradient(rgba(0,87,255,0.2) 1px, transparent 1px);
-    background-size: 16px 16px;
-  }
-
-  .c-banner-initials {
-    font-family: var(--font-display);
-    font-size: 64px;
-    font-weight: 900;
-    color: rgba(255,255,255,0.1);
-    text-transform: uppercase;
-    letter-spacing: -2px;
-    z-index: 1;
-    line-height: 1;
-  }
-
-  .c-poster-title {
-    font-family: var(--font-display);
-    font-size: 24px;
-    font-weight: 900;
-    line-height: 1.05;
-    text-transform: uppercase;
-    color: #000;
-    margin-bottom: 10px;
-    letter-spacing: -0.5px;
-    word-break: break-word;
-  }
-
-  .c-poster-desc {
-    font-family: var(--font-body);
-    font-size: 13px;
-    color: #333;
-    line-height: 1.5;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    margin-bottom: 20px;
-    min-height: 38px;
-  }
-
-  .c-poster-footer {
-    border-top: 2px dashed #000;
-    padding-top: 12px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: auto;
-  }
-
-  .c-poster-btn {
-    background: var(--electric-blue);
-    color: #ffffff;
-    border: 2px solid #000;
-    padding: 7px 16px;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    cursor: pointer;
-    box-shadow: 2px 2px 0px #000;
-  }
-
-  /* ── Empty & Error States ── */
-  .c-empty-poster {
-    border: 3px solid var(--bg-paper-white);
-    background: var(--bg-dark-card);
-    padding: 60px 40px;
-    position: relative;
-    overflow: hidden;
-    box-shadow: 12px 12px 0px var(--electric-blue);
-    border-radius: 0 !important;
-  }
-
-  .c-empty-watermark {
-    position: absolute;
-    bottom: -20px;
-    right: -20px;
-    font-family: var(--font-display);
-    font-size: 140px;
-    font-weight: 900;
-    color: rgba(245, 245, 242, 0.04);
-    pointer-events: none;
-    user-select: none;
-  }
-
-  .c-action-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 12px;
-    background: var(--electric-blue);
-    color: #ffffff;
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    padding: 14px 28px;
-    border: 2px solid var(--bg-paper-white);
-    cursor: pointer;
-    box-shadow: 4px 4px 0px #ffffff;
-    transition: transform 0.15s, box-shadow 0.15s;
-    border-radius: 0 !important;
-  }
-  .c-action-btn:hover {
-    transform: translate(-2px, -2px);
-    box-shadow: 6px 6px 0px #ffffff;
-  }
-
-  /* ── Skeletons ── */
-  .c-skeleton-card {
-    background: var(--bg-dark-card);
-    border: 3px solid rgba(255,255,255,0.15);
-    padding: 20px;
-    height: 380px;
-    display: flex;
-    flex-direction: column;
-    box-shadow: 8px 8px 0px rgba(255,255,255,0.05);
-    animation: cPulse 1.5s ease-in-out infinite;
-  }
-  @keyframes cPulse {
-    0%, 100% { opacity: 0.4; }
-    50% { opacity: 0.85; }
-  }
-
-  @media (max-width: 768px) {
-    .clubs-inner { padding: 40px 16px 80px 16px; }
-    .c-poster-grid { grid-template-columns: 1fr; }
-    .c-poster-card:nth-child(even) { transform: none; }
-  }
-
-  /* ==========================================================================
-     LIGHT THEME OVERRIDES (Scoped to html.light)
-     ========================================================================== */
-  html.light .clubs-page {
-    background-color: #FFFFFF;
-    color: #050505;
-  }
-
-  html.light .collage-noise-overlay {
-    opacity: 0.12;
-    background-image: radial-gradient(rgba(0, 0, 0, 0.08) 1px, transparent 1px);
-  }
-
-  html.light .c-hero-title {
-    color: #050505;
-  }
-
-  html.light .c-header {
-    border-bottom: 3px solid #000000;
-  }
-
-  html.light .c-watermark {
-    color: rgba(0, 0, 0, 0.04);
-  }
-
-  html.light .c-header p {
-    color: #555566 !important;
-  }
-
-  html.light .c-search-bar {
-    background: #FFFFFF;
-    border: 3px solid #000000;
-    color: #050505;
-    box-shadow: 6px 6px 0px #000000;
-  }
-
-  html.light .c-search-bar::placeholder {
-    color: #777788;
-  }
-
-  html.light .c-meta-row {
-    border-bottom-color: rgba(0, 0, 0, 0.15);
-  }
-
-  html.light .c-empty-poster {
-    background: #FFFFFF;
-    border: 3px solid #000000;
-    box-shadow: 12px 12px 0px var(--electric-blue);
-  }
-
-  html.light .c-empty-poster h2 {
-    color: #050505 !important;
-  }
-
-  html.light .c-empty-poster p {
-    color: #555566 !important;
-  }
-
-  html.light .c-empty-watermark {
-    color: rgba(0, 0, 0, 0.04);
-  }
-
-  html.light .c-action-btn {
-    border: 2px solid #000000;
-    box-shadow: 4px 4px 0px #000000;
-  }
-
-  html.light .c-action-btn:hover {
-    box-shadow: 6px 6px 0px #000000;
-  }
-
-  html.light .c-skeleton-card {
-    background: #F5F5F2;
-    border-color: rgba(0, 0, 0, 0.15);
-  }
-`;
+        {/* Footer */}
+        <div className="pt-3.5 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-3 text-xs">
+          <span className="font-mono text-[11px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+            Active community
+          </span>
+          <span className="inline-flex items-center gap-1 font-semibold text-[#0057FF] dark:text-[#93B4FF] group-hover:underline">
+            View club <ArrowUpRight className="w-3.5 h-3.5" />
+          </span>
+        </div>
+      </div>
+    </article>
+  );
+}
 
 export default function CampusClubsPage() {
   const router = useRouter();
   const [searchTerm, setSearchTerm] = useState('');
-  const [debouncedSearch] = useDebounce(searchTerm, 300);
+  const [debouncedSearch] = useDebounce(searchTerm.trim(), 300);
 
   const { data: clubsResponse, isLoading, isError, refetch } = useClubs(debouncedSearch);
-
-  const formatNumber = (num: number) => {
-    if (num >= 1000) {
-      return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
-    }
-    return new Intl.NumberFormat('en-US').format(num);
-  };
-
-  const getInitials = (name: string) => {
-    return name
-      .split(' ')
-      .slice(0, 3)
-      .map(part => part[0])
-      .join('')
-      .toUpperCase();
-  };
-
-  const renderLoadingState = () => (
-    <div className="c-poster-grid">
-      {[1, 2, 3, 4, 5, 6].map(i => (
-        <div key={i} className="c-skeleton-card">
-          <div style={{ height: '20px', background: 'rgba(255,255,255,0.1)', width: '50%', marginBottom: '14px' }} />
-          <div style={{ height: '180px', background: 'rgba(255,255,255,0.08)', marginBottom: '16px' }} />
-          <div style={{ height: '28px', background: 'rgba(255,255,255,0.12)', width: '80%', marginBottom: '10px' }} />
-          <div style={{ height: '16px', background: 'rgba(255,255,255,0.06)', width: '100%', marginBottom: '6px' }} />
-          <div style={{ height: '16px', background: 'rgba(255,255,255,0.06)', width: '70%', marginTop: 'auto' }} />
-        </div>
-      ))}
-    </div>
-  );
-
-  const renderEmptyState = () => (
-    <div className="c-empty-poster">
-      <div className="c-empty-watermark">CLUBS</div>
-      <div className="c-micro c-micro-blue" style={{ marginBottom: '12px' }}>
-        DIRECTORY QUERY // ZERO MATCHES
-      </div>
-      <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(36px, 5vw, 60px)', fontWeight: 900, textTransform: 'uppercase', lineHeight: 0.95, marginBottom: '16px' }}>
-        NO CLUBS<br />FOUND.
-      </h2>
-      <p style={{ fontFamily: 'var(--font-body)', fontSize: '16px', color: '#a0a4b8', marginBottom: '32px', maxWidth: '520px', lineHeight: 1.6 }}>
-        Try searching with different keywords, tech stacks, or explore upcoming campus sessions.
-      </p>
-      {searchTerm && (
-        <button onClick={() => setSearchTerm('')} className="c-action-btn">
-          RESET SEARCH FILTER ↺
-        </button>
-      )}
-    </div>
-  );
-
-  const renderErrorState = () => (
-    <div className="c-empty-poster">
-      <div className="c-empty-watermark">ERROR</div>
-      <div className="c-micro" style={{ color: 'var(--warm-red)', marginBottom: '12px' }}>
-        SYSTEM FAULT // CONNECTION INTERRUPTED
-      </div>
-      <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(36px, 5vw, 60px)', fontWeight: 900, textTransform: 'uppercase', lineHeight: 0.95, marginBottom: '16px' }}>
-        COULDN&apos;T LOAD<br />CAMPUS CLUBS.
-      </h2>
-      <p style={{ fontFamily: 'var(--font-body)', fontSize: '16px', color: '#a0a4b8', marginBottom: '32px', maxWidth: '520px', lineHeight: 1.6 }}>
-        Something interrupted synchronization with the campus directory ledger.
-      </p>
-      <button onClick={() => refetch()} className="c-action-btn">
-        RETRY CONNECTION ↺
-      </button>
-    </div>
-  );
+  const clubs = clubsResponse?.data || [];
 
   return (
-    <>
-      <style href="student-clubs-styles" precedence="high">
-        {clubsStyles}
-      </style>
-      <div className="collage-noise-overlay" />
+    <main className="min-h-screen bg-[#F8FAFC] dark:bg-[#070B14] text-[#0F172A] dark:text-[#F8FAFC] overflow-x-clip">
+      {/* ====================================================================
+          HERO HEADER
+      ==================================================================== */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#080D1A] via-[#0E162B] to-[#132042] text-white border-b border-white/10">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -left-24 w-[420px] h-[420px] rounded-full bg-[#2563EB]/20 blur-[110px]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-32 right-0 w-[440px] h-[440px] rounded-full bg-[#1D4ED8]/15 blur-[120px]"
+        />
 
-      <div className="clubs-page">
-        <div className="clubs-inner">
-
-          {/* Header Section */}
-          <section className="c-header">
-            <div className="c-watermark">COMMUNITY</div>
-            <div className="c-micro c-micro-blue" style={{ marginBottom: '8px' }}>
-              CAMPUS DIRECTORY // STUDENT COLLECTIVES &amp; CHAPTERS
-            </div>
-            <h1 className="c-hero-title">CLUBS</h1>
-            <p style={{ fontFamily: 'var(--font-body)', fontSize: '16px', color: '#a0a4b8', marginTop: '12px', maxWidth: '640px', lineHeight: 1.6 }}>
-              Discover student developer groups, technical societies, and creative collectives shaping campus culture at NST.
-            </p>
-          </section>
-
-          {/* Search Bar */}
-          <section>
-            <input
-              type="text"
-              id="clubs-search-input"
-              placeholder="Search clubs by name, domain, keywords..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="c-search-bar"
-            />
-          </section>
-
-          {/* Meta Information Row */}
-          <section className="c-meta-row">
-            <div className="c-micro c-micro-blue">
-              CLUBS DIRECTORY // {clubsResponse?.data ? `${clubsResponse.data.length} REGISTERED COMMUNITIES` : 'SEARCHING...'}
-            </div>
-            <div className="c-micro">
-              GATEWAY // NST SDC
-            </div>
-          </section>
-
-          {/* Main Content Area */}
-          <div>
-            {isLoading ? (
-              renderLoadingState()
-            ) : isError ? (
-              renderErrorState()
-            ) : clubsResponse?.data.length === 0 ? (
-              renderEmptyState()
-            ) : (
-              <div className="c-poster-grid">
-                {clubsResponse?.data.map((club) => {
-                  return (
-                    <div
-                      key={club.id}
-                      className="c-poster-card"
-                      onClick={() => router.push(`/student/campus/clubs/${club.id}`)}
-                    >
-                      <div>
-                        <div className="c-poster-header">
-                          <span className="c-micro" style={{ color: '#000' }}>
-                            CHAPTER // STUDENT ORG
-                          </span>
-                          <span className="c-member-badge">
-                            {formatNumber(club.member_count)} MEMBERS
-                          </span>
-                        </div>
-
-                        <div className="c-banner-frame">
-                          {club.banner_url ? (
-                            <img
-                              src={club.banner_url}
-                              alt={`${club.name} banner`}
-                              className="c-banner-img"
-                              onError={(e) => {
-                                e.currentTarget.style.display = 'none';
-                              }}
-                            />
-                          ) : (
-                            <div className="c-banner-placeholder">
-                              <span className="c-banner-initials">
-                                {getInitials(club.name)}
-                              </span>
-                              <div className="c-micro" style={{ color: 'rgba(255,255,255,0.4)', position: 'relative', zIndex: 1, marginTop: '4px' }}>
-                                NST CHAPTER DOSSIER
-                              </div>
-                            </div>
-                          )}
-                        </div>
-
-                        <h3 className="c-poster-title">
-                          {club.name}
-                        </h3>
-
-                        <p className="c-poster-desc">
-                          {club.description || 'No public manifesto or description provided for this campus collective.'}
-                        </p>
-                      </div>
-
-                      <div className="c-poster-footer">
-                        <span className="c-micro" style={{ color: '#555' }}>
-                          STATUS: ACTIVE
-                        </span>
-                        <button className="c-poster-btn" type="button">
-                          VIEW DOSSIER ↗
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+        <div className="relative z-10 max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.06] border border-white/10 font-mono text-[10px] sm:text-[11px] font-semibold tracking-[0.14em] uppercase text-[#CBD5E1] mb-4">
+            <Compass className="w-3.5 h-3.5 text-[#7AA2FF]" />
+            CAMPUS DIRECTORY // STUDENT COLLECTIVES
           </div>
 
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div>
+              <h1 className="font-display font-extrabold text-3xl sm:text-5xl tracking-tight leading-[1.05] text-white mb-3">
+                Campus <span className="text-[#7AA2FF]">Clubs.</span>
+              </h1>
+              <p className="text-sm sm:text-base text-[#94A3B8] max-w-xl leading-relaxed">
+                Discover student developer groups, technical societies, and creative collectives shaping campus culture at NST.
+              </p>
+            </div>
+
+            {/* Integrated Search Input */}
+            <div className="relative w-full lg:w-96 shrink-0">
+              <Search className="w-4 h-4 text-[#94A3B8] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="clubs-search-input"
+                name="search"
+                type="search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search clubs by name, domain, keywords..."
+                aria-label="Search campus clubs"
+                className="w-full pl-11 pr-10 py-3.5 rounded-xl bg-white/[0.08] border border-white/15 text-sm text-white placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#3B82F6] focus:border-[#3B82F6] transition-all"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  aria-label="Clear search"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
-      </div>
-    </>
+      </section>
+
+      {/* ====================================================================
+          CLUBS GRID
+      ==================================================================== */}
+      <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+        {/* Meta Row */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-5 mb-8 border-b border-slate-200/80 dark:border-white/10">
+          <span className="font-mono text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">
+            {isLoading
+              ? 'Loading clubs...'
+              : `${clubs.length} ${clubs.length === 1 ? 'registered community' : 'registered communities'}`}
+          </span>
+
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => setSearchTerm('')}
+              className="text-xs font-semibold text-[#0057FF] dark:text-[#7AA2FF] hover:underline cursor-pointer"
+            >
+              Reset search
+            </button>
+          )}
+        </div>
+
+        {/* Content */}
+        {isLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div
+                key={i}
+                className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111625] overflow-hidden"
+              >
+                <Skeleton className="h-44 w-full rounded-none" />
+                <div className="p-5 space-y-3">
+                  <Skeleton className="h-4 w-28 rounded-full" />
+                  <Skeleton className="h-6 w-3/4 rounded-lg" />
+                  <Skeleton className="h-4 w-full rounded-lg" />
+                  <Skeleton className="h-4 w-1/2 rounded-lg" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : isError ? (
+          <div className="rounded-2xl border border-red-200 dark:border-red-500/25 bg-red-50/70 dark:bg-red-950/20 p-10 text-center">
+            <div className="font-mono text-[11px] font-bold tracking-widest uppercase text-red-600 dark:text-red-400 mb-2">
+              CLUBS DIRECTORY // CONNECTION ERROR
+            </div>
+            <h2 className="font-display font-bold text-xl sm:text-2xl text-[#0F172A] dark:text-white mb-2">
+              Couldn&apos;t load campus clubs
+            </h2>
+            <p className="text-sm text-[#475467] dark:text-[#94A3B8] max-w-md mx-auto mb-6">
+              Something interrupted synchronization with the campus directory.
+            </p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0057FF] hover:bg-[#0046D1] text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Retry connection
+            </button>
+          </div>
+        ) : clubs.length === 0 ? (
+          <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111625] p-12 text-center">
+            <div className="font-mono text-[11px] font-bold tracking-widest uppercase text-[#0057FF] dark:text-[#7AA2FF] mb-2">
+              DIRECTORY QUERY // 0 MATCHES
+            </div>
+            <h2 className="font-display font-bold text-xl sm:text-2xl text-[#0F172A] dark:text-white mb-2">
+              No clubs found
+            </h2>
+            <p className="text-sm text-[#475467] dark:text-[#94A3B8] max-w-md mx-auto mb-6">
+              {searchTerm
+                ? 'Try searching with different keywords or reset the search filter.'
+                : 'No campus clubs are currently listed.'}
+            </p>
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                className="px-5 py-2.5 rounded-xl bg-[#0057FF] hover:bg-[#0046D1] text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Reset search filter
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {clubs.map((club, idx) => (
+              <ClubCard
+                key={club.id}
+                club={club}
+                index={idx}
+                onOpen={(id) => router.push(`/student/campus/clubs/${id}`)}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+    </main>
   );
 }

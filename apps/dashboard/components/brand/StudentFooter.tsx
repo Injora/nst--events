@@ -6,268 +6,88 @@ import { NstLogoMark } from './NstLogo';
 import { DevClubCreditsModal } from './DevClubCreditsModal';
 import {
   DEV_CLUB_GITHUB_URL,
-  DEV_CLUB_CONTRIBUTORS_URL,
-  DEV_CLUB_PROJECT_LEAD_URL,
   DASHBOARD_APP_VERSION,
 } from '../../lib/brand-config';
 import { ExternalLink } from 'lucide-react';
 
-const footerStyles = `
-  .sf-footer {
-    width: 100%;
-    background: #050505;
-    border-top: 3px solid #F5F5F2;
-    color: #F5F5F2;
-    font-family: 'JetBrains Mono', monospace;
-    margin-top: auto;
-    /* extra bottom clearance for mobile bottom nav */
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
-
-  .sf-footer-inner {
-    max-width: 1360px;
-    margin: 0 auto;
-    padding: 40px 32px 40px 32px;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 32px;
-  }
-
-  /* ── Brand Col ── */
-  .sf-brand {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-shrink: 0;
-  }
-  .sf-brand-logo {
-    width: 36px;
-    height: 36px;
-    background: linear-gradient(135deg, #0066FF, #0047FF);
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    box-shadow: 0 0 14px rgba(0, 87, 255, 0.4);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-  .sf-brand-name {
-    font-family: 'Syne', sans-serif;
-    font-size: 18px;
-    font-weight: 900;
-    letter-spacing: -0.5px;
-    text-transform: uppercase;
-    color: #F5F5F2;
-    line-height: 1;
-  }
-  .sf-brand-sub {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    color: #a0a4b8;
-    margin-top: 3px;
-  }
-
-  /* ── Links Col ── */
-  .sf-links {
-    display: flex;
-    gap: 32px;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  .sf-link {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    color: #a0a4b8;
-    text-decoration: none;
-    transition: color 0.15s;
-    cursor: pointer;
-    background: none;
-    border: none;
-    padding: 0;
-  }
-  .sf-link:hover {
-    color: #0057FF;
-  }
-  .sf-link-divider {
-    color: rgba(245,245,242,0.2);
-    font-size: 14px;
-    user-select: none;
-  }
-
-  /* ── Bottom Bar ── */
-  .sf-bottom-bar {
-    border-top: 1px solid rgba(245,245,242,0.1);
-    padding: 16px 32px;
-    max-width: 1360px;
-    margin: 0 auto;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .sf-version {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-    color: #555;
-  }
-  .sf-credits-tag {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    color: #555;
-  }
-  .sf-credits-tag span {
-    color: #0057FF;
-  }
-
-  @media (max-width: 640px) {
-    .sf-footer-inner {
-      padding: 32px 16px 32px 16px;
-      flex-direction: column;
-      gap: 24px;
-    }
-    .sf-bottom-bar {
-      padding: 14px 16px;
-    }
-    /* Extra clearance for mobile bottom nav */
-    .sf-footer {
-      padding-bottom: 72px;
-    }
-  }
-
-  /* ==========================================================================
-     LIGHT THEME OVERRIDES (Scoped to html.light)
-     ========================================================================== */
-  html.light .sf-footer {
-    background: #FFFFFF;
-    border-top: 3px solid #000000;
-    color: #050505;
-  }
-
-  html.light .sf-brand-name {
-    color: #050505;
-  }
-
-  html.light .sf-brand-sub {
-    color: #555566;
-  }
-
-  html.light .sf-link {
-    color: #555566;
-  }
-
-  html.light .sf-link:hover {
-    color: #0057FF;
-  }
-
-  html.light .sf-link-divider {
-    color: rgba(0, 0, 0, 0.2);
-  }
-
-  html.light .sf-bottom-bar {
-    border-top: 1px solid rgba(0, 0, 0, 0.1);
-  }
-
-  html.light .sf-version,
-  html.light .sf-credits-tag {
-    color: #666677;
-  }
-`;
-
 export function StudentFooter() {
-  const [isCreditsOpen, setIsCreditsOpen] = useState(false);
+  const [creditsOpen, setCreditsOpen] = useState(false);
 
   return (
     <>
-      <style href="student-footer-styles" precedence="high">
-        {footerStyles}
-      </style>
-
-      <footer className="sf-footer">
-        <div className="sf-footer-inner">
-
-          {/* Brand */}
-          <div className="sf-brand">
-            <div className="sf-brand-logo">
-              <NstLogoMark size={20} color="#ffffff" />
-            </div>
-            <div>
-              <div className="sf-brand-name">
-                NST <span style={{ color: '#0057FF' }}>EVENTS</span>
+      <footer className="w-full bg-[#090E1C] text-[#E2E8F0] border-t border-white/10 mt-auto pb-[env(safe-area-inset-bottom,0px)]">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
+          {/* Brand Column */}
+          <div className="flex flex-col gap-2.5">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#0047FF] flex items-center justify-center shadow-[0_4px_14px_rgba(0,87,255,0.35)] shrink-0 text-white">
+                <NstLogoMark size={18} color="#FFFFFF" />
               </div>
-              <div className="sf-brand-sub">Newton School of Technology</div>
+              <div>
+                <div className="font-display font-extrabold text-[15px] tracking-tight leading-none">
+                  <span className="text-white">NST </span>
+                  <span className="text-[#7AA2FF]">EVENTS</span>
+                </div>
+                <div className="font-mono text-[9px] font-semibold tracking-[0.14em] uppercase text-[#94A3B8] mt-1">
+                  NST STUDENT DEVELOPER CLUB
+                </div>
+              </div>
             </div>
+            <p className="text-xs text-[#94A3B8] leading-relaxed max-w-sm">
+              One place for campus events, registrations and community.
+              <br />
+              Newton School of Technology &middot; ADYPU Pune
+            </p>
           </div>
 
-          {/* External Links */}
-          <div className="sf-links">
+          {/* Navigation & Community Links */}
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-xs font-medium">
+            <Link
+              href="/student/home"
+              className="text-[#CBD5E1] hover:text-white transition-colors"
+            >
+              Home
+            </Link>
+            <Link
+              href="/student/campus/discover"
+              className="text-[#CBD5E1] hover:text-white transition-colors"
+            >
+              Events
+            </Link>
+            <Link
+              href="/projects"
+              className="text-[#CBD5E1] hover:text-white transition-colors"
+            >
+              Projects
+            </Link>
+            <Link
+              href="/students"
+              className="text-[#CBD5E1] hover:text-white transition-colors"
+            >
+              Directory
+            </Link>
             <a
               href={DEV_CLUB_GITHUB_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="sf-link"
+              className="text-[#CBD5E1] hover:text-white transition-colors inline-flex items-center gap-1"
             >
-              GitHub <ExternalLink size={10} />
+              GitHub <ExternalLink className="w-3 h-3" />
             </a>
-            <span className="sf-link-divider">·</span>
-            <a
-              href={DEV_CLUB_CONTRIBUTORS_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="sf-link"
-            >
-              Contributors <ExternalLink size={10} />
-            </a>
-            <span className="sf-link-divider">·</span>
-            <a
-              href={DEV_CLUB_PROJECT_LEAD_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="sf-link"
-            >
-              Project Lead <ExternalLink size={10} />
-            </a>
-            <span className="sf-link-divider">·</span>
             <button
               type="button"
-              onClick={() => setIsCreditsOpen(true)}
-              className="sf-link"
+              onClick={() => setCreditsOpen(true)}
+              className="text-[#93B4FF] hover:text-white transition-colors cursor-pointer bg-transparent border-none p-0 text-xs font-medium"
             >
-              [ VIEW CREDITS ]
+              Credits &middot; v{DASHBOARD_APP_VERSION}
             </button>
           </div>
-        </div>
-
-        {/* Bottom Bar */}
-        <div className="sf-bottom-bar">
-          <span className="sf-version">v{DASHBOARD_APP_VERSION}</span>
-          <span className="sf-credits-tag">
-            BUILT BY <span>NST SDC</span> // EDITORIAL RELEASE
-          </span>
         </div>
       </footer>
 
       <DevClubCreditsModal
-        isOpen={isCreditsOpen}
-        onClose={() => setIsCreditsOpen(false)}
+        isOpen={creditsOpen}
+        onClose={() => setCreditsOpen(false)}
       />
     </>
   );

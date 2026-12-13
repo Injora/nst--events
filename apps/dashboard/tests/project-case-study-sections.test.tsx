@@ -39,8 +39,8 @@ describe('ProjectCaseStudySections Component', () => {
     const sections = container.querySelectorAll('section');
     expect(sections).toHaveLength(5);
     sections.forEach((sec) => {
-      expect(sec.className).toContain('border-zinc-800');
-      expect(sec.className).toContain('bg-zinc-950');
+      expect(sec.className).toContain('rounded-2xl');
+      expect(sec.className).toContain('dark:bg-[#111625]');
       expect(sec.className).not.toContain('border-rose-900');
       expect(sec.className).not.toContain('border-emerald-900');
       expect(sec.className).not.toContain('border-cyan-900');

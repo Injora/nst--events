@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/api';
+import { getWebAuthStore } from '../lib/auth-store';
 
 export interface RawNotificationPreferences {
   push_enabled?: boolean;
@@ -20,8 +21,11 @@ export interface NotificationPreferences {
 }
 
 export function useNotificationPreferences() {
+  const isAuthenticated = !!getWebAuthStore().accessToken;
+
   return useQuery<NotificationPreferences>({
     queryKey: ['notification-preferences'],
+    enabled: isAuthenticated,
     queryFn: async () => {
       const raw = await apiClient<RawNotificationPreferences>('/v1/notifications/preferences');
       return {

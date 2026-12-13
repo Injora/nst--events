@@ -142,20 +142,20 @@ export default async function PublicEventResultsPage({ params }: PageProps) {
 
   if (status !== 'PUBLISHED' || !results) {
     return (
-      <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#050505] text-zinc-950 dark:text-[#F5F5F2] flex flex-col justify-center items-center px-6 py-20">
-        <div className="max-w-md w-full bg-white dark:bg-[#090a0f] border-2 border-zinc-200 dark:border-white/20 p-8 shadow-[8px_8px_0px_#000] text-center flex flex-col items-center">
-          <Trophy className="w-12 h-12 text-zinc-400 dark:text-white/30 mb-4" />
-          <h1 className="text-xl font-black uppercase text-zinc-950 dark:text-[#F5F5F2] mb-2">
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#070B14] text-slate-900 dark:text-slate-50 flex flex-col justify-center items-center px-6 py-20">
+        <div className="max-w-md w-full rounded-3xl bg-white dark:bg-[#111625] border border-slate-200 dark:border-white/10 p-8 shadow-lg text-center flex flex-col items-center">
+          <Trophy className="w-12 h-12 text-slate-400 dark:text-slate-500 mb-4" />
+          <h1 className="text-xl font-extrabold text-slate-900 dark:text-white mb-2">
             Results Not Published
           </h1>
-          <p className="text-xs text-zinc-600 dark:text-[#a0a4b8] leading-relaxed mb-6">
-            Official results for <span className="text-zinc-950 dark:text-white font-bold">{event.title}</span> {status === 'WITHDRAWN' ? 'have been temporarily withdrawn.' : 'have not been finalized yet.'}
+          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
+            Official results for <span className="text-slate-900 dark:text-white font-semibold">{event.title}</span> {status === 'WITHDRAWN' ? 'have been temporarily withdrawn.' : 'have not been finalized yet.'}
           </p>
           <Link
             href={`/event/${event.slug || slug}`}
-            className="px-5 py-2.5 bg-zinc-100 dark:bg-white/10 hover:bg-zinc-200 dark:hover:bg-white/20 border border-zinc-300 dark:border-white/20 text-zinc-800 dark:text-white font-mono text-xs font-bold uppercase transition-all"
+            className="px-5 py-2.5 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 border border-slate-200 dark:border-white/15 text-slate-800 dark:text-white text-xs font-semibold transition-colors no-underline"
           >
-            ← Return to Event Page
+            ← Return to event page
           </Link>
         </div>
       </div>
@@ -167,73 +167,68 @@ export default async function PublicEventResultsPage({ params }: PageProps) {
   const podium3 = results.podium.find((a) => a.placement === 3);
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#050505] text-zinc-950 dark:text-[#F5F5F2] font-sans antialiased selection:bg-[#C8FF00] selection:text-black">
-      {/* Top Banner Ribbon */}
-      <div className="h-2 w-full bg-gradient-to-r from-[#0057FF] via-[#C8FF00] to-[#0057FF]" />
-
-      <main className="max-w-[1360px] mx-auto px-6 py-10 md:px-12 md:py-16 flex flex-col gap-10">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#070B14] text-slate-900 dark:text-slate-50 font-sans antialiased selection:bg-[#0057FF] selection:text-white">
+      <main className="max-w-[1320px] mx-auto px-4 sm:px-6 py-8 md:px-10 md:py-12 flex flex-col gap-10">
         {/* Navigation Breadcrumb */}
-        <div className="flex items-center justify-between border-b border-zinc-200 dark:border-white/10 pb-4">
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-4">
           <Link
             href={`/event/${event.slug || slug}`}
-            className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-widest text-[#0057FF] hover:text-blue-700 dark:hover:text-white transition-colors"
+            className="flex items-center gap-2 text-xs font-semibold text-[#0057FF] dark:text-blue-400 hover:underline transition-colors no-underline"
           >
-            <ArrowLeft className="w-4 h-4" /> Return to Event Page
+            <ArrowLeft className="w-4 h-4" /> Return to event page
           </Link>
 
-          <div className="flex items-center gap-2 text-xs font-mono text-zinc-500 dark:text-[#a0a4b8]">
-            <span>NST OFFICIAL RESULTS</span>
-            <span>•</span>
-            <span className="text-[#0057FF] dark:text-[#C8FF00] font-bold">VERIFIED RECORD</span>
+          <div className="flex items-center gap-2 text-xs font-mono text-slate-500 dark:text-slate-400">
+            <span>NST Official Results</span>
+            <span>·</span>
+            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Verified Record</span>
           </div>
         </div>
 
         {/* Hero Section */}
-        <div className="p-8 md:p-12 bg-white dark:bg-[#090a0f] border-3 border-black dark:border-[#F5F5F2] shadow-[8px_8px_0px_#0057FF] relative overflow-hidden flex flex-col gap-6">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="px-3 py-1 bg-[#C8FF00] text-black font-mono text-xs font-black uppercase tracking-wider shadow-[2px_2px_0px_#000] flex items-center gap-1.5">
+        <div className="p-8 md:p-12 rounded-3xl border border-white/10 bg-gradient-to-br from-[#080D1A] via-[#0E162B] to-[#132042] shadow-xl relative overflow-hidden flex flex-col gap-6 text-white">
+          <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-[#0057FF]/20 blur-3xl" />
+          <div className="relative flex flex-wrap items-center gap-2.5">
+            <span className="px-3 py-1 rounded-full bg-amber-400 text-slate-950 font-mono text-xs font-bold flex items-center gap-1.5">
               <Trophy className="w-3.5 h-3.5" />
               Official Results
             </span>
 
             {results.is_correction && (
-              <span className="px-3 py-1 bg-[#FF9500] text-black font-mono text-xs font-black uppercase tracking-wider shadow-[2px_2px_0px_#000]">
+              <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 font-mono text-xs font-semibold">
                 Official Revision #{results.revision_number}
               </span>
             )}
 
-            <span className="text-xs font-mono text-zinc-500 dark:text-[#a0a4b8]">
+            <span className="text-xs font-mono text-slate-300">
               Published {dayjs(results.published_at).format('MMMM D, YYYY')}
             </span>
 
             {event.primary_club && (
-              <span className="text-xs font-mono text-[#0057FF]">
-                • Organized by {event.primary_club.name}
+              <span className="text-xs font-mono text-blue-300">
+                · Organized by {event.primary_club.name}
               </span>
             )}
           </div>
 
-          <div>
-            <h1
-              className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black text-zinc-950 dark:text-[#F5F5F2] tracking-tight uppercase leading-none"
-              style={{ fontFamily: "'Syne', sans-serif" }}
-            >
+          <div className="relative">
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white tracking-tight leading-tight">
               {event.title}
             </h1>
-            <p className="mt-3 text-sm md:text-base text-zinc-600 dark:text-[#a0a4b8] max-w-3xl">
+            <p className="mt-3 text-sm md:text-base text-slate-300 max-w-3xl">
               Official recognized awards, podium standings, and certified student achievements for {event.title}.
             </p>
           </div>
 
           {/* Correction Notice Banner */}
           {results.correction_reason && (
-            <div className="p-4 bg-amber-50 dark:bg-[#FF9500]/10 border-2 border-amber-500 dark:border-[#FF9500] flex items-start gap-3 shadow-[4px_4px_0px_#000]">
-              <AlertCircle className="w-5 h-5 text-amber-600 dark:text-[#FF9500] flex-shrink-0 mt-0.5" />
+            <div className="relative p-4 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-start gap-3">
+              <AlertCircle className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
               <div>
-                <span className="font-mono text-xs font-black uppercase text-amber-800 dark:text-[#FF9500] tracking-wider block">
-                  Official Record Correction Note:
+                <span className="text-xs font-bold text-amber-300 block">
+                  Official record correction note
                 </span>
-                <p className="text-xs text-zinc-900 dark:text-[#F5F5F2] mt-0.5 leading-relaxed">
+                <p className="text-xs text-slate-200 mt-0.5 leading-relaxed">
                   {results.correction_reason}
                 </p>
               </div>
@@ -335,27 +330,27 @@ function PodiumCard({ award, placementRank }: { award: FormattedAward; placement
   return (
     <div
       className={clsx(
-        "p-6 bg-white dark:bg-[#090a0f] border-3 shadow-[6px_6px_0px_#000] flex flex-col gap-5 relative",
-        isGold ? "border-[#0057FF] dark:border-[#C8FF00] shadow-[8px_8px_0px_#0057FF] dark:shadow-[8px_8px_0px_#C8FF00] md:min-h-[460px]" :
-        isSilver ? "border-slate-400 dark:border-slate-300 shadow-[6px_6px_0px_#94A3B8] md:min-h-[410px]" :
-        "border-amber-600 shadow-[6px_6px_0px_#D97706] md:min-h-[380px]"
+        "p-6 rounded-2xl bg-white dark:bg-[#111625] border shadow-lg flex flex-col gap-5 relative",
+        isGold ? "border-amber-300 dark:border-amber-400/40 ring-1 ring-amber-400/20 md:min-h-[440px]" :
+        isSilver ? "border-slate-300 dark:border-slate-400/30 md:min-h-[400px]" :
+        "border-orange-200 dark:border-orange-500/30 md:min-h-[370px]"
       )}
     >
       {/* Placement Badge */}
       <div className="flex items-center justify-between">
         <span
           className={clsx(
-            "px-3 py-1 font-mono text-xs font-black uppercase tracking-wider shadow-[2px_2px_0px_#000]",
-            isGold ? "bg-[#C8FF00] text-black" :
-            isSilver ? "bg-slate-200 dark:bg-slate-300 text-black" :
-            "bg-amber-600 text-white"
+            "px-3 py-1 rounded-full font-mono text-xs font-bold uppercase tracking-wider",
+            isGold ? "bg-amber-400 text-slate-950" :
+            isSilver ? "bg-slate-200 dark:bg-slate-300 text-slate-900" :
+            "bg-orange-500 text-white"
           )}
         >
-          {isGold ? '1ST PLACE • WINNER' : isSilver ? '2ND PLACE • RUNNER-UP' : '3RD PLACE'}
+          {isGold ? '1st Place · Winner' : isSilver ? '2nd Place · Runner-up' : '3rd Place'}
         </span>
 
         {award.is_tied && (
-          <span className="px-2 py-0.5 bg-zinc-100 dark:bg-white/10 text-zinc-800 dark:text-white font-mono text-[10px] uppercase font-bold">
+          <span className="px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-white font-mono text-[10px] uppercase font-semibold">
             Tied
           </span>
         )}
@@ -364,15 +359,14 @@ function PodiumCard({ award, placementRank }: { award: FormattedAward; placement
       <div>
         <h3
           className={clsx(
-            "text-xl sm:text-2xl font-black uppercase leading-tight tracking-tight",
-            isGold ? "text-[#0057FF] dark:text-[#C8FF00]" : "text-zinc-950 dark:text-[#F5F5F2]"
+            "text-xl sm:text-2xl font-extrabold leading-tight tracking-tight",
+            isGold ? "text-[#0057FF] dark:text-amber-300" : "text-slate-900 dark:text-white"
           )}
-          style={{ fontFamily: "'Syne', sans-serif" }}
         >
           {award.title}
         </h3>
         {award.description && (
-          <p className="mt-1 text-xs text-zinc-600 dark:text-[#a0a4b8] leading-relaxed">
+          <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
             {award.description}
           </p>
         )}
@@ -387,7 +381,7 @@ function PodiumCard({ award, placementRank }: { award: FormattedAward; placement
 
       {/* Linked Projects */}
       {award.project_links && award.project_links.length > 0 && (
-        <div className="pt-3 border-t border-zinc-200 dark:border-white/10">
+        <div className="pt-3 border-t border-slate-100 dark:border-white/10">
           <ProjectLinkList links={award.project_links} />
         </div>
       )}
@@ -397,21 +391,21 @@ function PodiumCard({ award, placementRank }: { award: FormattedAward; placement
 
 function StandardAwardCard({ award }: { award: FormattedAward }) {
   return (
-    <div className="p-5 bg-white dark:bg-[#090a0f] border-2 border-zinc-200 dark:border-white/15 shadow-[4px_4px_0px_#000] flex flex-col gap-3">
+    <div className="p-5 rounded-2xl bg-white dark:bg-[#111625] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <span className="px-2.5 py-0.5 bg-zinc-100 dark:bg-white/10 font-mono text-xs font-bold uppercase text-zinc-950 dark:text-[#F5F5F2]">
+        <span className="px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 font-mono text-xs font-semibold text-slate-800 dark:text-slate-200">
           {award.placement ? `${award.placement}th Place` : 'Ranked Placement'}
         </span>
         {award.is_tied && (
-          <span className="text-[10px] font-mono text-zinc-500 dark:text-[#a0a4b8] uppercase">Tied</span>
+          <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 uppercase">Tied</span>
         )}
       </div>
 
-      <h4 className="text-base font-black uppercase text-zinc-950 dark:text-[#F5F5F2]" style={{ fontFamily: "'Syne', sans-serif" }}>
+      <h4 className="text-base font-bold text-slate-900 dark:text-white">
         {award.title}
       </h4>
       {award.description && (
-        <p className="text-xs text-zinc-600 dark:text-[#a0a4b8]">{award.description}</p>
+        <p className="text-xs text-slate-600 dark:text-slate-400">{award.description}</p>
       )}
 
       <div className="flex flex-col gap-2 mt-1">
@@ -421,7 +415,7 @@ function StandardAwardCard({ award }: { award: FormattedAward }) {
       </div>
 
       {award.project_links && award.project_links.length > 0 && (
-        <div className="pt-2 border-t border-zinc-200 dark:border-white/10">
+        <div className="pt-2 border-t border-slate-100 dark:border-white/10">
           <ProjectLinkList links={award.project_links} />
         </div>
       )}
@@ -431,19 +425,19 @@ function StandardAwardCard({ award }: { award: FormattedAward }) {
 
 function SpecialAwardCard({ award }: { award: FormattedAward }) {
   return (
-    <div className="p-6 bg-white dark:bg-[#090a0f] border-2 border-[#0057FF] shadow-[4px_4px_0px_#0057FF] flex flex-col gap-4">
+    <div className="p-6 rounded-2xl bg-white dark:bg-[#111625] border border-blue-200 dark:border-blue-500/30 shadow-sm flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <span className="px-2.5 py-0.5 bg-blue-50 dark:bg-[#0057FF]/20 text-blue-700 dark:text-[#0057FF] border border-blue-200 dark:border-[#0057FF]/40 font-mono text-[11px] font-black uppercase tracking-wider">
+        <span className="px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-[#0057FF]/15 text-[#0057FF] dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 font-mono text-[11px] font-semibold">
           {award.award_type === 'HONORABLE_MENTION' ? 'Honorable Mention' : 'Special Recognition'}
         </span>
       </div>
 
       <div>
-        <h4 className="text-lg font-black uppercase text-zinc-950 dark:text-[#F5F5F2]" style={{ fontFamily: "'Syne', sans-serif" }}>
+        <h4 className="text-lg font-bold text-slate-900 dark:text-white">
           {award.title}
         </h4>
         {award.description && (
-          <p className="mt-1 text-xs text-zinc-600 dark:text-[#a0a4b8] leading-relaxed">{award.description}</p>
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{award.description}</p>
         )}
       </div>
 

@@ -91,16 +91,6 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
 
   const activeSession = useMemo(() => sessions.find(s => s.id === activeSessionId), [sessions, activeSessionId]);
 
-  const isSessionEnded = Boolean(
-    activeSession?.closeAt && new Date(activeSession.closeAt).getTime() <= Date.now()
-  );
-  const isSessionNotOpenYet = Boolean(
-    activeSession?.openAt && new Date(activeSession.openAt).getTime() >= Date.now()
-  );
-  const isSessionLive = Boolean(
-    activeSessionId && !isEffectivelyLocked && !isSessionEnded && !isSessionNotOpenYet
-  );
-
   // ── Search & Filter State ───────────────────────────────────────
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -121,9 +111,7 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useAttendanceRoster(eventId, activeSessionId, debouncedSearch, activeFilter, {
-    refetchInterval: isSessionLive ? 5000 : false,
-  });
+  } = useAttendanceRoster(eventId, activeSessionId, debouncedSearch, activeFilter);
 
   const participants = useMemo(() => {
     return rosterData?.pages.flatMap(p => p.data) || [];
@@ -266,6 +254,13 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
   const [isEndSessionConfirmOpen, setIsEndSessionConfirmOpen] = useState(false);
   const updateSession = useUpdateSession(eventId, activeSessionId || '');
 
+  const isSessionEnded = Boolean(
+    activeSession?.closeAt && new Date(activeSession.closeAt).getTime() <= Date.now()
+  );
+  const isSessionNotOpenYet = Boolean(
+    activeSession?.openAt && new Date(activeSession.openAt).getTime() >= Date.now()
+  );
+
   const handleEndSessionConfirm = async () => {
     if (!activeSessionId || !activeSession) return;
     try {
@@ -406,43 +401,43 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
 
   if (isEventLoading) {
     return (
-      <div className="p-8 text-center font-mono text-xs uppercase tracking-widest text-zinc-500 animate-pulse">
+      <div className="p-10 text-center rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111625] font-mono text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 animate-pulse">
         Loading attendance workspace...
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto px-4 sm:px-6 py-6 text-zinc-900 dark:text-[#F5F5F2]">
+    <div className="space-y-6 text-slate-900 dark:text-slate-100 font-sans">
       {/* ── HEADER ─────────────────────────────────────────────── */}
-      <div className="bg-white dark:bg-[#0d0e12] border-2 border-black dark:border-white/20 p-5 shadow-[4px_4px_0px_#000] dark:shadow-[4px_4px_0px_#0057FF]">
+      <div className="bg-white dark:bg-[#111625] border border-slate-200 dark:border-white/10 rounded-2xl p-6 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] font-mono uppercase tracking-widest text-zinc-500 dark:text-[#a0a4b8]">
+              <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Attendance Management
               </span>
-              <span className="text-zinc-300 dark:text-zinc-700">•</span>
+              <span className="text-slate-300 dark:text-white/20">•</span>
               {lockState === 'UNLOCKED' ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono font-bold bg-green-100 dark:bg-green-950/60 text-green-700 dark:text-green-400 border border-green-300 dark:border-green-800">
-                  <span className="w-1.5 h-1.5 rounded-full bg-green-500" /> LIVE & UNLOCKED
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Live & Unlocked
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono font-bold bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-400 border border-red-300 dark:border-red-800">
-                  <Lock className="w-3 h-3" /> {lockState === 'PERMANENTLY_LOCKED' ? 'PERMANENTLY LOCKED' : 'LOCKED — ADMIN OVERRIDE'}
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-500/30">
+                  <Lock className="w-3 h-3" /> {lockState === 'PERMANENTLY_LOCKED' ? 'Permanently Locked' : 'Locked — Admin Override'}
                 </span>
               )}
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 dark:bg-blue-500/15 text-[#0057FF] dark:text-blue-300 border border-blue-200 dark:border-blue-500/30">
                 <ShieldCheck className="w-3 h-3" /> {auth.roleLabel}
               </span>
             </div>
 
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
               {event?.title || 'Event Attendance'}
             </h1>
 
-            <div className="flex items-center gap-3 text-xs text-zinc-500 dark:text-[#a0a4b8] font-mono">
-              <span className="flex items-center gap-1">
+            <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
+              <span className="flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5" />
                 {event?.startTime ? dayjs(event.startTime).format('MMM D, YYYY · h:mm A') : 'Date TBD'}
               </span>
@@ -456,15 +451,15 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
           </div>
 
           {/* Header Action Buttons */}
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2.5 flex-wrap">
             {activeSession && (
               <button
                 type="button"
                 onClick={() => setIsFullscreenQr(true)}
-                className="px-3.5 py-2 border-2 border-black dark:border-white/20 hover:bg-black/5 dark:hover:bg-white/10 font-mono text-xs uppercase font-bold tracking-wider flex items-center gap-1.5 transition-colors"
+                className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer"
                 title="Open fullscreen kiosk for student QR code check-in"
               >
-                <QrCode className="w-4 h-4 text-[#0057FF]" />
+                <QrCode className="w-4 h-4 text-[#0057FF] dark:text-blue-400" />
                 <span>QR Kiosk</span>
               </button>
             )}
@@ -472,7 +467,7 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
             <button
               type="button"
               onClick={handleExportCsv}
-              className="px-3.5 py-2 border-2 border-black dark:border-white/20 hover:bg-black/5 dark:hover:bg-white/10 font-mono text-xs uppercase font-bold tracking-wider flex items-center gap-1.5 transition-colors"
+              className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer"
               title="Download CSV export of attendance records"
             >
               <Download className="w-4 h-4" />
@@ -482,13 +477,13 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
             <button
               type="button"
               onClick={() => setIsDisputesModalOpen(true)}
-              className="px-3.5 py-2 border-2 border-black dark:border-white/20 hover:bg-black/5 dark:hover:bg-white/10 font-mono text-xs uppercase font-bold tracking-wider flex items-center gap-1.5 transition-colors relative"
+              className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors relative cursor-pointer"
               title="Review and resolve attendance disputes"
             >
               <ShieldAlert className="w-4 h-4 text-purple-600 dark:text-purple-400" />
               <span>Disputes</span>
               {pendingDisputes.length > 0 && (
-                <span className="px-1.5 py-0.2 text-[10px] bg-red-600 text-white rounded-full font-mono font-bold">
+                <span className="px-1.5 py-0.5 text-[10px] bg-red-600 text-white rounded-full font-bold">
                   {pendingDisputes.length}
                 </span>
               )}
@@ -498,7 +493,7 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
               <button
                 type="button"
                 onClick={() => setIsCreateSessionOpen(true)}
-                className="px-3.5 py-2 bg-[#0057FF] hover:bg-[#0047E0] text-white font-mono text-xs uppercase font-bold tracking-wider flex items-center gap-1.5 shadow-[2px_2px_0px_#000] transition-all"
+                className="px-4 py-2 rounded-xl bg-[#0057FF] hover:bg-[#0042c7] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>New Session</span>
@@ -508,8 +503,8 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
         </div>
 
         {isEffectivelyLocked && (
-          <div className="mt-4 p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs font-mono flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div className="mt-4 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-200 text-xs flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
             <span>
               <strong>Administrative Override Active:</strong> This event is {lockState === 'PERMANENTLY_LOCKED' ? 'permanently locked' : 'locked/completed'}. Student QR check-in is closed. Authorized administrators can correct attendance with a mandatory audit reason.
             </span>
@@ -518,10 +513,10 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
       </div>
 
       {/* ── SESSION SELECTOR ───────────────────────────────────── */}
-      <div className="bg-white dark:bg-[#0d0e12] border-2 border-black dark:border-white/20 p-4 shadow-[4px_4px_0px_#000]">
+      <div className="bg-white dark:bg-[#111625] border border-slate-200 dark:border-white/10 rounded-2xl p-5 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-mono font-bold uppercase tracking-widest text-zinc-500 dark:text-[#a0a4b8]">
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Active Session:
             </span>
 
@@ -533,7 +528,7 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
                     setActiveSessionId(e.target.value);
                     setSelectedUserIds(new Set());
                   }}
-                  className="w-full appearance-none bg-zinc-50 dark:bg-black border-2 border-black dark:border-white/30 px-3 py-2 pr-8 font-mono text-xs font-bold uppercase tracking-wider text-zinc-900 dark:text-[#F5F5F2] focus:outline-none focus:border-[#0057FF]"
+                  className="w-full appearance-none bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/15 rounded-xl px-3.5 py-2 pr-8 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#0057FF]"
                 >
                   {sessions.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -541,23 +536,23 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
                     </option>
                   ))}
                 </select>
-                <ChevronDown className="w-4 h-4 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-500" />
+                <ChevronDown className="w-4 h-4 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400" />
               </div>
             ) : (
-              <span className="text-xs font-mono text-zinc-400 italic">No attendance sessions found</span>
+              <span className="text-xs text-slate-400 italic">No attendance sessions found</span>
             )}
           </div>
 
           {activeSession && (
-            <div className="flex items-center gap-4 flex-wrap text-xs font-mono text-zinc-500 dark:text-[#a0a4b8]">
-              <span className="flex items-center gap-1">
+            <div className="flex items-center gap-4 flex-wrap text-xs text-slate-500 dark:text-slate-400">
+              <span className="flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5" />
                 {dayjs(activeSession.startTime).format('h:mm A')} – {dayjs(activeSession.endTime).format('h:mm A')}
               </span>
               <span>Geofence: {activeSession.geofenceRadius}m</span>
 
               {isSessionEnded ? (
-                <span className="px-2.5 py-1 bg-zinc-100 dark:bg-white/5 border border-zinc-300 dark:border-white/20 text-zinc-500 dark:text-[#a0a4b8] font-mono text-[11px] font-bold uppercase tracking-wider">
+                <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-400 text-[11px] font-semibold">
                   Session Ended
                 </span>
               ) : (
@@ -572,7 +567,7 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
                         ? 'Session has not opened yet'
                         : 'Close QR check-in for this attendance session'
                     }
-                    className="px-3 py-1.5 border-2 border-red-600 dark:border-red-500/70 text-red-600 dark:text-red-400 hover:bg-red-600 hover:text-white font-mono text-xs uppercase font-bold tracking-wider inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-3.5 py-1.5 rounded-xl border border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Lock className="w-3.5 h-3.5" />
                     <span>{updateSession.isPending ? 'Ending...' : 'End Session'}</span>
@@ -584,17 +579,17 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
         </div>
 
         {sessions.length === 0 && (
-          <div className="mt-4 p-6 border-2 border-dashed border-zinc-300 dark:border-zinc-700 text-center space-y-3">
+          <div className="mt-4 p-8 rounded-2xl border border-dashed border-slate-300 dark:border-white/15 bg-slate-50/50 dark:bg-white/[0.02] text-center space-y-3">
             <AlertTriangle className="w-8 h-8 text-amber-500 mx-auto" />
-            <h3 className="font-bold text-sm">No Attendance Sessions Exist Yet</h3>
-            <p className="text-xs text-zinc-500 dark:text-[#a0a4b8] max-w-md mx-auto">
+            <h3 className="font-bold text-sm text-slate-900 dark:text-white">No Attendance Sessions Exist Yet</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
               Attendance records are tracked per session. Create your first session to begin recording check-ins and managing the participant roster.
             </p>
             {auth.canMarkManually && (
               <button
                 type="button"
                 onClick={() => setIsCreateSessionOpen(true)}
-                className="px-4 py-2 bg-[#0057FF] text-white font-mono text-xs uppercase font-bold tracking-wider inline-flex items-center gap-1.5 shadow-[2px_2px_0px_#000]"
+                className="px-4 py-2.5 rounded-xl bg-[#0057FF] hover:bg-[#0042c7] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
               >
                 <Plus className="w-4 h-4" /> Create First Session
               </button>
@@ -606,77 +601,77 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
       {activeSessionId && (
         <>
           {/* ── LIVE ATTENDANCE SUMMARY COUNTERS ─────────────────────── */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-            <div className="bg-white dark:bg-[#0d0e12] border-2 border-black dark:border-white/20 p-3.5 shadow-[3px_3px_0px_#000]">
-              <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 dark:text-[#a0a4b8]">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+            <div className="bg-white dark:bg-[#111625] border border-slate-200 dark:border-white/10 rounded-2xl p-4 shadow-sm">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Total Registered
               </div>
-              <div className="text-2xl font-bold font-mono mt-1 text-zinc-900 dark:text-[#F5F5F2]">
+              <div className="text-2xl font-extrabold mt-1 text-slate-900 dark:text-white tabular-nums">
                 {summary.total}
               </div>
-              <div className="text-[10px] text-zinc-400 font-mono mt-0.5">Eligible Attendees</div>
+              <div className="text-[11px] text-slate-400 mt-0.5">Eligible Attendees</div>
             </div>
 
-            <div className="bg-white dark:bg-[#0d0e12] border-2 border-green-600/40 p-3.5 shadow-[3px_3px_0px_rgba(22,163,74,0.4)]">
-              <div className="text-[11px] font-mono uppercase tracking-wider text-green-700 dark:text-green-400">
+            <div className="bg-white dark:bg-[#111625] border border-emerald-200 dark:border-emerald-500/25 rounded-2xl p-4 shadow-sm">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                 Present
               </div>
-              <div className="text-2xl font-bold font-mono mt-1 text-green-600 dark:text-green-400">
+              <div className="text-2xl font-extrabold mt-1 text-emerald-600 dark:text-emerald-400 tabular-nums">
                 {summary.present}
               </div>
-              <div className="text-[10px] text-zinc-400 font-mono mt-0.5">
+              <div className="text-[11px] text-slate-400 mt-0.5">
                 {summary.total > 0 ? `${Math.round((summary.present / summary.total) * 100)}% checked in` : '0%'}
               </div>
             </div>
 
-            <div className="bg-white dark:bg-[#0d0e12] border-2 border-red-600/40 p-3.5 shadow-[3px_3px_0px_rgba(220,38,38,0.4)]">
+            <div className="bg-white dark:bg-[#111625] border border-red-200 dark:border-red-500/25 rounded-2xl p-4 shadow-sm">
               <div className="text-[11px] font-mono uppercase tracking-wider text-red-700 dark:text-red-400">
                 Absent
               </div>
-              <div className="text-2xl font-bold font-mono mt-1 text-red-600 dark:text-red-400">
+              <div className="text-2xl font-extrabold mt-1 text-red-600 dark:text-red-400 tabular-nums">
                 {summary.absent}
               </div>
-              <div className="text-[10px] text-zinc-400 font-mono mt-0.5">Marked Absent</div>
+              <div className="text-[11px] text-slate-400 mt-0.5">Marked Absent</div>
             </div>
 
-            <div className="bg-white dark:bg-[#0d0e12] border-2 border-amber-600/40 p-3.5 shadow-[3px_3px_0px_rgba(217,119,6,0.3)]">
+            <div className="bg-white dark:bg-[#111625] border border-amber-200 dark:border-amber-500/25 rounded-2xl p-4 shadow-sm">
               <div className="text-[11px] font-mono uppercase tracking-wider text-amber-700 dark:text-amber-400">
                 Unmarked
               </div>
-              <div className="text-2xl font-bold font-mono mt-1 text-amber-600 dark:text-amber-400">
+              <div className="text-2xl font-extrabold mt-1 text-amber-600 dark:text-amber-400 tabular-nums">
                 {summary.unmarked}
               </div>
-              <div className="text-[10px] text-zinc-400 font-mono mt-0.5">Pending Check-in</div>
+              <div className="text-[11px] text-slate-400 mt-0.5">Pending Check-in</div>
             </div>
 
-            <div className="bg-white dark:bg-[#0d0e12] border-2 border-purple-600/40 p-3.5 shadow-[3px_3px_0px_rgba(147,51,234,0.3)]">
+            <div className="bg-white dark:bg-[#111625] border border-purple-200 dark:border-purple-500/25 rounded-2xl p-4 shadow-sm">
               <div className="text-[11px] font-mono uppercase tracking-wider text-purple-700 dark:text-purple-400">
                 Excused
               </div>
-              <div className="text-2xl font-bold font-mono mt-1 text-purple-600 dark:text-purple-400">
+              <div className="text-2xl font-extrabold mt-1 text-purple-600 dark:text-purple-400 tabular-nums">
                 {summary.excused}
               </div>
-              <div className="text-[10px] text-zinc-400 font-mono mt-0.5">Dispute Approved</div>
+              <div className="text-[11px] text-slate-400 mt-0.5">Dispute Approved</div>
             </div>
           </div>
 
           {/* ── SEARCH, FILTERS & BULK BAR ─────────────────────────── */}
-          <div className="bg-white dark:bg-[#0d0e12] border-2 border-black dark:border-white/20 p-4 space-y-4 shadow-[4px_4px_0px_#000]">
+          <div className="bg-white dark:bg-[#111625] border border-slate-200 dark:border-white/10 rounded-2xl p-4 space-y-4 shadow-sm">
             {/* Search Input */}
             <div className="relative">
-              <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search by name, email or registration ID..."
-                className="w-full bg-zinc-50 dark:bg-black border-2 border-black dark:border-white/30 pl-10 pr-9 py-2.5 text-xs font-mono text-zinc-900 dark:text-[#F5F5F2] focus:outline-none focus:border-[#0057FF]"
+                className="w-full bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl pl-10 pr-9 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-[#0057FF]"
               />
               {searchInput && (
                 <button
                   type="button"
                   onClick={() => setSearchInput('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -684,7 +679,7 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
             </div>
 
             {/* Filter Tabs */}
-            <div className="flex items-center justify-between flex-wrap gap-2 pt-1 border-t border-zinc-200 dark:border-zinc-800">
+            <div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-white/10">
               <div className="flex items-center gap-1.5 flex-wrap">
                 {(
                   [
@@ -705,14 +700,14 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
                         setSelectedUserIds(new Set());
                       }}
                       className={clsx(
-                        'px-3 py-1.5 font-mono text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 border transition-all',
+                        'px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition-colors cursor-pointer',
                         isActive
-                          ? 'bg-black dark:bg-[#0057FF] text-white border-black dark:border-[#0057FF] shadow-[2px_2px_0px_#000]'
-                          : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-300 dark:border-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-800'
+                          ? 'bg-[#0057FF] text-white border-[#0057FF] shadow-sm'
+                          : 'bg-slate-50 dark:bg-white/5 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10'
                       )}
                     >
                       <span>{tab.label}</span>
-                      <span className={clsx('text-[10px] px-1.5 py-0.2 rounded', isActive ? 'bg-white/20' : 'bg-black/10 dark:bg-white/10')}>
+                      <span className={clsx('text-[11px] px-1.5 py-0.2 rounded-full', isActive ? 'bg-white/20 text-white' : 'bg-slate-200/70 dark:bg-white/10')}>
                         {tab.count}
                       </span>
                     </button>
@@ -721,17 +716,17 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
               </div>
 
               {isRosterFetching && (
-                <div className="text-[11px] font-mono text-zinc-400 flex items-center gap-1.5 animate-pulse">
-                  <RefreshCw className="w-3 h-3 animate-spin" /> Syncing roster...
+                <div className="text-xs text-slate-400 flex items-center gap-1.5 animate-pulse">
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Syncing roster...
                 </div>
               )}
             </div>
 
             {/* Bulk Actions Contextual Bar */}
             {selectedUserIds.size > 0 && (
-              <div className="p-3 bg-blue-50 dark:bg-blue-950/40 border-2 border-[#0057FF] flex items-center justify-between gap-3 animate-in fade-in duration-150">
-                <div className="flex items-center gap-2 text-xs font-mono font-bold text-blue-900 dark:text-blue-200">
-                  <CheckSquare className="w-4 h-4 text-[#0057FF]" />
+              <div className="p-3.5 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 flex items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-2 text-xs font-semibold text-blue-900 dark:text-blue-200">
+                  <CheckSquare className="w-4 h-4 text-[#0057FF] dark:text-blue-400" />
                   <span>{selectedUserIds.size} participants selected</span>
                 </div>
 
@@ -739,7 +734,7 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
                   <button
                     type="button"
                     onClick={() => setSelectedUserIds(new Set())}
-                    className="px-3 py-1.5 border border-zinc-400 dark:border-zinc-600 text-xs font-mono uppercase tracking-wider hover:bg-black/5 transition-colors"
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-white/15 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
                   >
                     Clear Selection
                   </button>
@@ -748,7 +743,7 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
                     type="button"
                     onClick={() => setIsBulkConfirmOpen(true)}
                     disabled={bulkManualAttendance.isPending}
-                    className="px-4 py-1.5 bg-[#0057FF] hover:bg-[#0047E0] text-white font-mono text-xs uppercase font-bold tracking-wider flex items-center gap-1.5 shadow-[2px_2px_0px_#000] disabled:opacity-50"
+                    className="px-4 py-1.5 rounded-lg bg-[#0057FF] hover:bg-[#0042c7] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm disabled:opacity-50 cursor-pointer"
                   >
                     <Check className="w-3.5 h-3.5" />
                     <span>Mark Selected Present ({selectedUserIds.size})</span>
@@ -759,17 +754,17 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
           </div>
 
           {/* ── PARTICIPANT ROSTER TABLE ───────────────────────────── */}
-          <div className="bg-white dark:bg-[#0d0e12] border-2 border-black dark:border-white/20 shadow-[4px_4px_0px_#000] overflow-hidden">
+          <div className="bg-white dark:bg-[#111625] border border-slate-200 dark:border-white/10 rounded-2xl shadow-sm overflow-hidden">
             {isRosterLoading ? (
-              <div className="p-12 text-center text-xs font-mono uppercase tracking-widest text-zinc-500 animate-pulse space-y-2">
+              <div className="p-12 text-center text-xs font-mono uppercase tracking-wider text-slate-500 animate-pulse space-y-2">
                 <RefreshCw className="w-6 h-6 animate-spin mx-auto text-[#0057FF]" />
                 <div>Loading participant roster...</div>
               </div>
             ) : participants.length === 0 ? (
-              <div className="p-12 text-center text-xs font-mono text-zinc-500 dark:text-[#a0a4b8] uppercase tracking-widest space-y-2">
-                <Users className="w-8 h-8 mx-auto text-zinc-400 opacity-50" />
-                <div className="font-bold">No participants found</div>
-                <div className="text-[11px] normal-case tracking-normal max-w-sm mx-auto text-zinc-400">
+              <div className="p-12 text-center text-xs text-slate-500 dark:text-slate-400 space-y-2">
+                <Users className="w-8 h-8 mx-auto text-slate-400 opacity-60" />
+                <div className="font-bold text-sm text-slate-700 dark:text-slate-200">No participants found</div>
+                <div className="text-xs max-w-sm mx-auto text-slate-400">
                   {debouncedSearch
                     ? `No registered participants match "${debouncedSearch}".`
                     : activeFilter !== 'ALL'
@@ -778,14 +773,14 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
                 </div>
               </div>
             ) : (
-              <div className="divide-y-2 divide-black/10 dark:divide-white/10">
+              <div className="divide-y divide-slate-100 dark:divide-white/10">
                 {/* Table Header */}
-                <div className="hidden sm:grid sm:grid-cols-12 gap-3 px-4 py-2.5 bg-zinc-100 dark:bg-black font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-400 items-center">
+                <div className="hidden sm:grid sm:grid-cols-12 gap-3 px-5 py-3 bg-slate-50/80 dark:bg-white/[0.03] font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 items-center">
                   <div className="col-span-1 flex items-center">
                     <button
                       type="button"
                       onClick={toggleSelectAll}
-                      className="text-zinc-600 dark:text-zinc-400 hover:text-black dark:hover:text-white"
+                      className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                       title={isAllPageSelected ? 'Deselect all on page' : 'Select all on page'}
                     >
                       {isAllPageSelected ? <CheckSquare className="w-4 h-4 text-[#0057FF]" /> : <Square className="w-4 h-4" />}
@@ -809,8 +804,8 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
                     <div
                       key={item.registrationId}
                       className={clsx(
-                        'p-4 sm:px-4 sm:py-3 transition-colors flex flex-col sm:grid sm:grid-cols-12 gap-3 sm:items-center',
-                        isSelected ? 'bg-blue-50/60 dark:bg-blue-950/20' : 'hover:bg-zinc-50 dark:hover:bg-zinc-900/50'
+                        'p-4 sm:px-5 sm:py-3.5 transition-colors flex flex-col sm:grid sm:grid-cols-12 gap-3 sm:items-center',
+                        isSelected ? 'bg-blue-50/60 dark:bg-blue-500/10' : 'hover:bg-slate-50/70 dark:hover:bg-white/[0.02]'
                       )}
                     >
                       {/* Checkbox & Name (Desktop col-1 + col-5) */}
@@ -818,27 +813,27 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
                         <button
                           type="button"
                           onClick={() => toggleSelectUser(item.userId)}
-                          className="mt-0.5 sm:mt-0 text-zinc-500 hover:text-black dark:hover:text-white shrink-0"
+                          className="mt-0.5 sm:mt-0 text-slate-400 hover:text-slate-900 dark:hover:text-white shrink-0 cursor-pointer"
                         >
                           {isSelected ? <CheckSquare className="w-4 h-4 text-[#0057FF]" /> : <Square className="w-4 h-4" />}
                         </button>
 
                         <div className="min-w-0 space-y-0.5">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-bold text-sm text-zinc-900 dark:text-[#F5F5F2] truncate">
+                            <span className="font-semibold text-sm text-slate-900 dark:text-white truncate">
                               {item.fullName}
                             </span>
                             {item.teamName && (
-                              <span className="px-1.5 py-0.2 text-[10px] font-mono font-bold bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10">
                                 Team: {item.teamName}
                               </span>
                             )}
                           </div>
 
-                          <div className="flex items-center gap-2 text-xs font-mono text-zinc-500 dark:text-[#a0a4b8] flex-wrap">
+                          <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
                             <span className="truncate">{item.email}</span>
-                            <span className="text-zinc-300 dark:text-zinc-700">•</span>
-                            <span className="text-[10px] text-zinc-400">Reg: {item.registrationId.substring(0, 8)}</span>
+                            <span className="text-slate-300 dark:text-white/20">•</span>
+                            <span className="text-[11px] font-mono text-slate-400">Reg: {item.registrationId.substring(0, 8)}</span>
                           </div>
                         </div>
                       </div>
@@ -847,11 +842,11 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
                       <div className="sm:col-span-3 flex flex-col items-start gap-1">
                         {isPresent ? (
                           <div>
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono font-bold bg-green-100 dark:bg-green-950/80 text-green-700 dark:text-green-300 border border-green-400 dark:border-green-800">
-                              <CheckCircle className="w-3.5 h-3.5 text-green-600 dark:text-green-400" />
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
+                              <CheckCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                               <span>PRESENT</span>
                             </span>
-                            <div className="text-[10px] font-mono text-zinc-400 mt-0.5">
+                            <div className="text-[11px] text-slate-400 mt-0.5">
                               {record?.method === 'QR' ? 'QR Scan' : 'Manual Mark'}
                               {record?.markedAt && ` · ${dayjs(record.markedAt).format('h:mm A')}`}
                               {record?.marker?.fullName && ` by ${record.marker.fullName}`}
@@ -859,11 +854,11 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
                           </div>
                         ) : isAbsent ? (
                           <div>
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono font-bold bg-red-100 dark:bg-red-950/80 text-red-700 dark:text-red-300 border border-red-400 dark:border-red-800">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-500/30">
                               <XCircle className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
                               <span>ABSENT</span>
                             </span>
-                            <div className="text-[10px] font-mono text-zinc-400 mt-0.5">
+                            <div className="text-[11px] text-slate-400 mt-0.5">
                               Manual
                               {record?.markedAt && ` · ${dayjs(record.markedAt).format('h:mm A')}`}
                               {record?.marker?.fullName && ` by ${record.marker.fullName}`}
@@ -871,14 +866,14 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
                           </div>
                         ) : isExcused ? (
                           <div>
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono font-bold bg-purple-100 dark:bg-purple-950/80 text-purple-700 dark:text-purple-300 border border-purple-400 dark:border-purple-800">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-purple-50 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30">
                               <ShieldAlert className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                               <span>EXCUSED</span>
                             </span>
-                            <div className="text-[10px] font-mono text-purple-500 mt-0.5">Dispute Resolved</div>
+                            <div className="text-[11px] text-purple-500 mt-0.5">Dispute Resolved</div>
                           </div>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono text-zinc-500 dark:text-zinc-400 border border-zinc-300 dark:border-zinc-700">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5">
                             UNMARKED
                           </span>
                         )}
@@ -887,7 +882,7 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
                       {/* Quick Actions (Desktop col-3) */}
                       <div className="sm:col-span-3 flex items-center sm:justify-end gap-2 mt-2 sm:mt-0">
                         {isExcused ? (
-                          <span className="text-[11px] font-mono text-purple-600 dark:text-purple-400 italic">
+                          <span className="text-xs text-purple-600 dark:text-purple-400 italic">
                             Dispute Protected
                           </span>
                         ) : (
@@ -898,10 +893,10 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
                               onClick={() => handleQuickMark(item, 'ABSENT')}
                               disabled={manualAttendance.isPending}
                               className={clsx(
-                                'px-3 py-1.5 font-mono text-xs uppercase font-bold tracking-wider flex items-center gap-1 transition-all border',
+                                'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors border cursor-pointer',
                                 isAbsent
-                                  ? 'bg-[#DC2626] text-white border-[#DC2626] shadow-[2px_2px_0px_#000]'
-                                  : 'border-zinc-300 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 hover:border-red-500 hover:text-red-600'
+                                  ? 'bg-red-600 text-white border-red-600 shadow-sm'
+                                  : 'border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:border-red-500 hover:text-red-600 dark:hover:text-red-400'
                               )}
                               title={isAbsent ? 'Already marked Absent' : 'Mark Absent'}
                             >
@@ -915,10 +910,10 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
                               onClick={() => handleQuickMark(item, 'PRESENT')}
                               disabled={manualAttendance.isPending}
                               className={clsx(
-                                'px-3 py-1.5 font-mono text-xs uppercase font-bold tracking-wider flex items-center gap-1 transition-all border',
+                                'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors border cursor-pointer',
                                 isPresent
-                                  ? 'bg-[#16A34A] text-white border-[#16A34A] shadow-[2px_2px_0px_#000]'
-                                  : 'border-zinc-300 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 hover:border-green-500 hover:text-green-600'
+                                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                                  : 'border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400'
                               )}
                               title={isPresent ? 'Already marked Present' : 'Mark Present'}
                             >
@@ -934,12 +929,12 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
 
                 {/* Pagination Trigger */}
                 {hasNextPage && (
-                  <div className="p-4 bg-zinc-50 dark:bg-zinc-950 text-center">
+                  <div className="p-4 bg-slate-50/50 dark:bg-white/[0.02] text-center">
                     <button
                       type="button"
                       onClick={() => fetchNextPage()}
                       disabled={isFetchingNextPage}
-                      className="px-6 py-2 border-2 border-black dark:border-white/20 font-mono text-xs uppercase font-bold tracking-wider hover:bg-black/5 dark:hover:bg-white/10 transition-colors disabled:opacity-50"
+                      className="px-5 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#111625] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors disabled:opacity-50 cursor-pointer"
                     >
                       {isFetchingNextPage ? 'Loading more participants...' : 'Load More Participants'}
                     </button>
@@ -966,15 +961,15 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
         isDestructive={false}
         isLoading={bulkManualAttendance.isPending}
         message={
-          <div className="space-y-3 font-mono text-xs text-zinc-800 dark:text-zinc-200">
+          <div className="space-y-3 text-xs text-slate-700 dark:text-slate-200">
             <p>
               Are you sure you want to mark <strong>{selectedUserIds.size}</strong> selected participants as{' '}
-              <strong className="text-green-600 dark:text-green-400">PRESENT</strong> for session:{' '}
+              <strong className="text-emerald-600 dark:text-emerald-400">PRESENT</strong> for session:{' '}
               <strong>{activeSession?.title}</strong>?
             </p>
             {isEffectivelyLocked && (
-              <div className="space-y-1.5 pt-2 border-t border-zinc-200 dark:border-zinc-800">
-                <label className="block text-[11px] font-bold uppercase text-amber-700 dark:text-amber-400">
+              <div className="space-y-1.5 pt-2 border-t border-slate-200 dark:border-white/10">
+                <label className="block text-[11px] font-semibold uppercase text-amber-700 dark:text-amber-400">
                   Correction Reason (Required for locked event):
                 </label>
                 <input
@@ -982,7 +977,7 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
                   value={bulkReason}
                   onChange={(e) => setBulkReason(e.target.value)}
                   placeholder="e.g. Approved post-event reconciliation from sign-in sheet"
-                  className="w-full bg-white dark:bg-black border border-zinc-300 dark:border-zinc-700 p-2 text-xs font-mono text-zinc-900 dark:text-[#F5F5F2]"
+                  className="w-full bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/15 rounded-xl p-2.5 text-xs text-slate-900 dark:text-white"
                 />
               </div>
             )}
@@ -1000,11 +995,11 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
         isDestructive={true}
         isLoading={updateSession.isPending}
         message={
-          <div className="space-y-2 font-mono text-xs text-zinc-800 dark:text-zinc-200">
+          <div className="space-y-2 text-xs text-slate-700 dark:text-slate-200">
             <p>
               Are you sure you want to end session <strong>{activeSession?.title}</strong> now?
             </p>
-            <p className="text-zinc-500 dark:text-zinc-400">
+            <p className="text-slate-500 dark:text-slate-400">
               Students will no longer be able to scan QR codes for this session. Manual administrative attendance corrections will still remain available.
             </p>
           </div>
@@ -1020,8 +1015,8 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
         }}
         title="Administrative Correction Reason"
       >
-        <div className="p-6 space-y-4 font-mono text-xs bg-white dark:bg-[#0d0e12] text-zinc-900 dark:text-[#F5F5F2]">
-          <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200">
+        <div className="p-6 space-y-4 text-xs bg-white dark:bg-[#111625] text-slate-900 dark:text-slate-100">
+          <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-200">
             <p>
               <strong>Notice:</strong> This event is locked or completed. All attendance modifications are logged in the institutional audit trail.
             </p>
@@ -1031,13 +1026,13 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
             Participant: <strong>{lockedReasonModal.participantName}</strong>
             <br />
             Target Status:{' '}
-            <strong className={lockedReasonModal.targetStatus === 'PRESENT' ? 'text-green-600' : 'text-red-600'}>
+            <strong className={lockedReasonModal.targetStatus === 'PRESENT' ? 'text-emerald-600' : 'text-red-600'}>
               {lockedReasonModal.targetStatus}
             </strong>
           </p>
 
-          <div className="space-y-1">
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
               Audit Reason:
             </label>
             <textarea
@@ -1045,18 +1040,18 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
               value={lockedReasonInput}
               onChange={(e) => setLockedReasonInput(e.target.value)}
               placeholder="e.g. Student was present but network failure prevented QR scan"
-              className="w-full bg-white dark:bg-black border-2 border-black dark:border-white/20 p-2.5 text-xs font-mono text-zinc-900 dark:text-[#F5F5F2] focus:outline-none focus:border-[#0057FF]"
+              className="w-full bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/15 rounded-xl p-3 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#0057FF]"
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => {
                 setLockedReasonModal({ open: false, userId: '', targetStatus: 'PRESENT', participantName: '' });
                 setLockedReasonInput('');
               }}
-              className="px-4 py-2 border-2 border-zinc-300 dark:border-zinc-700 font-mono text-xs uppercase tracking-wider hover:bg-black/5"
+              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/15 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
             >
               Cancel
             </button>
@@ -1064,7 +1059,7 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
               type="button"
               onClick={handleLockedReasonSubmit}
               disabled={manualAttendance.isPending || !lockedReasonInput.trim()}
-              className="px-5 py-2 bg-[#0057FF] text-white font-mono text-xs uppercase font-bold tracking-wider hover:bg-[#0047E0] disabled:opacity-50 shadow-[2px_2px_0px_#000]"
+              className="px-5 py-2 rounded-xl bg-[#0057FF] text-white text-xs font-semibold hover:bg-[#0042c7] disabled:opacity-50 cursor-pointer"
             >
               {manualAttendance.isPending ? 'Saving...' : 'Submit Correction'}
             </button>
@@ -1078,13 +1073,13 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
         onClose={() => setIsCreateSessionOpen(false)}
         title="Create Attendance Session"
       >
-        <form onSubmit={handleCreateSessionSubmit} className="p-6 space-y-4 font-mono text-xs bg-white dark:bg-[#0d0e12] text-zinc-900 dark:text-[#F5F5F2]">
-          <p className="text-zinc-500 dark:text-[#a0a4b8]">
+        <form onSubmit={handleCreateSessionSubmit} className="p-6 space-y-4 text-xs bg-white dark:bg-[#111625] text-slate-900 dark:text-slate-100">
+          <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
             Configure an attendance session for this event. Each session tracks its own check-ins and TOTP QR codes.
           </p>
 
           <div className="space-y-1.5">
-            <label className="block font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
               Session Title:
             </label>
             <input
@@ -1093,22 +1088,22 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
               value={newSessionTitle}
               onChange={(e) => setNewSessionTitle(e.target.value)}
               placeholder="e.g. Day 1 — Morning Workshop"
-              className="w-full bg-white dark:bg-black border-2 border-black dark:border-white/20 p-2.5 text-xs font-mono text-zinc-900 dark:text-[#F5F5F2] focus:outline-none focus:border-[#0057FF]"
+              className="w-full bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/15 rounded-xl p-3 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#0057FF]"
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => setIsCreateSessionOpen(false)}
-              className="px-4 py-2 border-2 border-zinc-300 dark:border-zinc-700 font-mono text-xs uppercase tracking-wider hover:bg-black/5"
+              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/15 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={createSession.isPending || !newSessionTitle.trim()}
-              className="px-5 py-2 bg-[#0057FF] text-white font-mono text-xs uppercase font-bold tracking-wider hover:bg-[#0047E0] disabled:opacity-50 shadow-[2px_2px_0px_#000]"
+              className="px-5 py-2 rounded-xl bg-[#0057FF] text-white text-xs font-semibold hover:bg-[#0042c7] disabled:opacity-50 cursor-pointer"
             >
               {createSession.isPending ? 'Creating...' : 'Create Session'}
             </button>
@@ -1122,44 +1117,44 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
         onClose={() => setIsDisputesModalOpen(false)}
         title={`Attendance Disputes (${disputes.length})`}
       >
-        <div className="p-6 space-y-4 font-mono text-xs bg-white dark:bg-[#0d0e12] text-zinc-900 dark:text-[#F5F5F2] max-h-[80vh] overflow-y-auto">
+        <div className="p-6 space-y-4 text-xs bg-white dark:bg-[#111625] text-slate-900 dark:text-slate-100 max-h-[80vh] overflow-y-auto">
           {isLoadingDisputes ? (
-            <div className="p-8 text-center text-zinc-500 animate-pulse">Loading disputes...</div>
+            <div className="p-8 text-center text-slate-500 animate-pulse">Loading disputes...</div>
           ) : disputes.length === 0 ? (
-            <div className="p-8 text-center text-zinc-500">No attendance disputes recorded for this event.</div>
+            <div className="p-8 text-center text-slate-500">No attendance disputes recorded for this event.</div>
           ) : (
-            <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+            <div className="divide-y divide-slate-100 dark:divide-white/10">
               {disputes.map((dispute) => (
-                <div key={dispute.id} className="py-3 space-y-2">
+                <div key={dispute.id} className="py-3.5 space-y-2">
                   <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div className="font-bold text-sm">
-                      {dispute.user?.fullName || 'Student'} <span className="text-[10px] text-zinc-400">({dispute.userId.substring(0, 8)})</span>
+                    <div className="font-semibold text-sm">
+                      {dispute.user?.fullName || 'Student'} <span className="text-[11px] font-mono text-slate-400">({dispute.userId.substring(0, 8)})</span>
                     </div>
                     <span
                       className={clsx(
-                        'px-2 py-0.5 text-[10px] font-bold uppercase',
+                        'px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase',
                         dispute.status === 'APPROVED'
-                          ? 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300'
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
                           : dispute.status === 'REJECTED'
-                          ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
-                          : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                          ? 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300'
+                          : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
                       )}
                     >
                       {dispute.status}
                     </span>
                   </div>
 
-                  <div className="text-zinc-600 dark:text-zinc-300">
+                  <div className="text-slate-600 dark:text-slate-300">
                     <strong>Reason:</strong> {dispute.reason}
                   </div>
 
                   {dispute.reviewNotes && (
-                    <div className="text-zinc-500 dark:text-zinc-400 italic">
+                    <div className="text-slate-500 dark:text-slate-400 italic">
                       <strong>Admin Notes:</strong> {dispute.reviewNotes}
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between pt-1 text-[11px] text-zinc-400">
+                  <div className="flex items-center justify-between pt-1 text-[11px] text-slate-400">
                     <span>Submitted: {dayjs(dispute.submittedAt).format('MMM D, YYYY · h:mm A')}</span>
                     {dispute.status === 'PENDING' && auth.canManageAttendance && (
                       <button
@@ -1169,7 +1164,7 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
                           setDisputeResolution('APPROVED');
                           setDisputeReviewNotes('');
                         }}
-                        className="px-3 py-1 bg-[#0057FF] text-white uppercase font-bold tracking-wider hover:bg-[#0047E0]"
+                        className="px-3 py-1 rounded-lg bg-[#0057FF] text-white font-semibold hover:bg-[#0042c7] cursor-pointer"
                       >
                         Review Dispute
                       </button>
@@ -1184,7 +1179,7 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
             <button
               type="button"
               onClick={() => setIsDisputesModalOpen(false)}
-              className="px-4 py-2 border border-zinc-300 dark:border-zinc-700 uppercase"
+              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/15 font-semibold hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
             >
               Close
             </button>
@@ -1199,15 +1194,15 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
         title="Review Attendance Dispute"
       >
         {reviewingDispute && (
-          <form onSubmit={handleResolveDisputeSubmit} className="p-6 space-y-4 font-mono text-xs bg-white dark:bg-[#0d0e12] text-zinc-900 dark:text-[#F5F5F2]">
+          <form onSubmit={handleResolveDisputeSubmit} className="p-6 space-y-4 text-xs bg-white dark:bg-[#111625] text-slate-900 dark:text-slate-100">
             <p>
               Student: <strong>{reviewingDispute.user?.fullName}</strong>
               <br />
               Submitted Reason: <em>"{reviewingDispute.reason}"</em>
             </p>
 
-            <div className="space-y-1">
-              <label className="block font-bold uppercase text-zinc-700 dark:text-zinc-300">Resolution:</label>
+            <div className="space-y-1.5">
+              <label className="block font-semibold uppercase text-slate-600 dark:text-slate-300">Resolution:</label>
               <div className="flex gap-4">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -1217,7 +1212,7 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
                     checked={disputeResolution === 'APPROVED'}
                     onChange={() => setDisputeResolution('APPROVED')}
                   />
-                  <span className="text-green-600 dark:text-green-400 font-bold">Approve (Mark EXCUSED)</span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Approve (Mark EXCUSED)</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -1227,34 +1222,34 @@ export function AttendanceManagementWorkspace({ eventId }: AttendanceManagementW
                     checked={disputeResolution === 'REJECTED'}
                     onChange={() => setDisputeResolution('REJECTED')}
                   />
-                  <span className="text-red-600 dark:text-red-400 font-bold">Reject</span>
+                  <span className="text-red-600 dark:text-red-400 font-semibold">Reject</span>
                 </label>
               </div>
             </div>
 
-            <div className="space-y-1">
-              <label className="block font-bold uppercase text-zinc-700 dark:text-zinc-300">Review Notes:</label>
+            <div className="space-y-1.5">
+              <label className="block font-semibold uppercase text-slate-600 dark:text-slate-300">Review Notes:</label>
               <textarea
                 rows={3}
                 value={disputeReviewNotes}
                 onChange={(e) => setDisputeReviewNotes(e.target.value)}
                 placeholder="Optional notes explaining the decision..."
-                className="w-full bg-white dark:bg-black border border-zinc-300 dark:border-zinc-700 p-2 text-xs font-mono"
+                className="w-full bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/15 rounded-xl p-2.5 text-xs"
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex justify-end gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => setReviewingDispute(null)}
-                className="px-4 py-2 border border-zinc-300 dark:border-zinc-700 uppercase"
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/15 font-semibold hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={resolveDisputeMutation.isPending}
-                className="px-5 py-2 bg-[#0057FF] text-white font-bold uppercase disabled:opacity-50"
+                className="px-5 py-2 rounded-xl bg-[#0057FF] text-white font-semibold hover:bg-[#0042c7] disabled:opacity-50 cursor-pointer"
               >
                 {resolveDisputeMutation.isPending ? 'Saving...' : 'Submit Resolution'}
               </button>

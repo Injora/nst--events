@@ -44,58 +44,58 @@ export default function EventManageOverviewPage({ params }: { params: Promise<{ 
       
       {/* State Call to Actions */}
       {event.state === 'DRAFT' && (
-        <div className="p-6 border-2 border-[#D97706] dark:border-[#FF9500] bg-[#FFF8E6] dark:bg-[#FF9500]/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-[4px_4px_0px_#000]">
+        <div className="p-6 rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
           <div>
-            <h3 className="text-sm font-mono font-bold text-[#B45309] dark:text-[#FF9500] uppercase tracking-widest mb-1 flex items-center gap-2">
+            <h3 className="text-sm font-bold text-amber-800 dark:text-amber-300 mb-1 flex items-center gap-2">
               <FileText className="w-4 h-4" /> Event Status: Draft
             </h3>
-            <p className="text-xs text-[#475467] dark:text-[#a0a4b8] font-mono">Review all parameters and logistics before submitting for institutional approval.</p>
+            <p className="text-xs text-slate-600 dark:text-slate-300">Review all parameters and logistics before submitting for institutional approval.</p>
           </div>
           <div className="flex gap-3 w-full sm:w-auto">
             <Link 
               href={`/student/events/${eventId}/manage/edit`}
-              className="flex-1 sm:flex-none px-5 py-2.5 border-2 border-[#D97706] dark:border-[#FF9500] text-[#B45309] dark:text-[#FF9500] font-mono font-bold text-xs tracking-widest hover:bg-[#D97706] dark:hover:bg-[#FF9500] hover:text-white dark:hover:text-black transition-colors uppercase whitespace-nowrap text-center flex items-center justify-center gap-2"
+              className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl border border-amber-300 dark:border-amber-500/40 text-amber-800 dark:text-amber-200 font-semibold text-xs hover:bg-amber-100 dark:hover:bg-amber-500/20 transition-colors whitespace-nowrap text-center flex items-center justify-center gap-2 no-underline"
             >
-              <Edit2 className="w-4 h-4" /> Edit Draft
+              <Edit2 className="w-3.5 h-3.5" /> Edit Draft
             </Link>
             <button 
               onClick={handleSubmitForApproval}
               disabled={submitMutation.isPending}
-              className="flex-1 sm:flex-none px-5 py-2.5 bg-[#C8FF00] text-black font-mono font-black text-xs tracking-widest hover:bg-white transition-colors uppercase disabled:opacity-50 whitespace-nowrap flex items-center justify-center gap-2 border-2 border-black shadow-[2px_2px_0px_#000]"
+              className="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-[#0057FF] text-white font-semibold text-xs hover:bg-[#0042c7] transition-colors disabled:opacity-50 whitespace-nowrap flex items-center justify-center gap-2 shadow-sm cursor-pointer"
             >
-              <Send className="w-4 h-4" />
-              {submitMutation.isPending ? 'Submitting...' : 'Submit for Approval ↗'}
+              <Send className="w-3.5 h-3.5" />
+              {submitMutation.isPending ? 'Submitting...' : 'Submit for approval'}
             </button>
           </div>
         </div>
       )}
 
       {event.state === 'PENDING_APPROVAL' && (
-        <div className="p-6 border-2 border-[#0057FF] bg-[#0057FF]/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-[4px_4px_0px_#000]">
+        <div className="p-6 rounded-2xl border border-blue-200 dark:border-blue-500/30 bg-blue-50 dark:bg-blue-500/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
           <div>
-            <h3 className="text-sm font-mono font-bold text-[#0057FF] dark:text-[#3b82f6] uppercase tracking-widest mb-1 flex items-center gap-2">
-              <Clock className="w-4 h-4" /> Awaiting Higher Approval
+            <h3 className="text-sm font-bold text-[#0057FF] dark:text-blue-300 mb-1 flex items-center gap-2">
+              <Clock className="w-4 h-4" /> Awaiting Approval
             </h3>
-            <p className="text-xs text-[#475467] dark:text-[#a0a4b8] font-mono">This event proposal is queued for faculty review. Modifications are frozen during review.</p>
+            <p className="text-xs text-slate-600 dark:text-slate-300">This event proposal is queued for faculty review. Modifications are frozen during review.</p>
           </div>
         </div>
       )}
 
       {event.state === 'PUBLISHED' && (
-        <div className="p-6 border-2 border-[#059669] dark:border-[#C8FF00] bg-[#059669]/10 dark:bg-[#C8FF00]/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-[4px_4px_0px_#000]">
+        <div className="p-6 rounded-2xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
           <div>
-            <h3 className="text-sm font-mono font-black text-[#059669] dark:text-[#C8FF00] uppercase tracking-widest mb-1 flex items-center gap-2">
+            <h3 className="text-sm font-bold text-emerald-800 dark:text-emerald-300 mb-1 flex items-center gap-2">
               <CheckCircle className="w-4 h-4" /> Published & Live
             </h3>
-            <p className="text-xs text-[#475467] dark:text-[#a0a4b8] font-mono">Event is visible on the student directory. Registrations and tickets are active.</p>
+            <p className="text-xs text-slate-600 dark:text-slate-300">Event is visible on the student directory. Registrations and passes are active.</p>
           </div>
           {isClubAdmin && lockState === 'UNLOCKED' && (
             <div className="flex gap-3 w-full sm:w-auto">
               <Link 
                 href={`/student/events/${eventId}/manage/edit`}
-                className="flex-1 sm:flex-none px-5 py-2.5 border-2 border-[#059669] dark:border-[#C8FF00] text-[#059669] dark:text-[#C8FF00] font-mono font-bold text-xs tracking-widest hover:bg-[#059669] dark:hover:bg-[#C8FF00] hover:text-white dark:hover:text-black transition-colors uppercase whitespace-nowrap text-center flex items-center justify-center gap-2"
+                className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl border border-emerald-300 dark:border-emerald-500/40 bg-white dark:bg-[#111625] text-emerald-700 dark:text-emerald-300 font-semibold text-xs hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-colors whitespace-nowrap text-center flex items-center justify-center gap-2 no-underline"
               >
-                <Edit2 className="w-4 h-4" /> Edit Event & Forms
+                <Edit2 className="w-3.5 h-3.5" /> Edit Event & Forms
               </Link>
             </div>
           )}
@@ -103,15 +103,15 @@ export default function EventManageOverviewPage({ params }: { params: Promise<{ 
       )}
 
       {event.state === 'REJECTED' && (
-        <div className="p-6 border-2 border-[#FF3B30] bg-[#FF3B30]/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-[4px_4px_0px_#000]">
+        <div className="p-6 rounded-2xl border border-red-200 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
           <div>
-            <h3 className="text-sm font-mono font-bold text-[#FF3B30] uppercase tracking-widest mb-1 flex items-center gap-2">
+            <h3 className="text-sm font-bold text-red-700 dark:text-red-400 mb-1 flex items-center gap-2">
               <AlertCircle className="w-4 h-4" /> Rejected Proposal
             </h3>
-            <p className="text-xs text-[#475467] dark:text-[#a0a4b8] font-mono">
+            <p className="text-xs text-slate-600 dark:text-slate-300">
               Event proposal was declined during faculty review.
               {(event.metadata as any)?.rejection_reason && (
-                <span className="block mt-2 font-bold text-[#FF3B30]">Reason: {(event.metadata as any).rejection_reason}</span>
+                <span className="block mt-2 font-semibold text-red-600 dark:text-red-400">Reason: {(event.metadata as any).rejection_reason}</span>
               )}
             </p>
           </div>
@@ -119,25 +119,25 @@ export default function EventManageOverviewPage({ params }: { params: Promise<{ 
       )}
 
       {event.state === 'ARCHIVED' && (
-        <div className="p-6 border-2 border-black/20 dark:border-white/20 bg-black/5 dark:bg-white/5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-[4px_4px_0px_#000]">
+        <div className="p-6 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111625] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
           <div>
-            <h3 className="text-sm font-mono font-bold text-black/70 dark:text-white/70 uppercase tracking-widest mb-1 flex items-center gap-2">
+            <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-2">
               <Lock className="w-4 h-4" /> Archived Event
             </h3>
-            <p className="text-xs text-[#475467] dark:text-[#a0a4b8] font-mono">Event records are archived and stored in read-only mode.</p>
+            <p className="text-xs text-slate-600 dark:text-slate-400">Event records are archived and stored in read-only mode.</p>
           </div>
         </div>
       )}
 
       {/* EVENT LIFECYCLE (LOCK / UNLOCK) */}
       {(showLockEvent || showUnlockEvent || lockState === 'PERMANENTLY_LOCKED') && (
-        <div className="p-6 border-2 border-black/15 dark:border-white/15 bg-white dark:bg-[#090a0f] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-[4px_4px_0px_#000]">
+        <div className="p-6 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111625] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
           <div>
-            <h3 className="text-sm font-mono font-bold text-[#0A0D14] dark:text-[#F5F5F2] uppercase tracking-widest mb-1 flex items-center gap-2">
-              {lockState === 'UNLOCKED' ? <Unlock className="w-4 h-4 text-[#0057FF] dark:text-[#C8FF00]" /> : <Lock className="w-4 h-4 text-[#FF3B30]" />}
-              Lifecycle Gate
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-1 flex items-center gap-2">
+              {lockState === 'UNLOCKED' ? <Unlock className="w-4 h-4 text-[#0057FF] dark:text-blue-400" /> : <Lock className="w-4 h-4 text-red-500" />}
+              Registration Lock
             </h3>
-            <p className="text-xs text-[#475467] dark:text-[#a0a4b8] font-mono">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               {lockState === 'UNLOCKED' ? 'Event is live. Student registrations and squad mutations are permitted.' :
                lockState === 'MANUALLY_LOCKED' ? 'Event is manually locked. Registrations and cancellations are paused.' :
                'Event is permanently frozen (concluded over 24h ago).'}
@@ -148,9 +148,9 @@ export default function EventManageOverviewPage({ params }: { params: Promise<{ 
               <button 
                 onClick={() => setIsLockModalOpen(true)}
                 disabled={lockMutation.isPending}
-                className="flex-1 sm:flex-none px-5 py-2.5 bg-[#FF3B30] text-white font-mono font-bold text-xs tracking-widest hover:bg-[#d63026] transition-colors uppercase disabled:opacity-50 whitespace-nowrap flex items-center justify-center gap-2 border-2 border-[#FF3B30] shadow-[2px_2px_0px_#000]"
+                className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-red-600 text-white font-semibold text-xs hover:bg-red-700 transition-colors disabled:opacity-50 whitespace-nowrap flex items-center justify-center gap-2 shadow-sm cursor-pointer"
               >
-                <Lock className="w-4 h-4" />
+                <Lock className="w-3.5 h-3.5" />
                 {lockMutation.isPending ? 'Locking...' : 'Lock Event'}
               </button>
             )}
@@ -158,15 +158,15 @@ export default function EventManageOverviewPage({ params }: { params: Promise<{ 
               <button 
                 onClick={() => setIsUnlockModalOpen(true)}
                 disabled={unlockMutation.isPending}
-                className="flex-1 sm:flex-none px-5 py-2.5 bg-[#0057FF] text-white font-mono font-bold text-xs tracking-widest hover:bg-[#0042c7] transition-colors uppercase disabled:opacity-50 whitespace-nowrap flex items-center justify-center gap-2 border-2 border-[#0057FF] shadow-[2px_2px_0px_#000]"
+                className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-[#0057FF] text-white font-semibold text-xs hover:bg-[#0042c7] transition-colors disabled:opacity-50 whitespace-nowrap flex items-center justify-center gap-2 shadow-sm cursor-pointer"
               >
-                <Unlock className="w-4 h-4" />
+                <Unlock className="w-3.5 h-3.5" />
                 {unlockMutation.isPending ? 'Unlocking...' : 'Unlock Event'}
               </button>
             )}
             {lockState !== 'UNLOCKED' && !showUnlockEvent && (
-              <div className="px-5 py-2.5 border-2 border-black/20 dark:border-white/20 bg-black/5 dark:bg-white/5 text-[#475467] dark:text-[#a0a4b8] font-mono font-bold text-xs tracking-widest uppercase whitespace-nowrap flex items-center justify-center">
-                LOCKED — READ-ONLY
+              <div className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-400 font-semibold text-xs whitespace-nowrap flex items-center justify-center">
+                Locked — Read-only
               </div>
             )}
           </div>
@@ -176,24 +176,24 @@ export default function EventManageOverviewPage({ params }: { params: Promise<{ 
       {/* Quick Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         
-        <div className="p-6 border-2 border-black/15 dark:border-white/15 bg-white dark:bg-[#090a0f] flex flex-col justify-between shadow-[4px_4px_0px_#000]">
-          <div className="flex items-center gap-2 text-[#475467] dark:text-[#a0a4b8] mb-4">
+        <div className="p-6 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111625] flex flex-col justify-between shadow-sm">
+          <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 mb-3">
             <Users className="w-4 h-4 text-[#0057FF]" />
-            <span className="text-[10px] font-mono uppercase tracking-widest">Enlisted Students</span>
+            <span className="text-xs font-semibold">Registered Students</span>
           </div>
-          <div className="text-3xl font-black text-[#0A0D14] dark:text-[#F5F5F2]" style={{ fontFamily: "'Syne', sans-serif" }}>
+          <div className="text-3xl font-extrabold text-slate-900 dark:text-white">
             {event.registrationCount}
-            {event.maxCapacity && <span className="text-sm font-mono text-[#475467] dark:text-[#a0a4b8] ml-2">/ {event.maxCapacity}</span>}
+            {event.maxCapacity && <span className="text-sm font-mono text-slate-500 dark:text-slate-400 ml-2">/ {event.maxCapacity}</span>}
           </div>
         </div>
 
         {event.registrationType === 'TEAM' && (
-          <div className="p-6 border-2 border-black/15 dark:border-white/15 bg-white dark:bg-[#090a0f] flex flex-col justify-between shadow-[4px_4px_0px_#000]">
-            <div className="flex items-center gap-2 text-[#475467] dark:text-[#a0a4b8] mb-4">
+          <div className="p-6 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111625] flex flex-col justify-between shadow-sm">
+            <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 mb-3">
               <ShieldAlert className="w-4 h-4 text-[#0057FF]" />
-              <span className="text-[10px] font-mono uppercase tracking-widest">Squad Units</span>
+              <span className="text-xs font-semibold">Team Mode</span>
             </div>
-            <div className="text-3xl font-black text-[#0A0D14] dark:text-[#F5F5F2]" style={{ fontFamily: "'Syne', sans-serif" }}>
+            <div className="text-3xl font-extrabold text-slate-900 dark:text-white">
               Active
             </div>
           </div>

@@ -3,341 +3,37 @@
 import React, { useEffect } from 'react';
 import { useClubAdmin } from '../../../../../components/layout/ClubAdminProvider';
 import { useEvents } from '../../../../../hooks/useEvents';
-import { Plus, Calendar as CalendarIcon, MapPin, Users, Settings } from 'lucide-react';
+import { Plus, Calendar as CalendarIcon, MapPin, Users, Settings, ArrowUpRight } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
-const manageEventsStyles = `
+const dateFormatter = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+});
 
-  :root {
-    --bg-black: #050505;
-    --bg-paper-white: #F5F5F2;
-    --bg-dark-card: #0d0e12;
-    --electric-blue: #0057FF;
-    --acid-green: #C8FF00;
-    --warm-red: #FF3B30;
-    --font-display: 'Syne', 'Outfit', sans-serif;
-    --font-body: 'Inter', sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
+function getStatusPill(state: string): { label: string; className: string } {
+  if (state === 'PUBLISHED') {
+    return {
+      label: 'Published',
+      className:
+        'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/25',
+    };
   }
-
-  .me-page {
-    width: 100%;
-    min-height: 100vh;
-    background: var(--bg-black);
-    color: var(--bg-paper-white);
-    font-family: var(--font-body);
+  if (state === 'DRAFT') {
+    return {
+      label: 'Draft',
+      className:
+        'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/25',
+    };
   }
-
-  .me-inner {
-    max-width: 1320px;
-    margin: 0 auto;
-    padding: 60px 32px 100px 32px;
-  }
-
-  .me-micro {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    color: #a0a4b8;
-  }
-  .me-micro-blue { color: var(--electric-blue); }
-
-  /* ── Header ── */
-  .me-header {
-    border-bottom: 3px solid #fff;
-    padding-bottom: 28px;
-    margin-bottom: 40px;
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 20px;
-  }
-
-  /* ── Create Button ── */
-  .me-create-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    background: var(--electric-blue);
-    color: #fff;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    padding: 12px 24px;
-    border: 2px solid var(--bg-paper-white);
-    text-decoration: none;
-    box-shadow: 4px 4px 0px #ffffff;
-    transition: transform 0.15s, box-shadow 0.15s;
-  }
-  .me-create-btn:hover {
-    transform: translate(-2px, -2px);
-    box-shadow: 6px 6px 0px #ffffff;
-  }
-
-  /* ── Events Grid ── */
-  .me-events-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-    gap: 32px;
-  }
-
-  /* ── Event Card ── */
-  .me-event-card {
-    background: var(--bg-dark-card);
-    border: 3px solid rgba(245,245,242,0.2);
-    display: flex;
-    flex-direction: column;
-    transition: border-color 0.2s, box-shadow 0.2s;
-    box-shadow: 6px 6px 0px #000;
-  }
-  .me-event-card:hover {
-    border-color: var(--electric-blue);
-    box-shadow: 6px 6px 0px var(--electric-blue);
-  }
-
-  .me-event-card-body { padding: 20px; flex-grow: 1; }
-
-  .me-event-status-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 14px;
-  }
-
-  .me-status-pill {
-    font-family: var(--font-mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-  }
-  .me-status-published { color: var(--acid-green); }
-  .me-status-draft     { color: #f5c518; }
-  .me-status-other     { color: #a0a4b8; }
-
-  .me-team-badge {
-    font-family: var(--font-mono);
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    padding: 3px 8px;
-    border: 1px solid rgba(245,245,242,0.25);
-    color: #a0a4b8;
-  }
-
-  .me-event-title {
-    font-family: var(--font-display);
-    font-size: 20px;
-    font-weight: 900;
-    text-transform: uppercase;
-    color: #fff;
-    line-height: 1.05;
-    margin-bottom: 14px;
-    letter-spacing: -0.3px;
-  }
-
-  .me-event-meta {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .me-event-meta-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-family: var(--font-body);
-    font-size: 12px;
-    color: #a0a4b8;
-  }
-
-  /* ── Card Footer ── */
-  .me-event-card-footer {
-    border-top: 2px solid rgba(245,245,242,0.1);
-    display: flex;
-  }
-  .me-card-action {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 12px;
-    font-family: var(--font-mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    text-decoration: none;
-    transition: background 0.15s, color 0.15s;
-  }
-  .me-card-action-view {
-    color: #a0a4b8;
-    border-right: 1px solid rgba(245,245,242,0.1);
-  }
-  .me-card-action-view:hover {
-    background: rgba(245,245,242,0.05);
-    color: #fff;
-  }
-  .me-card-action-manage {
-    color: var(--electric-blue);
-  }
-  .me-card-action-manage:hover {
-    background: rgba(0,87,255,0.1);
-    color: #fff;
-  }
-
-  /* ── Empty State ── */
-  .me-empty-state {
-    border: 3px solid var(--bg-paper-white);
-    background: var(--bg-dark-card);
-    padding: 64px 48px;
-    text-align: center;
-    box-shadow: 10px 10px 0px var(--electric-blue);
-    position: relative;
-    overflow: hidden;
-    max-width: 600px;
-    margin: 0 auto;
-  }
-  .me-empty-watermark {
-    position: absolute;
-    bottom: -20px;
-    right: -10px;
-    font-family: var(--font-display);
-    font-size: 100px;
-    font-weight: 900;
-    color: rgba(245,245,242,0.03);
-    pointer-events: none;
-    text-transform: uppercase;
-  }
-  .me-empty-title {
-    font-family: var(--font-display);
-    font-size: clamp(32px, 5vw, 48px);
-    font-weight: 900;
-    text-transform: uppercase;
-    color: #fff;
-    line-height: 0.92;
-    margin-bottom: 16px;
-    letter-spacing: -1px;
-  }
-  .me-empty-sub {
-    font-family: var(--font-body);
-    font-size: 14px;
-    color: #a0a4b8;
-    line-height: 1.65;
-    margin-bottom: 32px;
-    max-width: 400px;
-    margin-left: auto;
-    margin-right: auto;
-  }
-
-  .me-header-title {
-    color: #fff;
-  }
-  .me-loading-screen {
-    background: #050505;
-  }
-
-  /* ── LIGHT THEME OVERRIDES (Scoped to html.light) ── */
-  html.light .me-page {
-    background: #F8F9FA;
-    color: #0A0D14;
-  }
-  html.light .me-loading-screen {
-    background: #F8F9FA;
-  }
-  html.light .me-micro {
-    color: #475467;
-  }
-  html.light .me-header {
-    border-bottom: 3px solid #0A0D14;
-  }
-  html.light .me-header-title {
-    color: #0A0D14;
-  }
-  html.light .me-create-btn {
-    border-color: #0A0D14;
-    box-shadow: 4px 4px 0px #000000;
-  }
-  html.light .me-create-btn:hover {
-    box-shadow: 6px 6px 0px #000000;
-  }
-  html.light .me-event-card {
-    background: #FFFFFF;
-    border: 3px solid #0A0D14;
-    box-shadow: 6px 6px 0px #000000;
-  }
-  html.light .me-event-card:hover {
-    border-color: var(--electric-blue);
-    box-shadow: 6px 6px 0px var(--electric-blue);
-  }
-  html.light .me-status-published {
-    color: #059669;
-    font-weight: 800;
-  }
-  html.light .me-status-draft {
-    color: #D97706;
-  }
-  html.light .me-status-other {
-    color: #475467;
-  }
-  html.light .me-team-badge {
-    border: 1px solid rgba(10, 13, 20, 0.2);
-    color: #475467;
-  }
-  html.light .me-event-title {
-    color: #0A0D14;
-  }
-  html.light .me-event-meta-row {
-    color: #475467;
-  }
-  html.light .me-event-card-footer {
-    border-top: 2px solid rgba(10, 13, 20, 0.1);
-  }
-  html.light .me-card-action-view {
-    color: #475467;
-    border-right: 1px solid rgba(10, 13, 20, 0.1);
-  }
-  html.light .me-card-action-view:hover {
-    background: rgba(10, 13, 20, 0.05);
-    color: #0A0D14;
-  }
-  html.light .me-card-action-manage {
-    color: var(--electric-blue);
-  }
-  html.light .me-card-action-manage:hover {
-    background: rgba(0, 87, 255, 0.1);
-    color: var(--electric-blue);
-  }
-  html.light .me-empty-state {
-    border: 3px solid #0A0D14;
-    background: #FFFFFF;
-    box-shadow: 10px 10px 0px var(--electric-blue);
-  }
-  html.light .me-empty-watermark {
-    color: rgba(10, 13, 20, 0.04);
-  }
-  html.light .me-empty-title {
-    color: #0A0D14;
-  }
-  html.light .me-empty-sub {
-    color: #475467;
-  }
-
-  @media (max-width: 768px) {
-    .me-inner { padding: 40px 16px 80px 16px; }
-    .me-events-grid { grid-template-columns: 1fr; }
-    .me-header { align-items: flex-start; }
-  }
-`;
-
-const dateFormatter = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return {
+    label: state,
+    className:
+      'bg-slate-100 text-slate-600 border-slate-200 dark:bg-white/10 dark:text-slate-300 dark:border-white/15',
+  };
+}
 
 export default function ClubEventsPage() {
   const { activeClubId, managedClubs, isHydrated } = useClubAdmin();
@@ -349,21 +45,19 @@ export default function ClubEventsPage() {
     }
   }, [isHydrated, activeClubId, managedClubs.length, router]);
 
-  const { data: eventsData, isLoading } = useEvents({ filter_club_id: activeClubId || undefined, limit: 100 });
+  const { data: eventsData, isLoading } = useEvents({
+    filter_club_id: activeClubId || undefined,
+    limit: 100,
+  });
 
   if (!isHydrated || isLoading) {
     return (
-      <div className="me-loading-screen" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{
-            width: 32, height: 32, border: '3px solid #0057FF',
-            borderTopColor: 'transparent', borderRadius: '50%',
-            animation: 'spin 0.8s linear infinite', margin: '0 auto 12px',
-          }} />
-          <p style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 11, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase', color: '#a0a4b8' }}>
-            LOADING EVENTS...
+      <div className="min-h-[70vh] bg-[#F8FAFC] dark:bg-[#070B14] flex items-center justify-center p-8">
+        <div className="text-center space-y-3">
+          <div className="w-9 h-9 rounded-full border-2 border-[#0057FF] border-t-transparent animate-spin mx-auto" />
+          <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#64748B] dark:text-[#94A3B8]">
+            Loading events...
           </p>
-          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
         </div>
       </div>
     );
@@ -371,94 +65,122 @@ export default function ClubEventsPage() {
 
   const events = eventsData?.data || [];
 
-  const getStatusClass = (state: string) => {
-    if (state === 'PUBLISHED') return 'me-status-pill me-status-published';
-    if (state === 'DRAFT') return 'me-status-pill me-status-draft';
-    return 'me-status-pill me-status-other';
-  };
-
   return (
-    <>
-      <style href="student-manage-events-styles" precedence="high">
-        {manageEventsStyles}
-      </style>
-      <div className="me-page">
-        <div className="me-inner">
-
-          {/* Header */}
-          <div className="me-header">
-            <div>
-              <div className="me-micro me-micro-blue" style={{ marginBottom: 8 }}>CLUB MANAGEMENT // EVENTS</div>
-              <h1 className="me-header-title" style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(40px, 6vw, 72px)', fontWeight: 900, textTransform: 'uppercase', letterSpacing: -1, lineHeight: 0.92 }}>
-                EVENTS
-              </h1>
+    <main className="min-h-screen bg-[#F8FAFC] dark:bg-[#070B14] text-[#0F172A] dark:text-[#F8FAFC] overflow-x-clip">
+      {/* Hero Header */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#080D1A] via-[#0E162B] to-[#132042] text-white border-b border-white/10">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -left-24 w-[420px] h-[420px] rounded-full bg-[#2563EB]/20 blur-[110px]"
+        />
+        <div className="relative z-10 max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.06] border border-white/10 font-mono text-[10px] sm:text-[11px] font-semibold tracking-[0.14em] uppercase text-[#CBD5E1] mb-3">
+              <CalendarIcon className="w-3.5 h-3.5 text-[#7AA2FF]" />
+              CLUB MANAGEMENT // EVENTS
             </div>
-            <Link href="/student/manage/events/create" className="me-create-btn">
-              <Plus size={14} /> CREATE EVENT
-            </Link>
+            <h1 className="font-display font-extrabold text-3xl sm:text-5xl tracking-tight text-white">
+              Club <span className="text-[#7AA2FF]">Events.</span>
+            </h1>
           </div>
 
-          {events.length === 0 ? (
-            <div className="me-empty-state">
-              <div className="me-empty-watermark">EVENTS</div>
-              <div className="me-micro me-micro-blue" style={{ marginBottom: 12 }}>CLUB EVENTS // EMPTY</div>
-              <h2 className="me-empty-title">NO EVENTS<br />YET.</h2>
-              <p className="me-empty-sub">
-                Get started by creating your first event. Manage registrations, teams, and attendance from here.
-              </p>
-              <Link href="/student/manage/events/create" className="me-create-btn">
-                <Plus size={14} /> CREATE FIRST EVENT
-              </Link>
+          <Link
+            href="/student/manage/events/create"
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs sm:text-sm font-semibold shadow-[0_8px_24px_rgba(37,99,235,0.4)] transition-all shrink-0 self-start sm:self-auto"
+          >
+            <Plus className="w-4 h-4" /> Create event
+          </Link>
+        </div>
+      </section>
+
+      {/* Events Grid */}
+      <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+        {events.length === 0 ? (
+          <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111625] p-12 text-center">
+            <div className="font-mono text-[11px] font-bold tracking-widest uppercase text-[#0057FF] dark:text-[#7AA2FF] mb-2">
+              CLUB EVENTS // EMPTY
             </div>
-          ) : (
-            <div className="me-events-grid">
-              {events.map((event) => (
-                <div key={event.id} className="me-event-card">
-                  <div className="me-event-card-body">
-                    <div className="me-event-status-row">
-                      <span className={getStatusClass(event.state)}>{event.state}</span>
+            <h2 className="font-display font-bold text-xl sm:text-2xl text-[#0F172A] dark:text-white mb-2">
+              No events yet
+            </h2>
+            <p className="text-sm text-[#475467] dark:text-[#94A3B8] max-w-md mx-auto mb-6">
+              Get started by creating your first event. Manage registrations, teams, and attendance from here.
+            </p>
+            <Link
+              href="/student/manage/events/create"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0057FF] hover:bg-[#0046D1] text-white text-xs font-semibold transition-colors"
+            >
+              <Plus className="w-4 h-4" /> Create first event
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {events.map((event) => {
+              const pill = getStatusPill(event.state);
+              return (
+                <div
+                  key={event.id}
+                  className="rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#111625] shadow-[0_4px_20px_rgba(15,23,42,0.04)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.3)] flex flex-col justify-between overflow-hidden hover:border-[#0057FF]/35 dark:hover:border-[#7AA2FF]/40 transition-all"
+                >
+                  <div className="p-6">
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${pill.className}`}
+                      >
+                        {pill.label}
+                      </span>
                       {event.registrationType === 'TEAM' && (
-                        <span className="me-team-badge">TEAM</span>
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 font-mono text-[10px] font-bold uppercase text-[#475467] dark:text-[#CBD5E1]">
+                          TEAM
+                        </span>
                       )}
                     </div>
 
-                    <h3 className="me-event-title">{event.title}</h3>
+                    <h2 className="font-display font-bold text-lg text-[#0F172A] dark:text-white leading-snug mb-3 line-clamp-2">
+                      {event.title}
+                    </h2>
 
-                    <div className="me-event-meta">
-                      <div className="me-event-meta-row">
-                        <CalendarIcon size={12} style={{ flexShrink: 0 }} />
+                    <div className="space-y-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+                      <div className="flex items-center gap-2">
+                        <CalendarIcon className="w-3.5 h-3.5 text-[#0057FF] dark:text-[#7AA2FF] shrink-0" />
                         <span>{dateFormatter.format(new Date(event.startTime))}</span>
                       </div>
                       {event.locationName && (
-                        <div className="me-event-meta-row">
-                          <MapPin size={12} style={{ flexShrink: 0 }} />
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{event.locationName}</span>
+                        <div className="flex items-center gap-2">
+                          <MapPin className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">{event.locationName}</span>
                         </div>
                       )}
-                      <div className="me-event-meta-row">
-                        <Users size={12} style={{ flexShrink: 0 }} />
+                      <div className="flex items-center gap-2">
+                        <Users className="w-3.5 h-3.5 shrink-0" />
                         <span>
-                          {event.registrationCount}{event.maxCapacity ? ` / ${event.maxCapacity}` : ''} registered
+                          {event.registrationCount}
+                          {event.maxCapacity ? ` / ${event.maxCapacity}` : ''} registered
                         </span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="me-event-card-footer">
-                    <Link href={`/student/events/${event.id}`} className="me-card-action me-card-action-view">
-                      VIEW
+                  <div className="border-t border-slate-100 dark:border-white/10 grid grid-cols-2 divide-x divide-slate-100 dark:divide-white/10 text-xs font-semibold">
+                    <Link
+                      href={`/student/events/${event.id}`}
+                      className="py-3 flex items-center justify-center gap-1.5 text-[#475467] dark:text-[#CBD5E1] hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
+                    >
+                      View <ArrowUpRight className="w-3.5 h-3.5" />
                     </Link>
-                    <Link href={`/student/events/${event.id}/manage`} className="me-card-action me-card-action-manage">
-                      <Settings size={11} /> MANAGE
+                    <Link
+                      href={`/student/events/${event.id}/manage`}
+                      className="py-3 flex items-center justify-center gap-1.5 text-[#0057FF] dark:text-[#93B4FF] hover:bg-blue-50/60 dark:hover:bg-white/5 transition-colors"
+                    >
+                      <Settings className="w-3.5 h-3.5" /> Manage
                     </Link>
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-
-        </div>
-      </div>
-    </>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </main>
   );
 }

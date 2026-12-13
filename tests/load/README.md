@@ -94,9 +94,21 @@ k6 run -e BASE_URL=http://localhost:3001 -e PROFILE=smoke \
 k6 run -e BASE_URL=http://localhost:3001 -e PROFILE=staged \
   tests/load/scenarios/06-mixed-10k.js
 
-# Full 10,000-VU test (explicit opt-in required; seed 10,000 users first)
+# Full 10,000-VU mixed test (explicit opt-in required; isolated staging only)
 k6 run -e BASE_URL=http://staging.internal:3001 -e PROFILE=10k -e FULL_10K_OPT_IN=true \
   tests/load/scenarios/06-mixed-10k.js
+
+# Peak Situation 1: Auditorium QR Check-In Spike (fast ramp on attendance)
+k6 run -e BASE_URL=http://staging.internal:3001 -e RAMP_UP=15s -e HOLD=2m -e ATT_VUS=500 \
+  tests/load/scenarios/04-attendance.js
+
+# Peak Situation 2: Registration Launch "Seat Race" (fast ramp on registration + capacity contention)
+k6 run -e BASE_URL=http://staging.internal:3001 -e RAMP_UP=10s -e HOLD=2m -e REG_VUS=500 \
+  tests/load/scenarios/03-registration.js
+
+# Peak Situation 3: Live Fest / Announcement SSE Hold (2,000 concurrent streams across 2 heartbeats)
+k6 run -e BASE_URL=http://staging.internal:3001 -e RAMP_UP=30s -e HOLD=2m -e SSE_VUS=2000 -e SSE_HOLD_SECONDS=65 \
+  tests/load/scenarios/05-sse.js
 ```
 
 ---

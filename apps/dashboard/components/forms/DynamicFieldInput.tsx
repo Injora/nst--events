@@ -48,30 +48,32 @@ export function DynamicFieldInput({
     onChange(JSON.stringify(next));
   };
 
-  const borderClass = error
-    ? 'border-[#FF3B30] focus:border-[#FF3B30]'
-    : 'border-black/20 dark:border-white/15 focus:border-[#0057FF] dark:focus:border-[#00E5FF]';
+  const fieldInputId = `dynamic-field-${field.fieldDefinitionId}`;
 
-  const inputClasses = `w-full bg-white dark:bg-[#090a0f] border-2 ${borderClass} px-3 py-2 text-zinc-950 dark:text-white font-mono text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0057FF] dark:focus-visible:ring-[#00E5FF] focus-visible:ring-offset-2 disabled:opacity-50 transition-colors`;
+  const borderClass = error
+    ? 'border-red-500 focus:border-red-500'
+    : 'border-slate-200 dark:border-white/15 focus:border-[#0057FF] dark:focus:border-blue-400';
+
+  const inputClasses = `w-full rounded-xl bg-white dark:bg-[#0B101D] border ${borderClass} px-3.5 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0057FF] disabled:opacity-50 transition-colors`;
 
   return (
     <div
-      className={`p-4 bg-zinc-50 dark:bg-[#141721] border-2 ${
-        error ? 'border-[#FF3B30]/60' : 'border-black/10 dark:border-white/10'
-      } space-y-2 hover:border-black/20 dark:hover:border-white/20 transition-all`}
+      className={`p-4 rounded-2xl bg-slate-50 dark:bg-[#0B101D]/80 border ${
+        error ? 'border-red-300 dark:border-red-500/60' : 'border-slate-200 dark:border-white/10'
+      } space-y-2.5 transition-all`}
     >
       <div className="flex items-baseline justify-between gap-2 flex-wrap">
-        <label className="font-mono text-xs font-bold text-zinc-900 dark:text-white uppercase tracking-wide flex items-center gap-1.5">
+        <label htmlFor={fieldInputId} className="text-xs font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
           <span>{def.label}</span>
-          {field.isRequired && <span className="text-[#FF3B30]">*</span>}
+          {field.isRequired && <span className="text-red-500">*</span>}
           {isPrefilled && (
-            <span className="font-mono text-[9px] text-[#0057FF] dark:text-[#C8FF00] bg-[#0057FF]/10 dark:bg-[#C8FF00]/10 border border-[#0057FF]/30 dark:border-[#C8FF00]/30 px-1.5 py-0.2 rounded-none inline-flex items-center gap-1">
+            <span className="font-mono text-[10px] text-[#0057FF] dark:text-blue-300 bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
               <Sparkles className="w-2.5 h-2.5" />
-              PROFILE
+              Profile
             </span>
           )}
         </label>
-        <span className="font-mono text-[10px] text-[#0057FF] dark:text-[#00E5FF] tracking-wider uppercase">
+        <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 tracking-wider uppercase">
           {def.fieldType}
         </span>
       </div>
@@ -82,6 +84,8 @@ export function DynamicFieldInput({
         def.fieldType === 'NUMBER' ||
         def.fieldType === 'PHONE') && (
         <input
+          id={fieldInputId}
+          name={def.key || field.fieldDefinitionId}
           type={
             def.fieldType === 'NUMBER'
               ? 'number'
@@ -114,6 +118,8 @@ export function DynamicFieldInput({
 
       {def.fieldType === 'SELECT' && (
         <select
+          id={fieldInputId}
+          name={def.key || field.fieldDefinitionId}
           disabled={disabled}
           required={field.isRequired}
           value={value}

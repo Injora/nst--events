@@ -39,124 +39,95 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 const myProjectsStyles = `
 
   :root {
-    --bg-black: #050505;
-    --bg-paper-white: #F5F5F2;
-    --bg-dark-card: #0d0e12;
+    --bg-black: #070B14;
+    --bg-paper-white: #F8FAFC;
+    --bg-dark-card: #111625;
     --electric-blue: #0057FF;
-    --acid-green: #C8FF00;
-    --warm-red: #FF3B30;
-    --warm-amber: #FF9500;
-    --font-display: 'Syne', 'Outfit', sans-serif;
-    --font-body: 'Inter', sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
+    --acid-green: #10B981;
+    --warm-red: #EF4444;
+    --warm-amber: #F59E0B;
+    --font-display: var(--font-display, 'Plus Jakarta Sans', 'Inter', sans-serif);
+    --font-body: var(--font-sans, 'Inter', sans-serif);
+    --font-mono: var(--font-mono, 'JetBrains Mono', monospace);
   }
 
   .my-projects-page {
     width: 100%;
     min-height: 100vh;
-    background-color: var(--bg-black);
-    color: var(--bg-paper-white);
+    background-color: #070B14;
+    color: #F8FAFC;
     font-family: var(--font-body);
     position: relative;
     overflow-x: hidden;
   }
 
   html.light .my-projects-page, .light .my-projects-page {
-    background-color: #fbfbfb;
-    color: #131313;
+    background-color: #F8FAFC;
+    color: #0F172A;
   }
 
-  .my-projects-dot-grid {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-    opacity: 0.25;
-    background-image: radial-gradient(rgba(245, 245, 242, 0.12) 1px, transparent 1px);
-    background-size: 24px 24px;
-  }
-
-  html.light .my-projects-dot-grid, .light .my-projects-dot-grid {
-    opacity: 0.15;
-    background-image: radial-gradient(rgba(0, 0, 0, 0.12) 1px, transparent 1px);
-  }
-
+  .my-projects-dot-grid,
   .my-projects-watermark {
-    position: absolute;
-    top: 40px;
-    right: 20px;
-    font-family: var(--font-display);
-    font-size: clamp(80px, 14vw, 180px);
-    font-weight: 900;
-    color: rgba(245, 245, 242, 0.02);
-    text-transform: uppercase;
-    pointer-events: none;
-    user-select: none;
-    line-height: 0.8;
-    z-index: 0;
-  }
-
-  html.light .my-projects-watermark, .light .my-projects-watermark {
-    color: rgba(0, 0, 0, 0.03);
+    display: none;
   }
 
   .neo-stat-card {
-    background: #0d0e12;
-    border: 2px solid rgba(245, 245, 242, 0.15);
+    background: #111625;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
     padding: 16px 20px;
-    box-shadow: 4px 4px 0px rgba(0, 87, 255, 0.25);
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    box-shadow: 0 8px 24px -12px rgba(2, 6, 23, 0.6);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
   }
 
   .neo-stat-card:hover {
-    border-color: var(--electric-blue);
-    box-shadow: 6px 6px 0px var(--electric-blue);
-    transform: translate3d(-1px, -1px, 0);
+    border-color: rgba(59, 130, 246, 0.4);
+    transform: translateY(-1px);
   }
 
   html.light .neo-stat-card, .light .neo-stat-card {
     background: #ffffff;
-    border: 2px solid #000000;
-    box-shadow: 4px 4px 0px #000000;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.08);
   }
 
   html.light .neo-stat-card:hover, .light .neo-stat-card:hover {
-    box-shadow: 6px 6px 0px #000000;
+    border-color: rgba(0, 87, 255, 0.35);
   }
 
   .neo-project-item {
-    background: #0d0e12;
-    border: 2px solid rgba(245, 245, 242, 0.15);
+    background: #111625;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 18px;
     padding: 24px;
+    box-shadow: 0 10px 28px -12px rgba(2, 6, 23, 0.6);
     transition: all 0.2s ease;
   }
 
   .neo-project-item:hover {
-    border-color: var(--electric-blue);
-    box-shadow: 6px 6px 0px var(--electric-blue);
-    transform: translate3d(-2px, -2px, 0);
+    border-color: rgba(59, 130, 246, 0.45);
+    transform: translateY(-2px);
   }
 
   html.light .neo-project-item, .light .neo-project-item {
     background: #ffffff;
-    border: 2px solid #000000;
-    box-shadow: 4px 4px 0px #000000;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.08);
   }
 
   html.light .neo-project-item:hover, .light .neo-project-item:hover {
-    box-shadow: 8px 8px 0px #000000;
+    border-color: rgba(0, 87, 255, 0.35);
   }
 
   .neo-tab-button {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    text-transform: uppercase;
+    font-family: var(--font-body);
+    font-size: 12px;
+    font-weight: 600;
     padding: 8px 16px;
     background: transparent;
-    border: 2px solid rgba(245, 245, 242, 0.25);
-    color: var(--bg-paper-white);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 9999px;
+    color: #CBD5E1;
     cursor: pointer;
     transition: all 0.15s ease;
     display: inline-flex;
@@ -166,58 +137,62 @@ const myProjectsStyles = `
   }
 
   .neo-tab-button:hover {
-    border-color: var(--bg-paper-white);
+    border-color: rgba(255, 255, 255, 0.35);
+    color: #ffffff;
   }
 
   .neo-tab-button.active {
-    background: var(--electric-blue);
-    border-color: var(--electric-blue);
+    background: #0057FF;
+    border-color: #0057FF;
     color: #ffffff;
-    box-shadow: 4px 4px 0px rgba(0, 87, 255, 0.4);
+    box-shadow: 0 6px 18px -6px rgba(0, 87, 255, 0.6);
   }
 
   html.light .neo-tab-button, .light .neo-tab-button {
-    border: 2px solid #000000;
-    color: #000000;
+    border: 1px solid #E2E8F0;
+    background: #ffffff;
+    color: #475467;
   }
 
   html.light .neo-tab-button.active, .light .neo-tab-button.active {
-    background: #000000;
-    border-color: #000000;
+    background: #0057FF;
+    border-color: #0057FF;
     color: #ffffff;
-    box-shadow: 4px 4px 0px rgba(0, 0, 0, 0.4);
+    box-shadow: 0 6px 18px -6px rgba(0, 87, 255, 0.4);
   }
 
   .neo-action-btn {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
+    font-family: var(--font-body);
+    font-size: 12px;
+    font-weight: 600;
     padding: 6px 12px;
     background: transparent;
-    border: 2px solid rgba(245, 245, 242, 0.25);
-    color: var(--bg-paper-white);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    color: #E2E8F0;
     display: inline-flex;
     align-items: center;
     gap: 6px;
     text-decoration: none;
     transition: all 0.15s ease;
+    cursor: pointer;
   }
 
   .neo-action-btn:hover {
-    border-color: var(--electric-blue);
-    background: var(--electric-blue);
+    border-color: #0057FF;
+    background: #0057FF;
     color: #ffffff;
   }
 
   html.light .neo-action-btn, .light .neo-action-btn {
-    border: 2px solid #000000;
-    color: #000000;
+    border: 1px solid #E2E8F0;
+    background: #F8FAFC;
+    color: #334155;
   }
 
   html.light .neo-action-btn:hover, .light .neo-action-btn:hover {
-    background: #000000;
+    background: #0057FF;
+    border-color: #0057FF;
     color: #ffffff;
   }
 `;

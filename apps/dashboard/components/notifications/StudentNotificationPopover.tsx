@@ -78,46 +78,26 @@ export function StudentNotificationPopover() {
 
   return (
     <div className="relative" ref={popoverRef}>
-      {/* Trigger: Brutalist Square Bell Button */}
+      {/* Trigger: Bell Button */}
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
         aria-label="Notifications"
         aria-expanded={isOpen}
-        style={{
-          width: '36px',
-          height: '36px',
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          position: 'relative',
-          borderRadius: 0,
-          transition: 'all 0.15s ease'
-        }}
         className={clsx(
-          "student-notification-btn border-2 transition-all",
+          "student-notification-btn relative w-9 h-9 rounded-lg border flex items-center justify-center cursor-pointer transition-colors",
           isOpen
-            ? "bg-[#0057FF]/15 border-[#0057FF] text-[#0057FF] shadow-[3px_3px_0px_#0057FF]"
-            : "bg-transparent border-[#F5F5F2]/25 text-[#ffffff] hover:border-white hover:shadow-[3px_3px_0px_#ffffff]"
+            ? "bg-[#0057FF]/10 border-[#0057FF]/40 text-[#0057FF] dark:bg-[#7AA2FF]/15 dark:border-[#7AA2FF]/40 dark:text-[#93B4FF]"
+            : "border-slate-200 dark:border-white/15 bg-slate-50/80 dark:bg-white/5 text-[#475467] dark:text-[#E2E8F0] hover:text-[#0A0D14] dark:hover:text-white hover:border-slate-300 dark:hover:border-white/25"
         )}
       >
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
           <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
         </svg>
         {unreadCount > 0 && (
-          <span 
-            className="student-notification-dot"
-            style={{
-              position: 'absolute',
-              top: '-3px',
-              right: '-3px',
-              width: '8px',
-              height: '8px',
-              background: '#0057FF',
-              border: '1px solid #ffffff',
-              borderRadius: 0
-            }} 
+          <span
+            className="student-notification-dot absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#0057FF] border-2 border-white dark:border-[#050505]"
           />
         )}
       </button>
@@ -125,127 +105,48 @@ export function StudentNotificationPopover() {
       {/* Popover Content */}
       {isOpen && (
         <div
-          className="student-notification-popover"
-          style={{
-            position: 'absolute',
-            right: 0,
-            top: 'calc(100% + 10px)',
-            width: '340px',
-            background: 'var(--bg-dark-card, #0d0e12)',
-            border: '3px solid #ffffff',
-            boxShadow: '8px 8px 0px var(--electric-blue, #0057FF)',
-            zIndex: 9999,
-            borderRadius: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden'
-          }}
+          className="student-notification-popover absolute right-0 top-[calc(100%+10px)] w-[340px] max-w-[90vw] bg-white dark:bg-[#111625] border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl z-[9999] flex flex-col overflow-hidden"
         >
           {/* Header */}
-          <div
-            className="student-notification-popover-header"
-            style={{
-              padding: '12px 16px',
-              background: '#000000',
-              borderBottom: '2px solid #ffffff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between'
-            }}
-          >
-            <span
-              className="popover-title"
-              style={{
-                fontFamily: 'var(--font-mono, "JetBrains Mono", monospace)',
-                fontSize: '11px',
-                fontWeight: 700,
-                letterSpacing: '1.5px',
-                textTransform: 'uppercase',
-                color: '#ffffff'
-              }}
-            >
-              NOTIFICATIONS // INBOX
+          <div className="student-notification-popover-header px-4 py-3 bg-slate-50 dark:bg-[#0B101D] border-b border-slate-100 dark:border-white/10 flex items-center justify-between">
+            <span className="popover-title text-xs font-bold tracking-wide uppercase text-slate-900 dark:text-white">
+              Notifications
             </span>
             {unreadCount > 0 ? (
-              <span
-                style={{
-                  fontFamily: 'var(--font-mono, "JetBrains Mono", monospace)',
-                  fontSize: '10px',
-                  fontWeight: 700,
-                  background: 'var(--electric-blue, #0057FF)',
-                  color: '#ffffff',
-                  padding: '2px 8px',
-                  letterSpacing: '1px'
-                }}
-              >
-                {unreadCount} NEW
+              <span className="font-mono text-[10px] font-bold bg-[#0057FF] text-white px-2 py-0.5 rounded-full">
+                {unreadCount} new
               </span>
             ) : (
-              <span
-                style={{
-                  fontFamily: 'var(--font-mono, "JetBrains Mono", monospace)',
-                  fontSize: '9px',
-                  fontWeight: 700,
-                  color: '#a0a4b8',
-                  letterSpacing: '1px'
-                }}
-              >
-                SYNCED
+              <span className="font-mono text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                Synced
               </span>
             )}
           </div>
 
           {/* Notification List Container */}
-          <div style={{ maxHeight: '340px', overflowY: 'auto' }}>
+          <div className="max-h-[340px] overflow-y-auto">
             {isLoading && (
-              <div style={{ padding: '24px 16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <div style={{ height: '14px', background: 'rgba(255,255,255,0.1)', width: '70%' }} />
-                <div style={{ height: '12px', background: 'rgba(255,255,255,0.06)', width: '90%' }} />
+              <div className="p-5 flex flex-col gap-3">
+                <div className="h-3.5 rounded bg-slate-200 dark:bg-white/10 w-2/3 animate-pulse" />
+                <div className="h-3 rounded bg-slate-100 dark:bg-white/5 w-5/6 animate-pulse" />
               </div>
             )}
 
             {isError && (
-              <div style={{ padding: '32px 16px', textAlign: 'center' }}>
-                <div
-                  style={{
-                    fontFamily: 'var(--font-mono, "JetBrains Mono", monospace)',
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    color: 'var(--warm-red, #FF3B30)',
-                    letterSpacing: '1px',
-                    textTransform: 'uppercase'
-                  }}
-                >
-                  FAULT // FAILED TO LOAD
+              <div className="py-8 px-4 text-center">
+                <div className="text-xs font-semibold text-red-600 dark:text-red-400">
+                  Failed to load notifications
                 </div>
               </div>
             )}
 
             {!isLoading && !isError && notifications.length === 0 && (
-              <div style={{ padding: '36px 20px', textAlign: 'center' }}>
-                <div
-                  className="student-notification-empty-title"
-                  style={{
-                    fontFamily: 'var(--font-mono, "JetBrains Mono", monospace)',
-                    fontSize: '13px',
-                    fontWeight: 700,
-                    color: '#ffffff',
-                    letterSpacing: '1px',
-                    marginBottom: '6px'
-                  }}
-                >
-                  YOU'RE ALL CAUGHT UP.
+              <div className="py-9 px-5 text-center">
+                <div className="student-notification-empty-title text-sm font-bold text-slate-900 dark:text-white mb-1">
+                  You&apos;re all caught up
                 </div>
-                <div
-                  style={{
-                    fontFamily: 'var(--font-mono, "JetBrains Mono", monospace)',
-                    fontSize: '10px',
-                    color: '#a0a4b8',
-                    letterSpacing: '1.5px',
-                    textTransform: 'uppercase'
-                  }}
-                >
-                  NO NEW CAMPUS DISPATCHES
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  No new campus notifications
                 </div>
               </div>
             )}
@@ -260,60 +161,34 @@ export function StudentNotificationPopover() {
                     <div
                       key={notif.id}
                       onClick={() => handleNotificationClick(notif, targetHref)}
-                      style={{
-                        padding: '14px 16px',
-                        borderBottom: '1px dashed rgba(245, 245, 242, 0.18)',
-                        background: isUnread ? 'rgba(0, 87, 255, 0.08)' : 'transparent',
-                        borderLeft: isUnread ? '3px solid var(--electric-blue, #0057FF)' : '3px solid transparent',
-                        cursor: 'pointer',
-                        transition: 'background 0.15s'
-                      }}
-                      className="hover:bg-white/[0.06] student-notification-item"
+                      className={clsx(
+                        "student-notification-item px-4 py-3.5 border-b border-slate-100 dark:border-white/5 border-l-2 cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-white/5",
+                        isUnread
+                          ? "bg-blue-50/60 dark:bg-[#0057FF]/10 border-l-[#0057FF]"
+                          : "border-l-transparent"
+                      )}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '4px' }}>
+                      <div className="flex justify-between items-baseline gap-2 mb-1">
                         <div
-                          className="student-notification-item-title"
-                          style={{
-                            fontFamily: 'var(--font-display, "Syne", sans-serif)',
-                            fontSize: '13px',
-                            fontWeight: 800,
-                            textTransform: 'uppercase',
-                            color: isUnread ? '#ffffff' : '#e0e0e0',
-                            letterSpacing: '-0.3px',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                            paddingRight: '8px'
-                          }}
+                          className={clsx(
+                            "student-notification-item-title text-xs font-bold truncate",
+                            isUnread ? "text-slate-900 dark:text-white" : "text-slate-700 dark:text-slate-300"
+                          )}
                         >
                           {notif.title || notif.body}
                         </div>
                         <span
-                          style={{
-                            fontFamily: 'var(--font-mono, "JetBrains Mono", monospace)',
-                            fontSize: '9px',
-                            fontWeight: 700,
-                            color: isUnread ? 'var(--electric-blue, #0057FF)' : '#888888',
-                            flexShrink: 0
-                          }}
+                          className={clsx(
+                            "font-mono text-[10px] font-semibold shrink-0",
+                            isUnread ? "text-[#0057FF] dark:text-blue-400" : "text-slate-400 dark:text-slate-500"
+                          )}
                         >
                           {formatRelativeTime(notif.createdAt)}
                         </span>
                       </div>
 
                       {notif.title && (
-                        <div
-                          style={{
-                            fontFamily: 'var(--font-body, "Inter", sans-serif)',
-                            fontSize: '12px',
-                            color: '#a0a4b8',
-                            lineHeight: 1.4,
-                            display: '-webkit-box',
-                            WebkitLineClamp: 2,
-                            WebkitBoxOrient: 'vertical',
-                            overflow: 'hidden'
-                          }}
-                        >
+                        <div className="text-xs text-slate-600 dark:text-slate-400 leading-snug line-clamp-2">
                           {notif.body}
                         </div>
                       )}
@@ -325,33 +200,13 @@ export function StudentNotificationPopover() {
           </div>
 
           {/* Footer CTA */}
-          <div
-            className="student-notification-popover-footer"
-            style={{
-              borderTop: '2px solid #ffffff',
-              background: '#000000',
-              padding: '10px 16px',
-              textAlign: 'center'
-            }}
-          >
+          <div className="student-notification-popover-footer border-t border-slate-100 dark:border-white/10 bg-slate-50 dark:bg-[#0B101D] px-4 py-2.5 text-center">
             <Link
               href="/student/notifications"
               onClick={() => setIsOpen(false)}
-              style={{
-                display: 'block',
-                width: '100%',
-                fontFamily: 'var(--font-mono, "JetBrains Mono", monospace)',
-                fontSize: '11px',
-                fontWeight: 700,
-                letterSpacing: '2px',
-                textTransform: 'uppercase',
-                color: 'var(--electric-blue, #0057FF)',
-                textDecoration: 'none',
-                transition: 'color 0.15s'
-              }}
-              className="hover:text-white"
+              className="block w-full text-xs font-semibold text-[#0057FF] dark:text-blue-400 hover:underline no-underline"
             >
-              VIEW ALL DISPATCHES ↗
+              View all notifications →
             </Link>
           </div>
         </div>

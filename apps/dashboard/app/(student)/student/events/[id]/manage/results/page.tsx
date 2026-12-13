@@ -600,10 +600,10 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center py-24 bg-white dark:bg-[#090a0f] border-2 border-black/10 dark:border-white/10">
-        <div className="h-8 w-8 border-3 border-[#0057FF] border-t-transparent rounded-full animate-spin"></div>
-        <p className="mt-4 text-xs font-mono text-zinc-500 dark:text-[#a0a4b8] uppercase tracking-widest">
-          Loading Event Results & Awards...
+      <div className="flex flex-col items-center justify-center py-24 rounded-2xl bg-white dark:bg-[#111625] border border-slate-200 dark:border-white/10">
+        <div className="h-8 w-8 border-2 border-[#0057FF] border-t-transparent rounded-full animate-spin" />
+        <p className="mt-4 text-xs font-mono text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+          Loading event results & awards...
         </p>
       </div>
     );
@@ -614,26 +614,26 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
   return (
     <div className="flex flex-col gap-6 font-sans">
       {/* 1. Header & Lifecycle Status Banner */}
-      <div className="p-6 bg-white dark:bg-[#090a0f] border-2 border-black/15 dark:border-white/15 shadow-[4px_4px_0px_#000] relative">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-black/10 dark:border-white/10">
+      <div className="p-6 rounded-2xl bg-white dark:bg-[#111625] border border-slate-200 dark:border-white/10 shadow-sm relative">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-white/10">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <Trophy className="w-5 h-5 text-amber-500 dark:text-[#C8FF00]" />
-              <span className="font-mono text-xs font-bold uppercase tracking-widest text-[#0057FF]">
+            <div className="flex items-center gap-2 mb-1.5">
+              <Trophy className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#0057FF] dark:text-blue-400">
                 Official Event Results & Recognition
               </span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-black uppercase text-zinc-900 dark:text-[#F5F5F2]" style={{ fontFamily: "'Syne', sans-serif" }}>
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
               Awards, Podium & Winner Snapshots
             </h2>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 flex-wrap">
             {workspace?.event.slug && isPublished && (
               <Link
                 href={`/event/${workspace.event.slug}/results`}
                 target="_blank"
-                className="flex items-center gap-2 px-3 py-2 bg-[#0057FF] text-white font-mono text-xs font-bold uppercase tracking-wider hover:bg-[#0047D4] transition-all shadow-[2px_2px_0px_#000]"
+                className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0057FF] text-white text-xs font-semibold hover:bg-[#0042c7] transition-colors shadow-sm no-underline"
               >
                 <span>Live Results</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -643,7 +643,7 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
             {isLockedForEdits ? (
               <button
                 onClick={() => setCorrectionModalOpen(true)}
-                className="flex items-center gap-2 px-3 py-2 bg-[#FF9500] text-black font-mono text-xs font-bold uppercase tracking-wider hover:bg-[#E08500] transition-all shadow-[2px_2px_0px_#000]"
+                className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500 text-white text-xs font-semibold hover:bg-amber-600 transition-colors shadow-sm cursor-pointer"
               >
                 <FileEdit className="w-3.5 h-3.5" />
                 <span>Issue Correction Draft</span>
@@ -653,16 +653,16 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                 <button
                   onClick={handleSaveDraft}
                   disabled={saving}
-                  className="flex items-center gap-2 px-3 py-2 bg-white dark:bg-[#090a0f] border border-black/20 dark:border-white/20 text-zinc-900 dark:text-[#F5F5F2] font-mono text-xs font-bold uppercase tracking-wider hover:border-black dark:hover:border-white transition-all shadow-[2px_2px_0px_#000] disabled:opacity-50"
+                  className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-white/10 transition-colors disabled:opacity-50 cursor-pointer"
                 >
-                  <Save className="w-3.5 h-3.5 text-[#0057FF]" />
+                  <Save className="w-3.5 h-3.5 text-[#0057FF] dark:text-blue-400" />
                   <span>{saving ? 'Saving...' : 'Save Draft'}</span>
                 </button>
 
                 <button
                   onClick={() => setPublishModalOpen(true)}
                   disabled={publishing || awards.length === 0}
-                  className="flex items-center gap-2 px-4 py-2 bg-[#C8FF00] text-black font-mono text-xs font-black uppercase tracking-wider hover:bg-[#B5E600] transition-all shadow-[2px_2px_0px_#000] disabled:opacity-50"
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>Publish Official Results</span>
@@ -673,7 +673,7 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
             {isPublished && !isWithdrawn && (
               <button
                 onClick={() => setWithdrawModalOpen(true)}
-                className="flex items-center gap-2 px-3 py-2 bg-red-50 dark:bg-red-950/40 border border-red-300 dark:border-red-500/50 text-red-600 dark:text-red-400 font-mono text-xs font-bold uppercase tracking-wider hover:bg-red-100 dark:hover:bg-red-900/60 transition-all shadow-[2px_2px_0px_#000]"
+                className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400 text-xs font-semibold hover:bg-red-100 dark:hover:bg-red-500/20 transition-colors cursor-pointer"
               >
                 <AlertTriangle className="w-3.5 h-3.5" />
                 <span>Withdraw</span>
@@ -683,7 +683,7 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
             {isWithdrawn && (
               <button
                 onClick={() => setRestoreModalOpen(true)}
-                className="flex items-center gap-2 px-3 py-2 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-500/50 text-emerald-700 dark:text-emerald-400 font-mono text-xs font-bold uppercase tracking-wider hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-all shadow-[2px_2px_0px_#000]"
+                className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-xs font-semibold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Restore Results</span>
@@ -696,30 +696,34 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
         <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <span className={clsx(
-              "px-2.5 py-1 text-xs font-mono font-black uppercase tracking-wider shadow-[2px_2px_0px_#000]",
-              isWithdrawn ? "bg-red-500 text-white" :
-              isPublished ? "bg-[#C8FF00] text-black" :
-              "bg-[#FF9500] text-black"
+              "px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wide border",
+              isWithdrawn
+                ? "bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300 border-red-200 dark:border-red-500/30"
+                : isPublished
+                  ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30"
+                  : "bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30"
             )}>
-              {isWithdrawn ? 'WITHDRAWN' : isPublished ? (workspace?.draft ? 'PUBLISHED (DRAFT CORRECTION)' : `PUBLISHED (REV #${revisionNumber})`) : `DRAFT (REV #${revisionNumber})`}
+              {isWithdrawn ? 'Withdrawn' : isPublished ? (workspace?.draft ? 'Published (Draft Correction)' : `Published (Rev #${revisionNumber})`) : `Draft (Rev #${revisionNumber})`}
             </span>
 
-            <span className="text-xs font-mono text-zinc-600 dark:text-[#a0a4b8]">
+            <span className="text-xs text-slate-600 dark:text-slate-300">
               {isWithdrawn ? 'Results withdrawn from public discovery' :
                isPublished ? (workspace?.draft ? 'A draft correction is in progress. Current published results remain live.' : 'Active official results visible to all authorized attendees.') :
                'Draft results are visible only to event managers.'}
             </span>
           </div>
 
-          <div className="text-xs font-mono text-zinc-500 dark:text-white/50">
-            Version {version} • {awards.length} Award{awards.length === 1 ? '' : 's'}
+          <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
+            Version {version} · {awards.length} Award{awards.length === 1 ? '' : 's'}
           </div>
         </div>
 
         {statusMessage && (
           <div className={clsx(
-            "mt-4 p-3 border font-mono text-xs flex items-center gap-2 shadow-[2px_2px_0px_#000]",
-            statusMessage.type === 'success' ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-800 dark:text-emerald-300" : "bg-red-50 dark:bg-red-950/40 border-red-500 text-red-800 dark:text-red-300"
+            "mt-4 p-3.5 rounded-xl border text-xs flex items-center gap-2.5",
+            statusMessage.type === 'success'
+              ? "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300"
+              : "bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-500/30 text-red-800 dark:text-red-300"
           )}>
             {statusMessage.type === 'success' ? <CheckCircle2 className="w-4 h-4 flex-shrink-0" /> : <AlertTriangle className="w-4 h-4 flex-shrink-0" />}
             <span>{statusMessage.text}</span>
@@ -729,12 +733,12 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
 
       {/* 2. Awards Configuration List */}
       <div className="flex flex-col gap-5">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="font-mono text-sm font-bold uppercase tracking-wider text-zinc-900 dark:text-[#F5F5F2]">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
               Configured Awards & Winner Placements
             </h3>
-            <p className="text-xs text-zinc-500 dark:text-[#a0a4b8] mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Ranked podium placements (1st, 2nd, 3rd), special category awards, and verified recipient rosters.
             </p>
           </div>
@@ -742,7 +746,7 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
           {!isLockedForEdits && (
             <button
               onClick={handleAddAward}
-              className="flex items-center gap-2 px-3 py-1.5 bg-[#0057FF] text-white font-mono text-xs font-bold uppercase tracking-wider hover:bg-[#0047D4] transition-all shadow-[2px_2px_0px_#000]"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0057FF] text-white text-xs font-semibold hover:bg-[#0042c7] transition-colors shadow-sm self-start sm:self-auto cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Award</span>
@@ -751,9 +755,9 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
         </div>
 
         {awards.length === 0 ? (
-          <div className="p-12 text-center border-2 border-dashed border-black/15 dark:border-white/15 bg-white dark:bg-[#090a0f]">
-            <Trophy className="w-10 h-10 text-zinc-400 dark:text-white/20 mx-auto mb-3" />
-            <p className="text-sm font-mono text-zinc-500 dark:text-[#a0a4b8] uppercase tracking-wider">
+          <div className="p-12 text-center rounded-2xl border border-dashed border-slate-300 dark:border-white/15 bg-white dark:bg-[#111625]">
+            <Trophy className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
+            <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
               No awards configured yet. Click &quot;Add Award&quot; above to create 1st place, runner-up, or special awards.
             </p>
           </div>
@@ -765,22 +769,22 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
               <div
                 key={aIndex}
                 className={clsx(
-                  "p-5 bg-white dark:bg-[#090a0f] border-2 shadow-[4px_4px_0px_#000] flex flex-col gap-4 relative",
-                  isRanked && award.placement === 1 ? "border-[#0057FF] dark:border-[#C8FF00]" :
-                  isRanked && award.placement === 2 ? "border-slate-500 dark:border-slate-300" :
-                  isRanked && award.placement === 3 ? "border-amber-600" :
-                  "border-black/15 dark:border-white/15"
+                  "p-5 rounded-2xl bg-white dark:bg-[#111625] border shadow-sm flex flex-col gap-4 relative",
+                  isRanked && award.placement === 1 ? "border-[#0057FF]/50 dark:border-blue-400/40" :
+                  isRanked && award.placement === 2 ? "border-slate-300 dark:border-slate-500/40" :
+                  isRanked && award.placement === 3 ? "border-amber-400/60 dark:border-amber-500/40" :
+                  "border-slate-200 dark:border-white/10"
                 )}
               >
                 {/* Award Header Line */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <span className={clsx(
-                      "w-8 h-8 flex items-center justify-center font-mono font-black text-sm border-2 shadow-[2px_2px_0px_#000]",
-                      isRanked && award.placement === 1 ? "bg-[#C8FF00] text-black border-black" :
-                      isRanked && award.placement === 2 ? "bg-slate-200 dark:bg-slate-300 text-black border-black" :
-                      isRanked && award.placement === 3 ? "bg-amber-600 text-white border-black" :
-                      "bg-zinc-100 dark:bg-white/10 text-zinc-900 dark:text-white border-black/20 dark:border-white/20"
+                      "w-8 h-8 rounded-xl flex items-center justify-center font-bold text-sm border",
+                      isRanked && award.placement === 1 ? "bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-200 dark:border-amber-500/30" :
+                      isRanked && award.placement === 2 ? "bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/15" :
+                      isRanked && award.placement === 3 ? "bg-orange-50 dark:bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-200 dark:border-orange-500/30" :
+                      "bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/10"
                     )}>
                       {isRanked ? (award.placement || aIndex + 1) : '★'}
                     </span>
@@ -791,17 +795,17 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                       value={award.title}
                       onChange={(e) => handleUpdateAward(aIndex, { title: e.target.value })}
                       placeholder="Award Title (e.g. 1st Place Grand Winner)"
-                      className="bg-zinc-50 dark:bg-[#050505] border border-black/20 dark:border-white/20 px-3 py-1.5 text-sm font-bold text-zinc-900 dark:text-[#F5F5F2] uppercase tracking-wide focus:border-[#0057FF] outline-none w-72 max-w-full"
+                      className="bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/15 rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-900 dark:text-white focus:border-[#0057FF] outline-none w-72 max-w-full"
                     />
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 flex-wrap">
                     {/* Award Type Selector */}
                     <select
                       disabled={isLockedForEdits}
                       value={award.award_type}
                       onChange={(e) => handleUpdateAward(aIndex, { award_type: e.target.value as AwardType })}
-                      className="bg-zinc-50 dark:bg-[#050505] border border-black/20 dark:border-white/20 px-3 py-1.5 text-xs font-mono font-bold text-zinc-900 dark:text-[#F5F5F2] uppercase tracking-wide focus:border-[#0057FF] outline-none"
+                      className="bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/15 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:border-[#0057FF] outline-none"
                     >
                       <option value="RANKED_PLACEMENT">Ranked Placement</option>
                       <option value="SPECIAL_AWARD">Special Award</option>
@@ -811,14 +815,14 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
 
                     {isRanked && (
                       <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-xs text-zinc-500 dark:text-[#a0a4b8]">Rank:</span>
+                        <span className="text-xs text-slate-500 dark:text-slate-400">Rank:</span>
                         <input
                           type="number"
                           min={1}
                           disabled={isLockedForEdits}
                           value={award.placement ?? ''}
                           onChange={(e) => handleUpdateAward(aIndex, { placement: parseInt(e.target.value, 10) || null })}
-                          className="w-16 bg-zinc-50 dark:bg-[#050505] border border-black/20 dark:border-white/20 px-2 py-1 text-xs font-mono font-bold text-center text-zinc-900 dark:text-[#F5F5F2] outline-none"
+                          className="w-16 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/15 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-center text-slate-900 dark:text-white outline-none focus:border-[#0057FF]"
                         />
                       </div>
                     )}
@@ -826,7 +830,7 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                     {!isLockedForEdits && (
                       <button
                         onClick={() => handleRemoveAward(aIndex)}
-                        className="p-1.5 text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/30 transition-all border border-transparent hover:border-red-500/40"
+                        className="p-2 rounded-lg text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15 transition-colors cursor-pointer"
                         title="Delete Award"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -836,7 +840,7 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                 </div>
 
                 {/* Description & Ties Config */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-black/5 dark:border-white/5">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-white/10">
                   <div className="md:col-span-2">
                     <input
                       type="text"
@@ -844,13 +848,13 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                       value={award.description}
                       onChange={(e) => handleUpdateAward(aIndex, { description: e.target.value })}
                       placeholder="Optional award description or criteria..."
-                      className="w-full bg-zinc-50 dark:bg-[#050505] border border-black/10 dark:border-white/10 px-3 py-1 text-xs text-zinc-700 dark:text-[#a0a4b8] focus:border-black/30 dark:focus:border-white/30 outline-none"
+                      className="w-full bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl px-3.5 py-2 text-xs text-slate-700 dark:text-slate-200 focus:border-[#0057FF] outline-none"
                     />
                   </div>
 
                   {isRanked && (
-                    <div className="flex items-center gap-4 bg-zinc-50 dark:bg-[#050505] border border-black/10 dark:border-white/10 px-3 py-1">
-                      <label className="flex items-center gap-2 cursor-pointer text-xs font-mono text-zinc-600 dark:text-[#a0a4b8]">
+                    <div className="flex items-center gap-3 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl px-3.5 py-2">
+                      <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-600 dark:text-slate-300">
                         <input
                           type="checkbox"
                           disabled={isLockedForEdits}
@@ -866,7 +870,7 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                           disabled={isLockedForEdits}
                           value={award.tie_ranking_type}
                           onChange={(e) => handleUpdateAward(aIndex, { tie_ranking_type: e.target.value as TieRankingType })}
-                          className="bg-transparent border-none text-[11px] font-mono text-[#0057FF] dark:text-[#C8FF00] font-bold outline-none"
+                          className="bg-transparent border-none text-xs text-[#0057FF] dark:text-blue-400 font-semibold outline-none ml-auto"
                         >
                           <option value="COMPETITION">Competition (1, 1, 3)</option>
                           <option value="DENSE">Dense (1, 1, 2)</option>
@@ -877,24 +881,24 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                 </div>
 
                 {/* Recipients Section */}
-                <div className="mt-2 bg-zinc-50 dark:bg-[#050505] border border-black/10 dark:border-white/10 p-3">
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="font-mono text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-[#a0a4b8] flex items-center gap-2">
-                      <Users className="w-3.5 h-3.5 text-[#0057FF]" />
+                <div className="mt-1 bg-slate-50/70 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 rounded-xl p-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-2">
+                      <Users className="w-4 h-4 text-[#0057FF] dark:text-blue-400" />
                       Recipients ({award.recipients.length})
                     </span>
 
                     {!isLockedForEdits && (
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <button
                           onClick={() => {
                             setActivePickerAwardIndex(aIndex);
                             setPickerType('INDIVIDUAL');
                             setParticipantSearch('');
                           }}
-                          className="px-2 py-1 bg-white dark:bg-white/5 border border-black/15 dark:border-white/15 text-xs font-mono font-medium hover:border-[#0057FF] hover:text-[#0057FF] transition-all flex items-center gap-1.5 text-zinc-800 dark:text-zinc-200"
+                          className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#111625] border border-slate-200 dark:border-white/15 text-xs font-semibold hover:border-[#0057FF] hover:text-[#0057FF] dark:hover:text-blue-400 transition-colors flex items-center gap-1.5 text-slate-700 dark:text-slate-200 cursor-pointer"
                         >
-                          <User className="w-3 h-3" />
+                          <User className="w-3.5 h-3.5" />
                           <span>+ Student</span>
                         </button>
 
@@ -904,17 +908,17 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                             setPickerType('TEAM');
                             setTeamSearch('');
                           }}
-                          className="px-2 py-1 bg-white dark:bg-white/5 border border-black/15 dark:border-white/15 text-xs font-mono font-medium hover:border-[#0057FF] dark:hover:border-[#C8FF00] hover:text-[#0057FF] dark:hover:text-[#C8FF00] transition-all flex items-center gap-1.5 text-zinc-800 dark:text-zinc-200"
+                          className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#111625] border border-slate-200 dark:border-white/15 text-xs font-semibold hover:border-[#0057FF] hover:text-[#0057FF] dark:hover:text-blue-400 transition-colors flex items-center gap-1.5 text-slate-700 dark:text-slate-200 cursor-pointer"
                         >
-                          <Users className="w-3 h-3" />
+                          <Users className="w-3.5 h-3.5" />
                           <span>+ Team</span>
                         </button>
 
                         <button
                           onClick={() => handleAddExternalRecipient(aIndex)}
-                          className="px-2 py-1 bg-white dark:bg-white/5 border border-black/15 dark:border-white/15 text-xs font-mono font-medium hover:border-amber-500 hover:text-amber-600 dark:hover:text-amber-400 transition-all flex items-center gap-1.5 text-zinc-800 dark:text-zinc-200"
+                          className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#111625] border border-slate-200 dark:border-white/15 text-xs font-semibold hover:border-amber-500 hover:text-amber-600 dark:hover:text-amber-400 transition-colors flex items-center gap-1.5 text-slate-700 dark:text-slate-200 cursor-pointer"
                         >
-                          <Globe className="w-3 h-3" />
+                          <Globe className="w-3.5 h-3.5" />
                           <span>+ External Winner</span>
                         </button>
                       </div>
@@ -923,9 +927,9 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
 
                   {/* Active Picker Drawer */}
                   {activePickerAwardIndex === aIndex && (
-                    <div className="mb-4 p-3 bg-zinc-100 dark:bg-[#0d0f18] border-2 border-[#0057FF] shadow-[2px_2px_0px_#000]">
-                      <div className="flex items-center justify-between mb-2 pb-2 border-b border-black/10 dark:border-white/10">
-                        <span className="font-mono text-xs font-bold text-[#0057FF] uppercase tracking-wider">
+                    <div className="mb-4 p-4 rounded-xl bg-white dark:bg-[#0B101D] border border-[#0057FF]/40 shadow-sm">
+                      <div className="flex items-center justify-between mb-3 pb-2 border-b border-slate-100 dark:border-white/10">
+                        <span className="text-xs font-semibold text-[#0057FF] dark:text-blue-400">
                           Select {pickerType === 'INDIVIDUAL' ? 'Individually Registered Student' : 'Registered Team'}
                         </span>
                         <button
@@ -933,7 +937,7 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                             setActivePickerAwardIndex(null);
                             setPickerType(null);
                           }}
-                          className="text-zinc-500 dark:text-[#a0a4b8] hover:text-black dark:hover:text-white"
+                          className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
                         >
                           <X className="w-4 h-4" />
                         </button>
@@ -941,21 +945,21 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
 
                       {pickerType === 'INDIVIDUAL' && (
                         <div>
-                          <div className="flex items-center gap-2 bg-white dark:bg-[#050505] border border-black/20 dark:border-white/20 px-3 py-1.5 mb-2">
-                            <Search className="w-3.5 h-3.5 text-zinc-500 dark:text-[#a0a4b8]" />
+                          <div className="flex items-center gap-2 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/15 rounded-xl px-3 py-2 mb-2.5">
+                            <Search className="w-3.5 h-3.5 text-slate-400" />
                             <input
                               type="text"
                               autoFocus
                               value={participantSearch}
                               onChange={(e) => setParticipantSearch(e.target.value)}
                               placeholder="Search registered student by name or roll number..."
-                              className="bg-transparent border-none text-xs text-zinc-900 dark:text-[#F5F5F2] outline-none w-full"
+                              className="bg-transparent border-none text-xs text-slate-900 dark:text-white outline-none w-full"
                             />
                           </div>
 
                           <div className="max-h-48 overflow-y-auto flex flex-col gap-1.5">
                             {participantResults.length === 0 ? (
-                              <p className="text-xs font-mono text-zinc-500 dark:text-[#a0a4b8] py-2 text-center">
+                              <p className="text-xs text-slate-500 dark:text-slate-400 py-3 text-center">
                                 No registered students found matching search.
                               </p>
                             ) : (
@@ -963,20 +967,20 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                                 <div
                                   key={p.registration_id}
                                   onClick={() => handleAddIndividualRecipient(aIndex, p)}
-                                  className="flex items-center justify-between p-2 bg-white dark:bg-[#050505] border border-black/10 dark:border-white/10 hover:border-[#0057FF] cursor-pointer transition-all"
+                                  className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:border-[#0057FF] cursor-pointer transition-colors"
                                 >
                                   <div className="flex items-center gap-2.5">
-                                    <div className="w-6 h-6 rounded-full bg-zinc-200 dark:bg-white/10 flex items-center justify-center font-mono text-[10px] text-zinc-800 dark:text-white">
+                                    <div className="w-7 h-7 rounded-full bg-[#0057FF]/10 text-[#0057FF] dark:text-blue-300 flex items-center justify-center font-semibold text-xs">
                                       {p.full_name[0]}
                                     </div>
                                     <div>
-                                      <p className="text-xs font-bold text-zinc-900 dark:text-[#F5F5F2]">{p.full_name}</p>
-                                      <p className="text-[10px] font-mono text-zinc-500 dark:text-[#a0a4b8]">
-                                        {p.roll_number || 'N/A'} • {p.program || 'Student'} {p.batch ? `'${p.batch.slice(-2)}` : ''}
+                                      <p className="text-xs font-semibold text-slate-900 dark:text-white">{p.full_name}</p>
+                                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                        {p.roll_number || 'N/A'} · {p.program || 'Student'} {p.batch ? `'${p.batch.slice(-2)}` : ''}
                                       </p>
                                     </div>
                                   </div>
-                                  <span className="font-mono text-[10px] text-[#0057FF] uppercase font-bold">Select</span>
+                                  <span className="text-xs text-[#0057FF] dark:text-blue-400 font-semibold">Select</span>
                                 </div>
                               ))
                             )}
@@ -986,21 +990,21 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
 
                       {pickerType === 'TEAM' && (
                         <div>
-                          <div className="flex items-center gap-2 bg-white dark:bg-[#050505] border border-black/20 dark:border-white/20 px-3 py-1.5 mb-2">
-                            <Search className="w-3.5 h-3.5 text-zinc-500 dark:text-[#a0a4b8]" />
+                          <div className="flex items-center gap-2 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/15 rounded-xl px-3 py-2 mb-2.5">
+                            <Search className="w-3.5 h-3.5 text-slate-400" />
                             <input
                               type="text"
                               autoFocus
                               value={teamSearch}
                               onChange={(e) => setTeamSearch(e.target.value)}
                               placeholder="Search registered team by name..."
-                              className="bg-transparent border-none text-xs text-zinc-900 dark:text-[#F5F5F2] outline-none w-full"
+                              className="bg-transparent border-none text-xs text-slate-900 dark:text-white outline-none w-full"
                             />
                           </div>
 
                           <div className="max-h-48 overflow-y-auto flex flex-col gap-1.5">
                             {teamResults.length === 0 ? (
-                              <p className="text-xs font-mono text-zinc-500 dark:text-[#a0a4b8] py-2 text-center">
+                              <p className="text-xs text-slate-500 dark:text-slate-400 py-3 text-center">
                                 No registered teams found matching search.
                               </p>
                             ) : (
@@ -1008,15 +1012,15 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                                 <div
                                   key={t.team_id}
                                   onClick={() => handleAddTeamRecipient(aIndex, t)}
-                                  className="flex items-center justify-between p-2 bg-white dark:bg-[#050505] border border-black/10 dark:border-white/10 hover:border-[#0057FF] dark:hover:border-[#C8FF00] cursor-pointer transition-all"
+                                  className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:border-[#0057FF] cursor-pointer transition-colors"
                                 >
                                   <div>
-                                    <p className="text-xs font-bold text-zinc-900 dark:text-[#F5F5F2]">{t.name}</p>
-                                    <p className="text-[10px] font-mono text-zinc-500 dark:text-[#a0a4b8]">
+                                    <p className="text-xs font-semibold text-slate-900 dark:text-white">{t.name}</p>
+                                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
                                       {t.members.length} member{t.members.length === 1 ? '' : 's'} registered
                                     </p>
                                   </div>
-                                  <span className="font-mono text-[10px] text-[#0057FF] dark:text-[#C8FF00] uppercase font-bold">Select Team</span>
+                                  <span className="text-xs text-[#0057FF] dark:text-blue-400 font-semibold">Select Team</span>
                                 </div>
                               ))
                             )}
@@ -1028,26 +1032,26 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
 
                   {/* Recipient Cards */}
                   {award.recipients.length === 0 ? (
-                    <p className="text-xs font-mono text-zinc-400 dark:text-white/30 italic py-1">
+                    <p className="text-xs text-slate-400 dark:text-slate-500 italic py-1">
                       No recipients assigned yet. Add a student, team, or external winner above.
                     </p>
                   ) : (
-                    <div className="flex flex-col gap-2">
+                    <div className="flex flex-col gap-2.5">
                       {award.recipients.map((rec: EditingRecipient, rIndex: number) => {
                         if (rec.recipient_type === 'INDIVIDUAL') {
                           return (
                             <div
                               key={rIndex}
-                              className="flex items-center justify-between p-2.5 bg-white dark:bg-[#090a0f] border border-black/15 dark:border-white/15"
+                              className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-[#111625] border border-slate-200 dark:border-white/10"
                             >
                               <div className="flex items-center gap-3">
-                                <span className="px-1.5 py-0.5 bg-[#0057FF]/10 dark:bg-[#0057FF]/20 text-[#0057FF] border border-[#0057FF]/40 text-[10px] font-mono font-bold uppercase">
+                                <span className="px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-500/15 text-[#0057FF] dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 text-[10px] font-semibold uppercase">
                                   Student
                                 </span>
                                 <div>
-                                  <p className="text-xs font-bold text-zinc-900 dark:text-[#F5F5F2]">{rec.student?.name || 'Verified Student'}</p>
-                                  <p className="text-[11px] font-mono text-zinc-500 dark:text-[#a0a4b8]">
-                                    {rec.student?.roll_number} • {rec.student?.program || 'NST'} {rec.student?.batch ? `'${rec.student.batch.slice(-2)}` : ''}
+                                  <p className="text-xs font-semibold text-slate-900 dark:text-white">{rec.student?.name || 'Verified Student'}</p>
+                                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                    {rec.student?.roll_number} · {rec.student?.program || 'NST'} {rec.student?.batch ? `'${rec.student.batch.slice(-2)}` : ''}
                                   </p>
                                 </div>
                               </div>
@@ -1055,7 +1059,7 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                               {!isLockedForEdits && (
                                 <button
                                   onClick={() => handleRemoveRecipient(aIndex, rIndex)}
-                                  className="text-zinc-500 dark:text-[#a0a4b8] hover:text-red-500 p-1"
+                                  className="text-slate-400 hover:text-red-500 p-1 cursor-pointer"
                                 >
                                   <X className="w-3.5 h-3.5" />
                                 </button>
@@ -1068,20 +1072,20 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                           return (
                             <div
                               key={rIndex}
-                              className="p-3 bg-white dark:bg-[#090a0f] border border-[#0057FF]/30 dark:border-[#C8FF00]/40 flex flex-col gap-2.5"
+                              className="p-3.5 rounded-xl bg-white dark:bg-[#111625] border border-blue-200 dark:border-blue-500/30 flex flex-col gap-2.5"
                             >
                               <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
-                                  <span className="px-1.5 py-0.5 bg-[#0057FF]/10 dark:bg-[#C8FF00]/20 text-[#0057FF] dark:text-[#C8FF00] border border-[#0057FF]/30 dark:border-[#C8FF00]/40 text-[10px] font-mono font-black uppercase">
+                                  <span className="px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-500/15 text-[#0057FF] dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 text-[10px] font-semibold uppercase">
                                     Team
                                   </span>
-                                  <span className="text-xs font-bold text-zinc-900 dark:text-[#F5F5F2]">{rec.team?.name}</span>
+                                  <span className="text-xs font-semibold text-slate-900 dark:text-white">{rec.team?.name}</span>
                                 </div>
 
                                 {!isLockedForEdits && (
                                   <button
                                     onClick={() => handleRemoveRecipient(aIndex, rIndex)}
-                                    className="text-zinc-500 dark:text-[#a0a4b8] hover:text-red-500 p-1"
+                                    className="text-slate-400 hover:text-red-500 p-1 cursor-pointer"
                                   >
                                     <X className="w-3.5 h-3.5" />
                                   </button>
@@ -1089,8 +1093,8 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                               </div>
 
                               {/* Explicit Member Snapshot Confirmation */}
-                              <div className="pl-3 border-l-2 border-black/10 dark:border-white/10 flex flex-col gap-1.5">
-                                <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 dark:text-[#a0a4b8]">
+                              <div className="pl-3 border-l-2 border-slate-200 dark:border-white/10 flex flex-col gap-1.5">
+                                <span className="text-[11px] text-slate-500 dark:text-slate-400">
                                   Recognized Member Snapshots (Check to confirm for awards & student achievements):
                                 </span>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -1098,8 +1102,8 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                                     <label
                                       key={mIndex}
                                       className={clsx(
-                                        "flex items-center gap-2 p-1.5 border text-xs cursor-pointer transition-all",
-                                        m.confirmed ? "bg-zinc-50 dark:bg-white/5 border-black/20 dark:border-white/20 text-zinc-900 dark:text-[#F5F5F2]" : "bg-zinc-100 dark:bg-black/30 border-black/5 dark:border-white/5 text-zinc-400 dark:text-white/30 line-through"
+                                        "flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer transition-colors",
+                                        m.confirmed ? "bg-slate-50 dark:bg-white/5 border-slate-200 dark:border-white/15 text-slate-900 dark:text-white" : "bg-slate-100 dark:bg-black/30 border-slate-200/50 dark:border-white/5 text-slate-400 dark:text-white/30 line-through"
                                       )}
                                     >
                                       <input
@@ -1107,10 +1111,10 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                                         disabled={isLockedForEdits}
                                         checked={m.confirmed}
                                         onChange={() => handleToggleMemberConfirmed(aIndex, rIndex, mIndex)}
-                                        className="accent-[#0057FF] dark:accent-[#C8FF00]"
+                                        className="accent-[#0057FF]"
                                       />
                                       <span className="truncate">{m.name}</span>
-                                      <span className="text-[10px] font-mono text-zinc-500 dark:text-[#a0a4b8] ml-auto">
+                                      <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 ml-auto">
                                         {m.team_role || 'MEMBER'}
                                       </span>
                                     </label>
@@ -1125,10 +1129,10 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                           return (
                             <div
                               key={rIndex}
-                              className="flex flex-col sm:flex-row sm:items-center justify-between p-2.5 bg-white dark:bg-[#090a0f] border border-amber-500/40 gap-2"
+                              className="flex flex-col sm:flex-row sm:items-center justify-between p-3 rounded-xl bg-white dark:bg-[#111625] border border-amber-200 dark:border-amber-500/30 gap-2"
                             >
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="px-1.5 py-0.5 bg-amber-500/10 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/40 text-[10px] font-mono font-bold uppercase">
+                                <span className="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 text-[10px] font-semibold uppercase">
                                   External
                                 </span>
                                 <input
@@ -1142,7 +1146,7 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                                     handleUpdateAward(aIndex, { recipients });
                                   }}
                                   placeholder="External Winner Name"
-                                  className="bg-zinc-50 dark:bg-[#050505] border border-black/10 dark:border-white/10 px-2 py-0.5 text-xs text-zinc-900 dark:text-[#F5F5F2] font-bold outline-none"
+                                  className="bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1 text-xs text-slate-900 dark:text-white font-semibold outline-none"
                                 />
                                 <input
                                   type="text"
@@ -1155,14 +1159,14 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                                     handleUpdateAward(aIndex, { recipients });
                                   }}
                                   placeholder="Organization / Role"
-                                  className="bg-zinc-50 dark:bg-[#050505] border border-black/10 dark:border-white/10 px-2 py-0.5 text-xs text-zinc-600 dark:text-[#a0a4b8] outline-none"
+                                  className="bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1 text-xs text-slate-600 dark:text-slate-300 outline-none"
                                 />
                               </div>
 
                               {!isLockedForEdits && (
                                 <button
                                   onClick={() => handleRemoveRecipient(aIndex, rIndex)}
-                                  className="text-zinc-500 dark:text-[#a0a4b8] hover:text-red-500 p-1"
+                                  className="text-slate-400 hover:text-red-500 p-1 cursor-pointer"
                                 >
                                   <X className="w-3.5 h-3.5" />
                                 </button>
@@ -1184,31 +1188,31 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
 
       {/* 3. Publish Confirmation Modal */}
       {publishModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="w-full max-w-lg bg-white dark:bg-[#090a0f] border-3 border-[#0057FF] dark:border-[#C8FF00] p-6 shadow-[8px_8px_0px_#000] flex flex-col gap-4">
-            <div className="flex items-center gap-2 text-[#0057FF] dark:text-[#C8FF00]">
-              <Trophy className="w-6 h-6" />
-              <h3 className="font-mono text-base font-black uppercase tracking-wider text-zinc-900 dark:text-[#F5F5F2]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#111625] border border-slate-200 dark:border-white/15 p-6 shadow-2xl flex flex-col gap-4">
+            <div className="flex items-center gap-2.5 text-[#0057FF] dark:text-blue-400">
+              <Trophy className="w-5 h-5" />
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
                 Publish Official Event Results
               </h3>
             </div>
 
-            <p className="text-xs text-zinc-600 dark:text-[#a0a4b8] leading-relaxed">
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               Publishing will make these results visible to all authorized participants and students. Official student achievements will be permanently issued to all recognized winners.
             </p>
 
-            <div className="p-3 bg-zinc-50 dark:bg-[#050505] border border-black/10 dark:border-white/10 flex flex-col gap-2.5">
-              <label className="flex items-center gap-2.5 cursor-pointer text-xs font-mono text-zinc-900 dark:text-[#F5F5F2]">
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex flex-col gap-2.5">
+              <label className="flex items-center gap-2.5 cursor-pointer text-xs text-slate-800 dark:text-slate-200">
                 <input
                   type="checkbox"
                   checked={notifyWinners}
                   onChange={(e) => setNotifyWinners(e.target.checked)}
-                  className="accent-[#0057FF] dark:accent-[#C8FF00]"
+                  className="accent-[#0057FF]"
                 />
                 <span>Send in-app trophy notification to recognized winners</span>
               </label>
 
-              <label className="flex items-center gap-2.5 cursor-pointer text-xs font-mono text-zinc-600 dark:text-[#a0a4b8]">
+              <label className="flex items-center gap-2.5 cursor-pointer text-xs text-slate-600 dark:text-slate-300">
                 <input
                   type="checkbox"
                   checked={announceParticipants}
@@ -1219,10 +1223,10 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
               </label>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-black/10 dark:border-white/10">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-white/10">
               <button
                 onClick={() => setPublishModalOpen(false)}
-                className="px-4 py-2 bg-transparent text-zinc-600 dark:text-[#a0a4b8] hover:text-black dark:hover:text-white font-mono text-xs uppercase"
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -1230,7 +1234,7 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
               <button
                 onClick={handlePublish}
                 disabled={publishing}
-                className="px-5 py-2.5 bg-[#C8FF00] text-black font-mono text-xs font-black uppercase tracking-wider hover:bg-[#B5E600] transition-all shadow-[2px_2px_0px_#000] disabled:opacity-50"
+                className="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
               >
                 {publishing ? 'Publishing...' : 'Confirm & Publish Results'}
               </button>
@@ -1241,21 +1245,21 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
 
       {/* 4. Issue Correction Draft Modal */}
       {correctionModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="w-full max-w-lg bg-white dark:bg-[#090a0f] border-3 border-[#FF9500] p-6 shadow-[8px_8px_0px_#000] flex flex-col gap-4">
-            <div className="flex items-center gap-2 text-[#FF9500]">
-              <FileEdit className="w-6 h-6" />
-              <h3 className="font-mono text-base font-black uppercase tracking-wider text-zinc-900 dark:text-[#F5F5F2]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#111625] border border-amber-300 dark:border-amber-500/40 p-6 shadow-2xl flex flex-col gap-4">
+            <div className="flex items-center gap-2.5 text-amber-600 dark:text-amber-400">
+              <FileEdit className="w-5 h-5" />
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
                 Issue Result Correction Draft
               </h3>
             </div>
 
-            <p className="text-xs text-zinc-600 dark:text-[#a0a4b8] leading-relaxed">
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               Published revisions are immutable. To correct an award, winner placement, or team member roster, specify a reason. A new draft revision will be initialized copying all existing awards.
             </p>
 
             <div>
-              <label className="block text-[11px] font-mono uppercase text-zinc-600 dark:text-[#a0a4b8] mb-1">
+              <label className="block text-[11px] font-semibold uppercase text-slate-600 dark:text-slate-300 mb-1.5">
                 Correction Reason (Publicly audited):
               </label>
               <textarea
@@ -1263,21 +1267,21 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                 value={correctionReason}
                 onChange={(e) => setCorrectionReason(e.target.value)}
                 placeholder="e.g., Corrected 2nd place team member roster after dispute review..."
-                className="w-full bg-zinc-50 dark:bg-[#050505] border border-black/20 dark:border-white/20 p-2.5 text-xs text-zinc-900 dark:text-[#F5F5F2] focus:border-[#FF9500] outline-none"
+                className="w-full bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/15 rounded-xl p-3 text-xs text-slate-900 dark:text-white focus:border-amber-500 outline-none"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-black/10 dark:border-white/10">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-white/10">
               <button
                 onClick={() => setCorrectionModalOpen(false)}
-                className="px-4 py-2 bg-transparent text-zinc-600 dark:text-[#a0a4b8] hover:text-black dark:hover:text-white font-mono text-xs uppercase"
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
 
               <button
                 onClick={handleCreateCorrection}
-                className="px-5 py-2.5 bg-[#FF9500] text-black font-mono text-xs font-black uppercase tracking-wider hover:bg-[#E08500] transition-all shadow-[2px_2px_0px_#000]"
+                className="px-5 py-2 rounded-xl bg-amber-500 text-white text-xs font-semibold hover:bg-amber-600 transition-colors shadow-sm cursor-pointer"
               >
                 Create Correction Draft
               </button>
@@ -1288,21 +1292,21 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
 
       {/* 5. Withdraw Results Modal */}
       {withdrawModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="w-full max-w-lg bg-white dark:bg-[#090a0f] border-3 border-red-500 p-6 shadow-[8px_8px_0px_#000] flex flex-col gap-4">
-            <div className="flex items-center gap-2 text-red-500">
-              <AlertTriangle className="w-6 h-6" />
-              <h3 className="font-mono text-base font-black uppercase tracking-wider text-zinc-900 dark:text-[#F5F5F2]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#111625] border border-red-300 dark:border-red-500/40 p-6 shadow-2xl flex flex-col gap-4">
+            <div className="flex items-center gap-2.5 text-red-600 dark:text-red-400">
+              <AlertTriangle className="w-5 h-5" />
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
                 Withdraw Official Results
               </h3>
             </div>
 
-            <p className="text-xs text-zinc-600 dark:text-[#a0a4b8] leading-relaxed">
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               Withdrawing results will hide them from public view and deactivate all associated student achievements pending investigation or correction.
             </p>
 
             <div>
-              <label className="block text-[11px] font-mono uppercase text-zinc-600 dark:text-[#a0a4b8] mb-1">
+              <label className="block text-[11px] font-semibold uppercase text-slate-600 dark:text-slate-300 mb-1.5">
                 Withdrawal Reason:
               </label>
               <textarea
@@ -1310,21 +1314,21 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                 value={withdrawReason}
                 onChange={(e) => setWithdrawReason(e.target.value)}
                 placeholder="e.g., Pending dispute resolution on project submission originality..."
-                className="w-full bg-zinc-50 dark:bg-[#050505] border border-black/20 dark:border-white/20 p-2.5 text-xs text-zinc-900 dark:text-[#F5F5F2] focus:border-red-500 outline-none"
+                className="w-full bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/15 rounded-xl p-3 text-xs text-slate-900 dark:text-white focus:border-red-500 outline-none"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-black/10 dark:border-white/10">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-white/10">
               <button
                 onClick={() => setWithdrawModalOpen(false)}
-                className="px-4 py-2 bg-transparent text-zinc-600 dark:text-[#a0a4b8] hover:text-black dark:hover:text-white font-mono text-xs uppercase"
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
 
               <button
                 onClick={handleWithdraw}
-                className="px-5 py-2.5 bg-red-600 text-white font-mono text-xs font-black uppercase tracking-wider hover:bg-red-700 transition-all shadow-[2px_2px_0px_#000]"
+                className="px-5 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold hover:bg-red-700 transition-colors shadow-sm cursor-pointer"
               >
                 Withdraw Results
               </button>
@@ -1335,21 +1339,21 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
 
       {/* 6. Restore Results Modal */}
       {restoreModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="w-full max-w-lg bg-white dark:bg-[#090a0f] border-3 border-emerald-500 p-6 shadow-[8px_8px_0px_#000] flex flex-col gap-4">
-            <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
-              <RotateCcw className="w-6 h-6" />
-              <h3 className="font-mono text-base font-black uppercase tracking-wider text-zinc-900 dark:text-[#F5F5F2]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#111625] border border-emerald-300 dark:border-emerald-500/40 p-6 shadow-2xl flex flex-col gap-4">
+            <div className="flex items-center gap-2.5 text-emerald-600 dark:text-emerald-400">
+              <RotateCcw className="w-5 h-5" />
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
                 Restore Withdrawn Results
               </h3>
             </div>
 
-            <p className="text-xs text-zinc-600 dark:text-[#a0a4b8] leading-relaxed">
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               Restoring results will reactivate the previous published revision and reinstate verified student achievements.
             </p>
 
             <div>
-              <label className="block text-[11px] font-mono uppercase text-zinc-600 dark:text-[#a0a4b8] mb-1">
+              <label className="block text-[11px] font-semibold uppercase text-slate-600 dark:text-slate-300 mb-1.5">
                 Restoration Reason:
               </label>
               <textarea
@@ -1357,21 +1361,21 @@ export default function EventResultsManagePage({ params }: { params: Promise<{ i
                 value={restoreReason}
                 onChange={(e) => setRestoreReason(e.target.value)}
                 placeholder="e.g., Review completed; all scores verified original..."
-                className="w-full bg-zinc-50 dark:bg-[#050505] border border-black/20 dark:border-white/20 p-2.5 text-xs text-zinc-900 dark:text-[#F5F5F2] focus:border-emerald-500 outline-none"
+                className="w-full bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/15 rounded-xl p-3 text-xs text-slate-900 dark:text-white focus:border-emerald-500 outline-none"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-black/10 dark:border-white/10">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-white/10">
               <button
                 onClick={() => setRestoreModalOpen(false)}
-                className="px-4 py-2 bg-transparent text-zinc-600 dark:text-[#a0a4b8] hover:text-black dark:hover:text-white font-mono text-xs uppercase"
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
 
               <button
                 onClick={handleRestore}
-                className="px-5 py-2.5 bg-emerald-500 text-black font-mono text-xs font-black uppercase tracking-wider hover:bg-emerald-400 transition-all shadow-[2px_2px_0px_#000]"
+                className="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition-colors shadow-sm cursor-pointer"
               >
                 Restore Results
               </button>

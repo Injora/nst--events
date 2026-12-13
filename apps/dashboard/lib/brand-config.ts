@@ -1,7 +1,7 @@
-export const DEV_CLUB_NAME = 'NST Software Developers Club';
+export const DEV_CLUB_NAME = 'NST Student Developer Club';
 export const DEV_CLUB_SHORT_NAME = 'NSTSDC';
 export const DEV_CLUB_MISSION = 'Building software and shaping the future of technology at NST.';
 export const DEV_CLUB_GITHUB_URL = 'https://github.com/nst-sdc';
 export const DEV_CLUB_CONTRIBUTORS_URL = 'https://github.com/nst-sdc/nst--events/graphs/contributors?all=1';
 export const DEV_CLUB_PROJECT_LEAD_URL = 'https://github.com/sohamdhande';
-export const DASHBOARD_APP_VERSION = '0.1.0';
+export const DASHBOARD_APP_VERSION = '1.0.0';

@@ -401,7 +401,7 @@ export default function SettingsScreen() {
           activeOpacity={0.8}
         >
           <View style={styles.optionContent}>
-            <Title>NST Developers Club</Title>
+            <Title>NST Student Developer Club</Title>
             <Mono>View architecture and official links</Mono>
           </View>
           <MonoLabel>[ CREDITS ]</MonoLabel>

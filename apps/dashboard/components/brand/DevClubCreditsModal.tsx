@@ -12,211 +12,6 @@ import {
 } from '../../lib/brand-config';
 import { NstLogoMark } from './NstLogo';
 
-const modalStyles = `
-
-  .dcm-overlay {
-    position: fixed; inset: 0; z-index: 50;
-    display: flex; align-items: center; justify-content: center;
-    background: rgba(0,0,0,0.82);
-    padding: 24px;
-    animation: dcm-fadein 0.15s ease;
-  }
-  @keyframes dcm-fadein { from { opacity: 0 } to { opacity: 1 } }
-
-  /* Shell with blue offset */
-  .dcm-shell {
-    position: relative;
-    width: 100%; max-width: 560px;
-    animation: dcm-zoomin 0.18s ease;
-  }
-  @keyframes dcm-zoomin { from { transform: scale(0.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-
-  .dcm-offset {
-    position: absolute; inset: 0;
-    background: #0047FF;
-    transform: translate(16px, 16px);
-    z-index: 0;
-  }
-
-  /* Main panel */
-  .dcm-panel {
-    position: relative; z-index: 1;
-    background: #F5F5F1;
-    border: 4px solid #000;
-    overflow: hidden;
-  }
-
-  /* Header bar */
-  .dcm-header {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 12px 20px;
-    border-bottom: 2px solid #000;
-    background: #ede8df;
-  }
-
-  .dcm-header-left {
-    display: flex; align-items: center; gap: 8px;
-  }
-
-  .dcm-header-dot {
-    width: 8px; height: 8px; border-radius: 50%;
-    background: #0047FF; flex-shrink: 0;
-  }
-
-  .dcm-header-label {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 12px; font-weight: 700;
-    letter-spacing: 0.14em; text-transform: uppercase;
-    color: #333;
-  }
-
-  .dcm-close-btn {
-    background: transparent;
-    border: 1.5px solid #000;
-    color: #333;
-    width: 28px; height: 28px;
-    display: flex; align-items: center; justify-content: center;
-    cursor: pointer;
-    transition: background 0.12s, color 0.12s;
-    flex-shrink: 0;
-  }
-  .dcm-close-btn:hover { background: #000; color: #fff; }
-
-  /* Body */
-  .dcm-body { padding: 24px 24px 0 24px; }
-
-  /* Logo + title row */
-  .dcm-brand-row {
-    display: flex; align-items: center; gap: 16px;
-    margin-bottom: 20px;
-  }
-
-  .dcm-logo-wrap {
-    width: 56px; height: 56px;
-    border: 2px solid #000;
-    background: #0047FF;
-    display: flex; align-items: center; justify-content: center;
-    flex-shrink: 0;
-  }
-
-  .dcm-title {
-    font-family: 'Syne', sans-serif;
-    font-weight: 900;
-    font-size: 24px;
-    line-height: 1.05;
-    letter-spacing: -0.01em;
-    color: #000;
-    margin: 0 0 4px 0;
-    text-transform: uppercase;
-  }
-
-  .dcm-subtitle {
-    font-family: 'Outfit', sans-serif;
-    font-size: 12px; font-weight: 700;
-    letter-spacing: 0.14em; text-transform: uppercase;
-    color: #0047FF;
-  }
-
-  /* Mission block */
-  .dcm-mission {
-    border: 2px solid #000;
-    background: #ede8df;
-    padding: 12px 14px;
-    margin-bottom: 14px;
-  }
-  .dcm-section-label {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 12px; font-weight: 700;
-    letter-spacing: 0.14em; text-transform: uppercase;
-    color: #475467; margin-bottom: 6px;
-  }
-  .dcm-mission-text {
-    font-family: 'Inter', sans-serif;
-    font-size: 12px; color: #222; line-height: 1.6;
-  }
-
-  /* Metadata table */
-  .dcm-meta {
-    border: 2px solid #000;
-    margin-bottom: 14px;
-  }
-  .dcm-meta-row {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 8px 14px;
-    border-bottom: 1px solid #c8c3ba;
-  }
-  .dcm-meta-row:last-child { border-bottom: none; }
-  .dcm-meta-key {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 12px; font-weight: 700;
-    letter-spacing: 0.12em; text-transform: uppercase; color: #475467;
-  }
-  .dcm-meta-val {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 12px; font-weight: 700;
-    color: #000; letter-spacing: 0.06em;
-  }
-
-  /* Links section */
-  .dcm-links-label {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 12px; font-weight: 700;
-    letter-spacing: 0.14em; text-transform: uppercase;
-    color: #475467; margin-bottom: 8px;
-  }
-
-  .dcm-link-row {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 10px 14px;
-    border: 2px solid #000;
-    margin-bottom: 6px;
-    text-decoration: none;
-    background: #ede8df;
-    transition: background 0.12s, transform 0.1s;
-  }
-  .dcm-link-row:last-child { margin-bottom: 0; }
-  .dcm-link-row:hover {
-    background: #0047FF;
-  }
-  .dcm-link-row:hover .dcm-link-label { color: #fff; }
-  .dcm-link-row:hover .dcm-link-icon { color: #fff; }
-  .dcm-link-row:hover .dcm-link-ext { color: #fff; }
-
-  .dcm-link-left {
-    display: flex; align-items: center; gap: 10px;
-  }
-  .dcm-link-icon { color: #333; flex-shrink: 0; transition: color 0.12s; }
-  .dcm-link-label {
-    font-family: 'Outfit', sans-serif;
-    font-size: 12px; font-weight: 700;
-    letter-spacing: 0.1em; text-transform: uppercase;
-    color: #000; transition: color 0.12s;
-  }
-  .dcm-link-ext { color: #666; transition: color 0.12s; }
-
-  /* Footer bar */
-  .dcm-footer {
-    display: flex; justify-content: flex-end;
-    padding: 14px 24px;
-    margin-top: 20px;
-    border-top: 2px solid #000;
-    background: #ede8df;
-  }
-
-  .dcm-footer-btn {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 12px; font-weight: 700;
-    letter-spacing: 0.12em; text-transform: uppercase;
-    color: #000; background: transparent;
-    border: 2px solid #000;
-    padding: 8px 18px;
-    cursor: pointer;
-    transition: background 0.12s, color 0.12s;
-    box-shadow: 2px 2px 0px #000;
-  }
-  .dcm-footer-btn:hover { background: #000; color: #fff; }
-`;
-
 function GithubIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="currentColor">
@@ -232,7 +27,9 @@ interface DevClubCreditsModalProps {
 
 export function DevClubCreditsModal({ isOpen, onClose }: DevClubCreditsModalProps) {
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
     if (isOpen) {
       document.addEventListener('keydown', handleKeyDown);
       document.body.style.overflow = 'hidden';
@@ -246,106 +43,156 @@ export function DevClubCreditsModal({ isOpen, onClose }: DevClubCreditsModalProp
   if (!isOpen) return null;
 
   return (
-    <>
-      <style href="dev-club-credits-modal-styles" precedence="high">
-        {modalStyles}
-      </style>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="dev-club-credits-title"
-        className="dcm-overlay"
-        onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      >
-        <div className="dcm-shell">
-          {/* Blue offset shadow */}
-          <div className="dcm-offset" aria-hidden="true" />
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="dev-club-credits-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 sm:p-6"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="w-full max-w-lg border border-[#d1d3df] dark:border-[#434656] bg-[#ffffff] dark:bg-[#1b1b1b] text-[#131313] dark:text-[#e2e2e2]">
+        {/* Header */}
+        <div className="px-5 py-3 border-b border-[#d1d3df] dark:border-[#434656] bg-[#f7f7f7] dark:bg-[#1f1f1f] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 bg-[#0046d1] dark:bg-[#b7c4ff] shrink-0" />
+            <span className="font-mono text-[11px] font-bold tracking-widest uppercase text-[#131313] dark:text-[#e2e2e2]">
+              ABOUT {'//'} {DEV_CLUB_NAME}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close dialog"
+            className="w-7 h-7 border border-[#d1d3df] dark:border-[#434656] bg-[#ffffff] dark:bg-[#1b1b1b] text-[#434656] dark:text-[#c3c5d9] hover:border-[#0046d1] dark:hover:border-[#b7c4ff] hover:text-[#0046d1] dark:hover:text-[#b7c4ff] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
 
-          {/* Main panel */}
-          <div className="dcm-panel">
-            {/* Header */}
-            <div className="dcm-header">
-              <div className="dcm-header-left">
-                <div className="dcm-header-dot" />
-                <span className="dcm-header-label">ABOUT // {DEV_CLUB_NAME}</span>
-              </div>
-              <button onClick={onClose} aria-label="Close dialog" className="dcm-close-btn">
-                <X size={14} />
-              </button>
+        {/* Body */}
+        <div className="p-5 sm:p-6">
+          {/* Brand row */}
+          <div className="flex items-center gap-4 mb-5">
+            <div className="w-12 h-12 bg-[#0046d1] dark:bg-[#b7c4ff] text-white dark:text-[#002682] border border-[#0046d1] dark:border-[#b7c4ff] flex items-center justify-center shrink-0">
+              <NstLogoMark size={26} color="currentColor" />
             </div>
-
-            {/* Body */}
-            <div className="dcm-body">
-              {/* Brand row */}
-              <div className="dcm-brand-row">
-                <div className="dcm-logo-wrap">
-                  <NstLogoMark size={32} color="#fff" />
-                </div>
-                <div>
-                  <h2 id="dev-club-credits-title" className="dcm-title">{DEV_CLUB_NAME}</h2>
-                  <div className="dcm-subtitle">Newton School of Technology</div>
-                </div>
+            <div>
+              <h2
+                id="dev-club-credits-title"
+                className="font-display font-extrabold text-lg sm:text-xl uppercase tracking-tight leading-tight text-[#131313] dark:text-[#e2e2e2] mb-0.5"
+              >
+                {DEV_CLUB_NAME}
+              </h2>
+              <div className="font-mono text-[11px] font-bold tracking-widest uppercase text-[#0046d1] dark:text-[#b7c4ff]">
+                Newton School of Technology
               </div>
-
-              {/* Mission */}
-              <div className="dcm-mission">
-                <div className="dcm-section-label">MISSION</div>
-                <p className="dcm-mission-text">{DEV_CLUB_MISSION}</p>
-              </div>
-
-              {/* Build metadata */}
-              <div className="dcm-meta">
-                <div className="dcm-meta-row">
-                  <span className="dcm-meta-key">APPLICATION</span>
-                  <span className="dcm-meta-val">NST Events Platform</span>
-                </div>
-                <div className="dcm-meta-row">
-                  <span className="dcm-meta-key">DASHBOARD VERSION</span>
-                  <span className="dcm-meta-val">v{DASHBOARD_APP_VERSION}</span>
-                </div>
-                <div className="dcm-meta-row">
-                  <span className="dcm-meta-key">ORGANIZATION</span>
-                  <span className="dcm-meta-val">NST-SDC</span>
-                </div>
-              </div>
-
-              {/* Official links */}
-              <div className="dcm-links-label">OFFICIAL LINKS</div>
-
-              <a href={DEV_CLUB_GITHUB_URL} target="_blank" rel="noopener noreferrer" className="dcm-link-row">
-                <span className="dcm-link-left">
-                  <GithubIcon className="w-4 h-4 dcm-link-icon" />
-                  <span className="dcm-link-label">NST-SDC ORG</span>
-                </span>
-                <ExternalLink size={13} className="dcm-link-ext" />
-              </a>
-
-              <a href={DEV_CLUB_CONTRIBUTORS_URL} target="_blank" rel="noopener noreferrer" className="dcm-link-row">
-                <span className="dcm-link-left">
-                  <Users size={16} className="dcm-link-icon" />
-                  <span className="dcm-link-label">PROJECT CONTRIBUTORS</span>
-                </span>
-                <ExternalLink size={13} className="dcm-link-ext" />
-              </a>
-
-              <a href={DEV_CLUB_PROJECT_LEAD_URL} target="_blank" rel="noopener noreferrer" className="dcm-link-row">
-                <span className="dcm-link-left">
-                  <Code size={16} className="dcm-link-icon" />
-                  <span className="dcm-link-label">PROJECT LEAD</span>
-                </span>
-                <ExternalLink size={13} className="dcm-link-ext" />
-              </a>
-            </div>
-
-            {/* Footer */}
-            <div className="dcm-footer">
-              <button type="button" className="dcm-footer-btn" onClick={onClose}>
-                [ CLOSE ]
-              </button>
             </div>
           </div>
+
+          {/* Mission */}
+          <div className="border border-[#d1d3df] dark:border-[#434656] bg-[#f7f7f7] dark:bg-[#141414] p-3.5 mb-4">
+            <div className="font-mono text-[10px] font-bold tracking-widest uppercase text-[#434656] dark:text-[#8d90a2] mb-1">
+              MISSION
+            </div>
+            <p className="text-xs sm:text-sm text-[#131313] dark:text-[#c3c5d9] leading-relaxed">
+              {DEV_CLUB_MISSION}
+            </p>
+          </div>
+
+          {/* Build metadata */}
+          <div className="border border-[#d1d3df] dark:border-[#434656] divide-y divide-[#d1d3df] dark:divide-[#434656] mb-4 font-mono text-xs">
+            <div className="flex justify-between items-center px-3.5 py-2">
+              <span className="text-[11px] font-bold tracking-wider uppercase text-[#434656] dark:text-[#8d90a2]">
+                APPLICATION
+              </span>
+              <span className="font-bold text-[#131313] dark:text-[#e2e2e2]">
+                NST Events Platform
+              </span>
+            </div>
+            <div className="flex justify-between items-center px-3.5 py-2">
+              <span className="text-[11px] font-bold tracking-wider uppercase text-[#434656] dark:text-[#8d90a2]">
+                DASHBOARD VERSION
+              </span>
+              <span className="font-bold text-[#131313] dark:text-[#e2e2e2]">
+                v{DASHBOARD_APP_VERSION}
+              </span>
+            </div>
+            <div className="flex justify-between items-center px-3.5 py-2">
+              <span className="text-[11px] font-bold tracking-wider uppercase text-[#434656] dark:text-[#8d90a2]">
+                ORGANIZATION
+              </span>
+              <span className="font-bold text-[#131313] dark:text-[#e2e2e2]">
+                NST-SDC
+              </span>
+            </div>
+          </div>
+
+          {/* Official links */}
+          <div className="font-mono text-[10px] font-bold tracking-widest uppercase text-[#434656] dark:text-[#8d90a2] mb-2">
+            OFFICIAL LINKS
+          </div>
+
+          <div className="space-y-1.5">
+            <a
+              href={DEV_CLUB_GITHUB_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between px-3.5 py-2.5 border border-[#d1d3df] dark:border-[#434656] bg-[#f7f7f7] dark:bg-[#141414] text-[#131313] dark:text-[#e2e2e2] hover:border-[#0046d1] dark:hover:border-[#b7c4ff] transition-colors group"
+            >
+              <span className="flex items-center gap-2.5">
+                <GithubIcon className="w-4 h-4 text-[#434656] dark:text-[#c3c5d9] group-hover:text-[#0046d1] dark:group-hover:text-[#b7c4ff] transition-colors shrink-0" />
+                <span className="font-mono text-xs font-bold tracking-wider uppercase">
+                  NST-SDC ORG
+                </span>
+              </span>
+              <ExternalLink className="w-3.5 h-3.5 text-[#74777f] dark:text-[#8d90a2] group-hover:text-[#0046d1] dark:group-hover:text-[#b7c4ff] transition-colors" />
+            </a>
+
+            <a
+              href={DEV_CLUB_CONTRIBUTORS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between px-3.5 py-2.5 border border-[#d1d3df] dark:border-[#434656] bg-[#f7f7f7] dark:bg-[#141414] text-[#131313] dark:text-[#e2e2e2] hover:border-[#0046d1] dark:hover:border-[#b7c4ff] transition-colors group"
+            >
+              <span className="flex items-center gap-2.5">
+                <Users className="w-4 h-4 text-[#434656] dark:text-[#c3c5d9] group-hover:text-[#0046d1] dark:group-hover:text-[#b7c4ff] transition-colors shrink-0" />
+                <span className="font-mono text-xs font-bold tracking-wider uppercase">
+                  PROJECT CONTRIBUTORS
+                </span>
+              </span>
+              <ExternalLink className="w-3.5 h-3.5 text-[#74777f] dark:text-[#8d90a2] group-hover:text-[#0046d1] dark:group-hover:text-[#b7c4ff] transition-colors" />
+            </a>
+
+            <a
+              href={DEV_CLUB_PROJECT_LEAD_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between px-3.5 py-2.5 border border-[#d1d3df] dark:border-[#434656] bg-[#f7f7f7] dark:bg-[#141414] text-[#131313] dark:text-[#e2e2e2] hover:border-[#0046d1] dark:hover:border-[#b7c4ff] transition-colors group"
+            >
+              <span className="flex items-center gap-2.5">
+                <Code className="w-4 h-4 text-[#434656] dark:text-[#c3c5d9] group-hover:text-[#0046d1] dark:group-hover:text-[#b7c4ff] transition-colors shrink-0" />
+                <span className="font-mono text-xs font-bold tracking-wider uppercase">
+                  PROJECT LEAD
+                </span>
+              </span>
+              <ExternalLink className="w-3.5 h-3.5 text-[#74777f] dark:text-[#8d90a2] group-hover:text-[#0046d1] dark:group-hover:text-[#b7c4ff] transition-colors" />
+            </a>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="px-5 py-3 border-t border-[#d1d3df] dark:border-[#434656] bg-[#f7f7f7] dark:bg-[#0e0e0e] flex justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 font-mono text-xs font-bold tracking-wider uppercase border border-[#d1d3df] dark:border-[#434656] bg-[#ffffff] dark:bg-[#1b1b1b] text-[#131313] dark:text-[#e2e2e2] hover:border-[#0046d1] dark:hover:border-[#b7c4ff] transition-colors cursor-pointer"
+          >
+            [ CLOSE ]
+          </button>
         </div>
       </div>
-    </>
+    </div>
   );
 }

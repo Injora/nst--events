@@ -244,7 +244,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }}
       >
         <div style={{ 
-          height: 52, 
+          height: 60, 
           display: 'flex', 
           alignItems: 'center', 
           gap: 10, 
@@ -253,12 +253,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           flexShrink: 0,
           backgroundColor: token.colorBgContainer
         }}>
-          <div style={{ width: 28, height: 28, borderRadius: 6, background: 'linear-gradient(135deg, #0066FF, #0047FF)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid rgba(255, 255, 255, 0.2)', boxShadow: '0 0 10px rgba(0, 87, 255, 0.35)', flexShrink: 0 }}>
+          <div style={{ width: 32, height: 32, borderRadius: 10, background: 'linear-gradient(135deg, #2563EB, #0047FF)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 12px rgba(0, 87, 255, 0.35)', flexShrink: 0 }}>
             <NstLogoMark size={16} color="#FFFFFF" />
           </div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, userSelect: 'none' }}>
-            <span style={{ color: token.colorText, fontWeight: 800, fontSize: 14, letterSpacing: '-0.02em', fontFamily: 'var(--font-syne), sans-serif' }}>NST</span>
-            <span style={{ color: '#0057FF', fontWeight: 800, fontSize: 14, letterSpacing: '-0.02em', fontFamily: 'var(--font-syne), sans-serif' }}>EVENTS</span>
+          <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1, userSelect: 'none' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
+              <span style={{ color: token.colorText, fontWeight: 800, fontSize: 15, letterSpacing: '-0.02em', fontFamily: 'var(--font-sans), Inter, sans-serif' }}>NST</span>
+              <span style={{ color: isDark ? '#7AA2FF' : '#0057FF', fontWeight: 800, fontSize: 15, letterSpacing: '-0.02em', fontFamily: 'var(--font-sans), Inter, sans-serif' }}>EVENTS</span>
+            </div>
+            <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: token.colorTextSecondary, marginTop: 3, fontFamily: 'var(--font-mono), monospace' }}>
+              STUDENT DEVELOPER CLUB
+            </span>
           </div>
         </div>
         <div style={{ flex: 1, overflowY: 'auto' }}>
@@ -333,7 +338,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {
                     key: 'about-dev-club',
                     icon: <InfoCircleOutlined />,
-                    label: 'NST Developers Club',
+                    label: 'NST Student Developer Club',
                     onClick: () => setIsCreditsOpen(true),
                   },
                   {

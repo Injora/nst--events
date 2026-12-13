@@ -4,581 +4,232 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import dayjs from 'dayjs';
+import {
+  Calendar as CalendarIcon,
+  MapPin,
+  List,
+  ArrowUpRight,
+  Ticket,
+  Users,
+  RefreshCw,
+} from 'lucide-react';
 import { useMyRegistrations, MyRegistration } from '../../../../hooks/useMyRegistrations';
-import { CalendarIcon, MapPin, List, ArrowRight } from 'lucide-react';
+import { Skeleton } from '../../../../components/ui/Skeleton';
 import { StudentCalendarView } from './components/StudentCalendarView';
 
 type MyEventsTab = 'upcoming' | 'past';
 
-const myEventsStyles = `
-
-  :root {
-    --bg-black: #050505;
-    --bg-paper-white: #F5F5F2;
-    --bg-dark-card: #0d0e12;
-    --electric-blue: #0057FF;
-    --electric-blue-dark: #0042c7;
-    --acid-green: #C8FF00;
-    --warm-red: #FF3B30;
-    --warm-amber: #FF9500;
-    --font-display: 'Syne', 'Outfit', sans-serif;
-    --font-body: 'Inter', sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
-  }
-
-  .me-page {
-    width: 100%;
-    min-height: 100vh;
-    background-color: var(--bg-black);
-    color: var(--bg-paper-white);
-    font-family: var(--font-body);
-    position: relative;
-    overflow-x: hidden;
-  }
-
-  .me-inner {
-    max-width: 1320px;
-    margin: 0 auto;
-    padding: 60px 32px 100px 32px;
-  }
-
-  /* ── Texture & Noise ── */
-  .collage-noise-overlay {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-    opacity: 0.35;
-    background-image: radial-gradient(rgba(245, 245, 242, 0.08) 1px, transparent 1px);
-    background-size: 24px 24px;
-  }
-
-  /* ── Micro Annotations ── */
-  .me-micro {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    color: #a0a4b8;
-  }
-  .me-micro-blue { color: var(--electric-blue); }
-  .me-micro-green { color: var(--acid-green); }
-
-  /* ── Display Typography ── */
-  .me-hero-title {
-    font-family: var(--font-display);
-    font-size: clamp(52px, 8.5vw, 120px);
-    font-weight: 900;
-    line-height: 0.88;
-    letter-spacing: -2px;
-    text-transform: uppercase;
-    color: var(--bg-paper-white);
-  }
-
-  .me-header {
-    border-bottom: 3px solid var(--bg-paper-white);
-    padding-bottom: 32px;
-    margin-bottom: 40px;
-    position: relative;
-  }
-
-  .me-watermark {
-    position: absolute;
-    top: -20px;
-    right: 0;
-    font-family: var(--font-display);
-    font-size: clamp(70px, 12vw, 160px);
-    font-weight: 900;
-    color: rgba(245, 245, 242, 0.03);
-    text-transform: uppercase;
-    pointer-events: none;
-    user-select: none;
-    line-height: 0.8;
-  }
-
-  /* ── Controls & Tabs Row ── */
-  .me-controls-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 16px;
-    border-bottom: 1px solid rgba(245,245,242,0.2);
-    padding-bottom: 20px;
-    margin-bottom: 48px;
-  }
-
-  .me-tabs-group {
-    display: flex;
-    gap: 12px;
-  }
-
-  .me-tab-btn {
-    background: transparent;
-    color: #a0a4b8;
-    border: 2px solid rgba(245,245,242,0.25);
-    padding: 10px 20px;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-    cursor: pointer;
-    transition: all 0.15s;
-    border-radius: 0 !important;
-  }
-  .me-tab-btn:hover {
-    border-color: var(--bg-paper-white);
-    color: var(--bg-paper-white);
-  }
-  .me-tab-btn.active {
-    background: var(--electric-blue);
-    color: #ffffff;
-    border-color: var(--electric-blue);
-    box-shadow: 4px 4px 0px rgba(255,255,255,0.3);
-  }
-
-  .me-view-toggle {
-    display: inline-flex;
-    border: 2px solid rgba(245,245,242,0.25);
-    background: var(--bg-dark-card);
-    padding: 2px;
-    border-radius: 0 !important;
-  }
-
-  .me-view-btn {
-    background: transparent;
-    color: #a0a4b8;
-    border: none;
-    padding: 8px 16px;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    transition: all 0.15s;
-    border-radius: 0 !important;
-  }
-  .me-view-btn.active {
-    background: var(--bg-paper-white);
-    color: #000;
-    font-weight: 800;
-  }
-
-  /* ── Poster Wall Cards Grid ── */
-  .me-poster-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-    gap: 40px;
-  }
-
-  .me-poster-card {
-    background: var(--bg-paper-white);
-    color: var(--bg-black);
-    border: 3px solid #000000;
-    padding: 20px;
-    box-shadow: 10px 10px 0px #000000;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-    cursor: pointer;
-    position: relative;
-    text-decoration: none;
-    border-radius: 0 !important;
-    transform: translateZ(0);
-    backface-visibility: hidden;
-    contain: content;
-    content-visibility: auto;
-  }
-
-  .me-poster-card:hover {
-    transform: translate3d(-4px, -4px, 0) rotate(-1deg);
-    box-shadow: 14px 14px 0px #000000;
-  }
-
-  .me-poster-card:nth-child(even) {
-    transform: rotate(1.5deg) translateZ(0);
-  }
-
-  .me-poster-card:nth-child(even):hover {
-    transform: translate3d(-4px, -4px, 0) rotate(0.5deg);
-  }
-
-  .me-poster-card.is-past {
-    filter: grayscale(40%);
-    opacity: 0.9;
-  }
-
-  .me-card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 2px solid #000;
-    padding-bottom: 10px;
-    margin-bottom: 14px;
-  }
-
-  .me-date-badge {
-    background: #000;
-    color: #fff;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    padding: 4px 10px;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-  }
-
-  .me-status-pill {
-    font-family: var(--font-mono);
-    font-size: 10px;
-    font-weight: 800;
-    padding: 3px 8px;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    border: 1px solid #000;
-  }
-
-  .me-status-confirmed {
-    background: var(--electric-blue);
-    color: #fff;
-  }
-
-  .me-status-waitlisted {
-    background: var(--warm-amber);
-    color: #000;
-  }
-
-  .me-status-cancelled {
-    background: #e0e0e0;
-    color: #666;
-    text-decoration: line-through;
-  }
-
-  .me-photo-frame {
-    width: 100%;
-    height: 180px;
-    background: #111;
-    border: 2px solid #000;
-    margin-bottom: 14px;
-    position: relative;
-    overflow: hidden;
-    transform: translateZ(0);
-    contain: paint;
-  }
-
-  .me-photo-frame img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    filter: contrast(125%) grayscale(80%);
-    transform: translateZ(0);
-    backface-visibility: hidden;
-    will-change: transform, filter;
-    transition: filter 0.3s ease;
-  }
-
-  .me-poster-card:hover .me-photo-frame img {
-    filter: contrast(100%) grayscale(0%);
-  }
-
-  .me-photo-placeholder {
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(135deg, #0d0e12 0%, #161b26 50%, #002570 100%);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    overflow: hidden;
-  }
-
-  .me-photo-placeholder::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background-image: radial-gradient(rgba(0,87,255,0.2) 1px, transparent 1px);
-    background-size: 16px 16px;
-  }
-
-  .me-photo-watermark {
-    font-family: var(--font-display);
-    font-size: 48px;
-    font-weight: 900;
-    color: rgba(255,255,255,0.08);
-    text-transform: uppercase;
-    letter-spacing: -2px;
-    z-index: 1;
-  }
-
-  .me-card-title {
-    font-family: var(--font-display);
-    font-size: 24px;
-    font-weight: 900;
-    line-height: 1.05;
-    text-transform: uppercase;
-    color: #000;
-    margin-bottom: 10px;
-    letter-spacing: -0.5px;
-    word-break: break-word;
-  }
-
-  .me-card-meta {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    color: #333;
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 14px;
-  }
-
-  .me-team-box {
-    background: #000;
-    color: #fff;
-    padding: 6px 10px;
-    margin-bottom: 16px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-family: var(--font-mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1px;
-  }
-
-  .me-card-footer {
-    border-top: 2px dashed #000;
-    padding-top: 12px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: auto;
-  }
-
-  .me-pass-btn {
-    background: var(--electric-blue);
-    color: #ffffff;
-    border: 2px solid #000;
-    padding: 7px 16px;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    cursor: pointer;
-    box-shadow: 2px 2px 0px #000;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-
-  /* ── Calendar Wrapper ── */
-  .me-calendar-container {
-    border: 3px solid var(--bg-paper-white);
-    background: var(--bg-dark-card);
-    padding: 32px 24px;
-    box-shadow: 12px 12px 0px var(--electric-blue);
-    border-radius: 0 !important;
-  }
-
-  /* ── Editorial Empty State Poster ── */
-  .me-empty-poster {
-    border: 3px solid var(--bg-paper-white);
-    background: var(--bg-dark-card);
-    padding: 60px 40px;
-    position: relative;
-    overflow: hidden;
-    box-shadow: 12px 12px 0px var(--electric-blue);
-    border-radius: 0 !important;
-  }
-
-  .me-empty-watermark {
-    position: absolute;
-    bottom: -20px;
-    right: -20px;
-    font-family: var(--font-display);
-    font-size: 140px;
-    font-weight: 900;
-    color: rgba(245, 245, 242, 0.04);
-    pointer-events: none;
-    user-select: none;
-  }
-
-  .me-empty-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 12px;
-    background: var(--electric-blue);
-    color: #ffffff;
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    padding: 14px 28px;
-    border: 2px solid var(--bg-paper-white);
-    cursor: pointer;
-    box-shadow: 4px 4px 0px #ffffff;
-    transition: transform 0.15s, box-shadow 0.15s;
-    text-decoration: none;
-    border-radius: 0 !important;
-  }
-  .me-empty-btn:hover {
-    transform: translate(-2px, -2px);
-    box-shadow: 6px 6px 0px #ffffff;
-  }
-
-  /* ── Skeletons ── */
-  .me-skeleton-card {
-    background: var(--bg-dark-card);
-    border: 3px solid rgba(255,255,255,0.15);
-    padding: 20px;
-    height: 380px;
-    display: flex;
-    flex-direction: column;
-    box-shadow: 8px 8px 0px rgba(255,255,255,0.05);
-    animation: mePulse 1.5s ease-in-out infinite;
-  }
-  @keyframes mePulse {
-    0%, 100% { opacity: 0.4; }
-    50% { opacity: 0.85; }
-  }
-
-  @media (max-width: 768px) {
-    .me-inner { padding: 40px 16px 80px 16px; }
-    .me-poster-grid { grid-template-columns: 1fr; }
-    .me-poster-card:nth-child(even) { transform: none; }
-    .me-controls-row { flex-direction: column; align-items: stretch; }
-    .me-tabs-group { width: 100%; }
-    .me-tab-btn { flex: 1; text-align: center; }
-  }
-
-  /* ==========================================================================
-     LIGHT THEME OVERRIDES (Scoped to html.light)
-     ========================================================================== */
-  html.light .me-page {
-    background-color: #FFFFFF;
-    color: #050505;
-  }
-
-  html.light .collage-noise-overlay {
-    opacity: 0.12;
-    background-image: radial-gradient(rgba(0, 0, 0, 0.08) 1px, transparent 1px);
-  }
-
-  html.light .me-hero-title {
-    color: #050505;
-  }
-
-  html.light .me-header {
-    border-bottom: 3px solid #000000;
-  }
-
-  html.light .me-watermark {
-    color: rgba(0, 0, 0, 0.04);
-  }
-
-  html.light .me-header p {
-    color: #555566 !important;
-  }
-
-  html.light .me-controls-row {
-    border-bottom-color: rgba(0, 0, 0, 0.15);
-  }
-
-  html.light .me-tab-btn {
-    color: #555566;
-    border-color: rgba(0, 0, 0, 0.2);
-  }
-
-  html.light .me-tab-btn:hover {
-    border-color: #000000;
-    color: #000000;
-  }
-
-  html.light .me-tab-btn.active {
-    background: var(--electric-blue);
-    color: #ffffff;
-    border-color: var(--electric-blue);
-    box-shadow: 4px 4px 0px #000000;
-  }
-
-  html.light .me-view-toggle {
-    background: #ECECE8;
-    border-color: rgba(0, 0, 0, 0.2);
-  }
-
-  html.light .me-view-btn {
-    color: #555566;
-  }
-
-  html.light .me-view-btn.active {
-    background: #FFFFFF;
-    color: #000000;
-    box-shadow: 2px 2px 0px rgba(0, 0, 0, 0.15);
-  }
-
-  html.light .me-empty-poster {
-    background: #FFFFFF;
-    border: 3px solid #000000;
-    box-shadow: 12px 12px 0px var(--electric-blue);
-  }
-
-  html.light .me-empty-poster h2 {
-    color: #050505 !important;
-  }
-
-  html.light .me-empty-poster p {
-    color: #555566 !important;
-  }
-
-  html.light .me-empty-watermark {
-    color: rgba(0, 0, 0, 0.04);
-  }
-
-  html.light .me-empty-btn {
-    border: 2px solid #000000;
-    box-shadow: 4px 4px 0px #000000;
-  }
-
-  html.light .me-empty-btn:hover {
-    box-shadow: 6px 6px 0px #000000;
-  }
-
-  html.light .me-calendar-container {
-    background: #FFFFFF;
-    border: 3px solid #000000;
-    box-shadow: 12px 12px 0px var(--electric-blue);
-  }
-
-  html.light .me-skeleton-card {
-    background: #F5F5F2;
-    border-color: rgba(0, 0, 0, 0.15);
-    box-shadow: 8px 8px 0px rgba(0, 0, 0, 0.05);
-  }
-`;
-
-export default function StudentEventsPage() {
+const CARD_GRADIENTS = [
+  'from-[#1E3A8A] via-[#274690] to-[#3B5998]',
+  'from-[#134E4A] via-[#115E59] to-[#2B8A82]',
+  'from-[#4C1D95] via-[#5B21B6] to-[#7C3AED]',
+  'from-[#9A3412] via-[#B45309] to-[#D97706]',
+  'from-[#1E293B] via-[#334155] to-[#475569]',
+  'from-[#14532D] via-[#166534] to-[#2E7D4F]',
+];
+
+function getStatusPill(status: string): { label: string; className: string } {
+  switch (status) {
+    case 'WAITLISTED':
+      return {
+        label: 'Waitlisted',
+        className:
+          'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/25',
+      };
+    case 'CANCELLED':
+      return {
+        label: 'Cancelled',
+        className:
+          'bg-red-50 text-red-700 border-red-200 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/25',
+      };
+    case 'CONFIRMED':
+    case 'REGISTERED':
+    default:
+      return {
+        label: 'Pass confirmed',
+        className:
+          'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/25',
+      };
+  }
+}
+
+function RegistrationCard({
+  reg,
+  index,
+  isPast,
+  onOpenEvent,
+  onOpenTeam,
+}: {
+  reg: MyRegistration;
+  index: number;
+  isPast: boolean;
+  onOpenEvent: (eventId: string) => void;
+  onOpenTeam: (eventId: string) => void;
+}) {
+  const [failedBannerUrl, setFailedBannerUrl] = useState<string | null>(null);
+  const meta = (reg.event?.metadata as Record<string, unknown> | null | undefined) || {};
+  const bannerUrl =
+    typeof meta.banner_url === 'string' && meta.banner_url.trim()
+      ? meta.banner_url.trim()
+      : null;
+
+  const imgFailed = Boolean(bannerUrl && failedBannerUrl === bannerUrl);
+  const showImage = Boolean(bannerUrl && !imgFailed);
+  const gradientClass = CARD_GRADIENTS[index % CARD_GRADIENTS.length];
+  const statusPill = getStatusPill(reg.registrationStatus);
+
+  const dateObj = reg.event?.startTime ? dayjs(reg.event.startTime) : null;
+  const dateLabel = dateObj ? dateObj.format('MMM D, YYYY') : 'TBA';
+  const timeLabel = dateObj ? dateObj.format('h:mm A') : 'TBA';
+  const locationLabel = reg.event?.locationName || 'Main Campus';
+  const eventTitle = reg.event?.title || 'Campus Event';
+
+  return (
+    <article
+      onClick={() => onOpenEvent(reg.eventId)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpenEvent(reg.eventId);
+        }
+      }}
+      tabIndex={0}
+      role="button"
+      aria-label={`View ${eventTitle}`}
+      className={`group flex flex-col rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#111625] overflow-hidden shadow-[0_4px_20px_rgba(15,23,42,0.05)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.35)] hover:shadow-[0_16px_38px_rgba(15,23,42,0.12)] dark:hover:shadow-[0_16px_38px_rgba(0,87,255,0.16)] hover:border-[#0057FF]/35 dark:hover:border-[#7AA2FF]/40 hover:-translate-y-1 transition-all duration-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0057FF] ${
+        isPast ? 'opacity-85 hover:opacity-100' : ''
+      }`}
+    >
+      {/* Banner Header */}
+      <div className="relative h-44 w-full overflow-hidden bg-slate-900">
+        {showImage ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={bannerUrl!}
+              alt={eventTitle}
+              loading="lazy"
+              decoding="async"
+              onError={() => setFailedBannerUrl(bannerUrl)}
+              className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${
+                isPast ? 'grayscale-[45%]' : ''
+              }`}
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-black/25" />
+          </>
+        ) : (
+          <div
+            className={`relative w-full h-full bg-gradient-to-br ${gradientClass} p-5 flex flex-col justify-between text-white overflow-hidden`}
+          >
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none opacity-25 flex items-center justify-center"
+            >
+              <div className="w-40 h-40 rounded-full border border-white/40 transition-transform duration-500 group-hover:scale-110" />
+              <div className="absolute w-60 h-60 rounded-full border border-white/25" />
+            </div>
+            <span className="relative z-10 font-mono text-[10px] font-semibold tracking-[0.14em] uppercase text-white/80">
+              ENTRY PASS
+            </span>
+            <div className="relative z-10 my-auto text-center px-2">
+              <div className="font-display font-extrabold text-xl uppercase tracking-tight leading-tight line-clamp-2">
+                {eventTitle}
+              </div>
+            </div>
+            <span className="relative z-10 font-mono text-[10px] font-medium tracking-[0.12em] uppercase text-white/75">
+              {dateLabel}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Body */}
+      <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+        <div>
+          <div className="flex items-center justify-between gap-2 mb-2.5">
+            <span className="font-mono text-[11px] font-semibold text-[#0057FF] dark:text-[#7AA2FF]">
+              {dateLabel}
+            </span>
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusPill.className}`}
+            >
+              {statusPill.label}
+            </span>
+          </div>
+
+          <h2 className="font-display font-bold text-lg text-[#0F172A] dark:text-white leading-snug mb-2.5 group-hover:text-[#0057FF] dark:group-hover:text-[#93B4FF] transition-colors line-clamp-2">
+            {eventTitle}
+          </h2>
+
+          <div className="flex flex-col gap-1.5 text-xs text-[#64748B] dark:text-[#94A3B8]">
+            <span className="inline-flex items-center gap-1.5 truncate">
+              <CalendarIcon className="w-3.5 h-3.5 text-[#0057FF] dark:text-[#7AA2FF] shrink-0" />
+              <span>{timeLabel}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 truncate">
+              <MapPin className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{locationLabel}</span>
+            </span>
+          </div>
+
+          {reg.team && (
+            <div className="mt-3.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] flex items-center justify-between gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-medium text-[#0F172A] dark:text-white truncate">
+                <Users className="w-3.5 h-3.5 text-[#0057FF] dark:text-[#7AA2FF] shrink-0" />
+                <span className="truncate">{reg.team.name}</span>
+              </span>
+              <span className="font-mono text-[10px] font-bold uppercase text-[#0057FF] dark:text-[#7AA2FF] shrink-0">
+                {reg.team.status}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="pt-3.5 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-3 text-xs">
+          {reg.team ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenTeam(reg.eventId);
+              }}
+              className="inline-flex items-center gap-1 font-semibold text-[#475467] dark:text-[#CBD5E1] hover:text-[#0057FF] dark:hover:text-[#93B4FF] transition-colors cursor-pointer bg-transparent border-none p-0"
+            >
+              Team hub <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          ) : (
+            <span className="font-mono text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+              NST Pass
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenEvent(reg.eventId);
+            }}
+            className="inline-flex items-center gap-1 font-semibold text-[#0057FF] dark:text-[#93B4FF] hover:underline cursor-pointer bg-transparent border-none p-0"
+          >
+            View pass <ArrowUpRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export default function MyEventsPage() {
   const router = useRouter();
-  const [viewMode, setViewModeState] = useState<'list' | 'calendar'>('list');
   const [activeTab, setActiveTab] = useState<MyEventsTab>('upcoming');
+  const [viewMode, setViewModeState] = useState<'list' | 'calendar'>('list');
 
   useEffect(() => {
     const saved = sessionStorage.getItem('student-events-viewmode');
-    if (saved === 'calendar' || saved === 'list') {
+    if (saved === 'list' || saved === 'calendar') {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setViewModeState(saved as 'list' | 'calendar');
+      setViewModeState(saved);
     }
   }, []);
 
@@ -593,9 +244,10 @@ export default function StudentEventsPage() {
   const upcoming: MyRegistration[] = [];
   const pastAndCancelled: MyRegistration[] = [];
 
-  (registrations || []).forEach(reg => {
+  (registrations || []).forEach((reg) => {
     const isCancelled = reg.registrationStatus === 'CANCELLED';
-    const isPast = dayjs(reg.event?.endTime).isBefore(now) || dayjs(reg.event?.endTime).isSame(now);
+    const isPast =
+      dayjs(reg.event?.endTime).isBefore(now) || dayjs(reg.event?.endTime).isSame(now);
 
     if (isCancelled || isPast) {
       pastAndCancelled.push(reg);
@@ -604,278 +256,197 @@ export default function StudentEventsPage() {
     }
   });
 
-  // Sort upcoming chronologically ascending
   upcoming.sort((a, b) => dayjs(a.event?.startTime).valueOf() - dayjs(b.event?.startTime).valueOf());
-  // Sort past chronologically descending
-  pastAndCancelled.sort((a, b) => dayjs(b.event?.startTime).valueOf() - dayjs(a.event?.startTime).valueOf());
+  pastAndCancelled.sort(
+    (a, b) => dayjs(b.event?.startTime).valueOf() - dayjs(a.event?.startTime).valueOf()
+  );
 
   const displayedList = activeTab === 'upcoming' ? upcoming : pastAndCancelled;
 
-  const renderLoadingState = () => (
-    <div className="me-poster-grid">
-      {[1, 2, 3, 4].map(i => (
-        <div key={i} className="me-skeleton-card">
-          <div style={{ height: '20px', background: 'rgba(255,255,255,0.1)', width: '50%', marginBottom: '14px' }} />
-          <div style={{ height: '180px', background: 'rgba(255,255,255,0.08)', marginBottom: '16px' }} />
-          <div style={{ height: '28px', background: 'rgba(255,255,255,0.12)', width: '80%', marginBottom: '10px' }} />
-          <div style={{ height: '16px', background: 'rgba(255,255,255,0.06)', width: '100%', marginBottom: '6px' }} />
-          <div style={{ height: '16px', background: 'rgba(255,255,255,0.06)', width: '70%', marginTop: 'auto' }} />
-        </div>
-      ))}
-    </div>
-  );
-
-  const renderErrorState = () => (
-    <div className="me-empty-poster">
-      <div className="me-empty-watermark">ERROR</div>
-      <div className="me-micro" style={{ color: 'var(--warm-red)', marginBottom: '12px' }}>
-        LEDGER FAULT // RETRIEVAL INTERRUPTED
-      </div>
-      <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(36px, 5vw, 60px)', fontWeight: 900, textTransform: 'uppercase', lineHeight: 0.95, marginBottom: '16px' }}>
-        COULD NOT LOAD<br />YOUR REGISTRATIONS.
-      </h2>
-      <p style={{ fontFamily: 'var(--font-body)', fontSize: '16px', color: '#a0a4b8', marginBottom: '32px', maxWidth: '520px', lineHeight: 1.6 }}>
-        We encountered an error synchronizing your event passes with the campus ledger.
-      </p>
-      <button onClick={() => refetch()} className="me-empty-btn">
-        RETRY CONNECTION ↺
-      </button>
-    </div>
-  );
-
-  const renderEmptyState = () => {
-    if (activeTab === 'upcoming') {
-      return (
-        <div className="me-empty-poster">
-          <div className="me-empty-watermark">SCHEDULE</div>
-          <div className="me-micro me-micro-blue" style={{ marginBottom: '12px' }}>
-            SCHEDULE STATUS // 0 UPCOMING
-          </div>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(36px, 5vw, 60px)', fontWeight: 900, textTransform: 'uppercase', lineHeight: 0.95, marginBottom: '16px' }}>
-            NOTHING<br />SCHEDULED.<br />YET.
-          </h2>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: '16px', color: '#a0a4b8', marginBottom: '32px', maxWidth: '520px', lineHeight: 1.6 }}>
-            You don&apos;t have anything coming up yet. Explore what&apos;s happening around campus, join upcoming hackathons, and connect with technical workshops.
-          </p>
-          <Link href="/student/campus/discover" className="me-empty-btn">
-            EXPLORE EVENTS ↗
-          </Link>
-        </div>
-      );
-    }
-
-    return (
-      <div className="me-empty-poster">
-        <div className="me-empty-watermark">ARCHIVE</div>
-        <div className="me-micro" style={{ marginBottom: '12px' }}>
-          ARCHIVE STATUS // 0 HISTORICAL
-        </div>
-        <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(36px, 5vw, 60px)', fontWeight: 900, textTransform: 'uppercase', lineHeight: 0.95, marginBottom: '16px' }}>
-          NO HISTORICAL<br />EVENTS RECORDED.
-        </h2>
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: '16px', color: '#a0a4b8', marginBottom: '32px', maxWidth: '520px', lineHeight: 1.6 }}>
-          You haven&apos;t attended or cancelled any campus events yet.
-        </p>
-        <Link href="/student/campus/discover" className="me-empty-btn">
-          DISCOVER EVENTS ↗
-        </Link>
-      </div>
-    );
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'WAITLISTED':
-        return <span className="me-status-pill me-status-waitlisted">WAITLISTED</span>;
-      case 'CANCELLED':
-        return <span className="me-status-pill me-status-cancelled">CANCELLED</span>;
-      case 'CONFIRMED':
-      case 'REGISTERED':
-      default:
-        return <span className="me-status-pill me-status-confirmed">PASS CONFIRMED</span>;
-    }
-  };
-
   return (
-    <>
-      <style href="student-events-styles" precedence="high">
-        {myEventsStyles}
-      </style>
-      <div className="collage-noise-overlay" />
+    <main className="min-h-screen bg-[#F8FAFC] dark:bg-[#070B14] text-[#0F172A] dark:text-[#F8FAFC] overflow-x-clip">
+      {/* ====================================================================
+          HERO HEADER
+      ==================================================================== */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#080D1A] via-[#0E162B] to-[#132042] text-white border-b border-white/10">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -left-24 w-[420px] h-[420px] rounded-full bg-[#2563EB]/20 blur-[110px]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-32 right-0 w-[440px] h-[440px] rounded-full bg-[#1D4ED8]/15 blur-[120px]"
+        />
 
-      <div className="me-page">
-        <div className="me-inner">
-
-          {/* Header Section */}
-          <section className="me-header">
-            <div className="me-watermark">PASSES</div>
-            <div className="me-micro me-micro-blue" style={{ marginBottom: '8px' }}>
-              PERSONAL ARCHIVE // REGISTRATIONS &amp; SCHEDULE
-            </div>
-            <h1 className="me-hero-title">MY EVENTS</h1>
-            <p style={{ fontFamily: 'var(--font-body)', fontSize: '16px', color: '#a0a4b8', marginTop: '12px', maxWidth: '640px', lineHeight: 1.6 }}>
-              Access your verified event credentials, team collaborations, and personal campus timeline.
-            </p>
-          </section>
-
-          {/* Controls Row: Tabs & View Mode */}
-          <section className="me-controls-row">
-            <div className="me-tabs-group">
-              <button
-                id="tab-myevents-upcoming"
-                onClick={() => setActiveTab('upcoming')}
-                className={`me-tab-btn ${activeTab === 'upcoming' ? 'active' : ''}`}
-              >
-                UPCOMING ({upcoming.length})
-              </button>
-              <button
-                id="tab-myevents-past"
-                onClick={() => setActiveTab('past')}
-                className={`me-tab-btn ${activeTab === 'past' ? 'active' : ''}`}
-              >
-                PAST &amp; CANCELLED ({pastAndCancelled.length})
-              </button>
-            </div>
-
-            {/* View Mode Switcher */}
-            <div className="me-view-toggle">
-              <button
-                onClick={() => setViewMode('list')}
-                className={`me-view-btn ${viewMode === 'list' ? 'active' : ''}`}
-                type="button"
-              >
-                <List size={14} /> LIST
-              </button>
-              <button
-                onClick={() => setViewMode('calendar')}
-                className={`me-view-btn ${viewMode === 'calendar' ? 'active' : ''}`}
-                type="button"
-              >
-                <CalendarIcon size={14} /> CALENDAR
-              </button>
-            </div>
-          </section>
-
-          {/* Main Content Area */}
-          <div>
-            {isLoading ? (
-              renderLoadingState()
-            ) : isError ? (
-              renderErrorState()
-            ) : viewMode === 'calendar' ? (
-              <div className="me-calendar-container">
-                <StudentCalendarView />
-              </div>
-            ) : displayedList.length === 0 ? (
-              renderEmptyState()
-            ) : (
-              <div className="me-poster-grid">
-                {displayedList.map((reg) => {
-                  const date = dayjs(reg.event?.startTime);
-                  const dateLabel = date.format('MMM D');
-                  const timeLabel = date.format('h:mm A');
-                  const locationLabel = reg.event?.locationName || 'Campus';
-                  const bannerUrl = (reg.event?.metadata as Record<string, unknown> | null | undefined)?.banner_url as string | undefined;
-                  const isPast = activeTab === 'past';
-
-                  return (
-                    <div
-                      key={reg.id}
-                      className={`me-poster-card ${isPast ? 'is-past' : ''}`}
-                      onClick={() => router.push(`/student/events/${reg.eventId}`)}
-                    >
-                      <div>
-                        <div className="me-card-header">
-                          <span className="me-date-badge">{dateLabel}</span>
-                          {getStatusBadge(reg.registrationStatus)}
-                        </div>
-
-                        <div className="me-photo-frame">
-                          {bannerUrl ? (
-                            <img
-                              src={bannerUrl}
-                              alt={reg.event?.title || 'Event'}
-                              onError={(e) => {
-                                e.currentTarget.style.display = 'none';
-                              }}
-                            />
-                          ) : (
-                            <div className="me-photo-placeholder">
-                              <span className="me-photo-watermark">NST</span>
-                              <div className="me-micro" style={{ color: 'rgba(255,255,255,0.4)', zIndex: 1, marginTop: '4px' }}>
-                                VERIFIED ENTRY PASS
-                              </div>
-                            </div>
-                          )}
-                        </div>
-
-                        <h3 className="me-card-title">
-                          {reg.event?.title || 'Campus Event'}
-                        </h3>
-
-                        <div className="me-card-meta">
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                            <CalendarIcon size={12} /> {timeLabel}
-                          </span>
-                          <span>&bull;</span>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                            <MapPin size={12} /> {locationLabel}
-                          </span>
-                        </div>
-
-                        {reg.team && (
-                          <div className="me-team-box">
-                            <span>TEAM // {reg.team.name}</span>
-                            <span style={{ color: 'var(--electric-blue)' }}>[{reg.team.status}]</span>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="me-card-footer">
-                        {reg.team ? (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              router.push(`/student/events/${reg.eventId}/team`);
-                            }}
-                            className="me-micro"
-                            style={{
-                              background: 'transparent',
-                              border: 'none',
-                              color: '#000',
-                              cursor: 'pointer',
-                              textDecoration: 'underline'
-                            }}
-                          >
-                            TEAM HUB ↗
-                          </button>
-                        ) : (
-                          <span className="me-micro" style={{ color: '#666' }}>
-                            PASSPORT // NST-NET
-                          </span>
-                        )}
-
-                        <button
-                          type="button"
-                          className="me-pass-btn"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            router.push(`/student/events/${reg.eventId}`);
-                          }}
-                        >
-                          EVENT PASS <ArrowRight size={12} />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+        <div className="relative z-10 max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.06] border border-white/10 font-mono text-[10px] sm:text-[11px] font-semibold tracking-[0.14em] uppercase text-[#CBD5E1] mb-4">
+            <Ticket className="w-3.5 h-3.5 text-[#7AA2FF]" />
+            PERSONAL ARCHIVE // REGISTRATIONS &amp; SCHEDULE
           </div>
 
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div>
+              <h1 className="font-display font-extrabold text-3xl sm:text-5xl tracking-tight leading-[1.05] text-white mb-3">
+                My <span className="text-[#7AA2FF]">Events.</span>
+              </h1>
+              <p className="text-sm sm:text-base text-[#94A3B8] max-w-xl leading-relaxed">
+                Access your event passes, team registrations, and personal campus schedule in one place.
+              </p>
+            </div>
+
+            <Link
+              href="/student/campus/discover"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs sm:text-sm font-semibold shadow-[0_8px_24px_rgba(37,99,235,0.4)] transition-all shrink-0 self-start md:self-auto"
+            >
+              Find more events <ArrowUpRight className="w-4 h-4" />
+            </Link>
+          </div>
         </div>
-      </div>
-    </>
+      </section>
+
+      {/* ====================================================================
+          CONTROLS & REGISTRATIONS
+      ==================================================================== */}
+      <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+        {/* Tabs & View Switcher */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 mb-8 border-b border-slate-200/80 dark:border-white/10">
+          <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Registration status tabs">
+            <button
+              id="tab-myevents-upcoming"
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'upcoming'}
+              onClick={() => setActiveTab('upcoming')}
+              className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+                activeTab === 'upcoming'
+                  ? 'bg-[#0F172A] text-white border-[#0F172A] dark:bg-[#2563EB] dark:border-[#3B82F6] shadow-sm'
+                  : 'bg-white dark:bg-[#111625] text-[#475467] dark:text-[#CBD5E1] border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/25'
+              }`}
+            >
+              Upcoming ({upcoming.length})
+            </button>
+
+            <button
+              id="tab-myevents-past"
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'past'}
+              onClick={() => setActiveTab('past')}
+              className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+                activeTab === 'past'
+                  ? 'bg-[#0F172A] text-white border-[#0F172A] dark:bg-[#2563EB] dark:border-[#3B82F6] shadow-sm'
+                  : 'bg-white dark:bg-[#111625] text-[#475467] dark:text-[#CBD5E1] border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/25'
+              }`}
+            >
+              Past &amp; Cancelled ({pastAndCancelled.length})
+            </button>
+          </div>
+
+          {/* View Mode Switcher */}
+          <div className="inline-flex items-center rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111625] p-1 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                viewMode === 'list'
+                  ? 'bg-[#0057FF] text-white'
+                  : 'text-[#475467] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              List
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('calendar')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                viewMode === 'calendar'
+                  ? 'bg-[#0057FF] text-white'
+                  : 'text-[#475467] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white'
+              }`}
+            >
+              <CalendarIcon className="w-3.5 h-3.5" />
+              Calendar
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        {isLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111625] overflow-hidden"
+              >
+                <Skeleton className="h-44 w-full rounded-none" />
+                <div className="p-5 space-y-3">
+                  <Skeleton className="h-4 w-24 rounded-full" />
+                  <Skeleton className="h-6 w-3/4 rounded-lg" />
+                  <Skeleton className="h-4 w-1/2 rounded-lg" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : isError ? (
+          <div className="rounded-2xl border border-red-200 dark:border-red-500/25 bg-red-50/70 dark:bg-red-950/20 p-10 text-center">
+            <div className="font-mono text-[11px] font-bold tracking-widest uppercase text-red-600 dark:text-red-400 mb-2">
+              REGISTRATIONS // CONNECTION ERROR
+            </div>
+            <h2 className="font-display font-bold text-xl sm:text-2xl text-[#0F172A] dark:text-white mb-2">
+              Could not load your registrations
+            </h2>
+            <p className="text-sm text-[#475467] dark:text-[#94A3B8] max-w-md mx-auto mb-6">
+              We encountered an error synchronizing your event passes with the server.
+            </p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0057FF] hover:bg-[#0046D1] text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Retry connection
+            </button>
+          </div>
+        ) : viewMode === 'calendar' ? (
+          <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111625] p-3 sm:p-5 overflow-hidden">
+            <StudentCalendarView />
+          </div>
+        ) : displayedList.length === 0 ? (
+          <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111625] p-12 text-center">
+            <div className="font-mono text-[11px] font-bold tracking-widest uppercase text-[#0057FF] dark:text-[#7AA2FF] mb-2">
+              {activeTab === 'upcoming' ? 'SCHEDULE STATUS // 0 UPCOMING' : 'ARCHIVE STATUS // 0 RECORDED'}
+            </div>
+            <h2 className="font-display font-bold text-xl sm:text-2xl text-[#0F172A] dark:text-white mb-2">
+              {activeTab === 'upcoming' ? 'Nothing scheduled yet' : 'No past events recorded'}
+            </h2>
+            <p className="text-sm text-[#475467] dark:text-[#94A3B8] max-w-md mx-auto mb-6">
+              {activeTab === 'upcoming'
+                ? "You don't have anything coming up yet. Explore campus events, hackathons, and workshops."
+                : "You haven't attended or cancelled any campus events yet."}
+            </p>
+            <Link
+              href="/student/campus/discover"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0057FF] hover:bg-[#0046D1] text-white text-xs font-semibold transition-colors"
+            >
+              Explore events <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {displayedList.map((reg, idx) => (
+              <RegistrationCard
+                key={reg.id}
+                reg={reg}
+                index={idx}
+                isPast={activeTab === 'past'}
+                onOpenEvent={(id) => router.push(`/student/events/${id}`)}
+                onOpenTeam={(id) => router.push(`/student/events/${id}/team`)}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+    </main>
   );
 }

@@ -1,594 +1,266 @@
 'use client';
-/* eslint-disable react/no-unescaped-entities */
 
-import React from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import dayjs from 'dayjs';
 import isBetween from 'dayjs/plugin/isBetween';
-import relativeTime from 'dayjs/plugin/relativeTime';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Calendar,
+  CheckCircle2,
+  Compass,
+  FolderGit2,
+  MapPin,
+  Search,
+  Ticket,
+  Users,
+  X,
+} from 'lucide-react';
+import type { EventListItem, EventType } from '@nst/shared';
 import { useCurrentUser } from '../../../../hooks/useCurrentUser';
 import { useMyRegistrations } from '../../../../hooks/useMyRegistrations';
 import { useDashboardSummary } from '../../../../hooks/useDashboardSummary';
 import { useEvents } from '../../../../hooks/useEvents';
+import { useDebounce } from '../../../../hooks/useDebounce';
 import { Skeleton } from '../../../../components/ui/Skeleton';
 import { ErrorState } from '../../../../components/ui/ErrorState';
+import { CampusWeekCard } from '../../../../components/student/home/CampusWeekCard';
+import { PosterEventCard } from '../../../../components/student/home/PosterEventCard';
+import { EventPreviewModal } from '../../../../components/student/home/EventPreviewModal';
 
 dayjs.extend(isBetween);
-dayjs.extend(relativeTime);
 
-const homeStyles = `
-  :root {
-    --bg-black: #050505;
-    --bg-paper-white: #F5F5F2;
-    --bg-dark-card: #0d0e12;
-    --electric-blue: #0057FF;
-    --electric-blue-dark: #0042c7;
-    --acid-green: #C8FF00;
-    --warm-red: #FF3B30;
-    --font-display: var(--font-syne), 'Syne', sans-serif;
-    --font-body: var(--font-inter), 'Inter', sans-serif;
-    --font-mono: var(--font-jetbrains-mono), 'JetBrains Mono', monospace;
-  }
+const CATEGORY_FILTERS: Array<{ label: string; value: 'ALL' | EventType }> = [
+  { label: 'All events', value: 'ALL' },
+  { label: 'Hackathons', value: 'HACKATHON' },
+  { label: 'Workshops', value: 'WORKSHOP' },
+  { label: 'Competitions', value: 'COMPETITION' },
+  { label: 'Seminars', value: 'SEMINAR' },
+  { label: 'Cultural', value: 'CULTURAL' },
+  { label: 'Sports', value: 'SPORTS' },
+];
 
-  .home-editorial-page {
-    width: 100%;
-    min-height: 100vh;
-    background-color: var(--bg-black);
-    color: var(--bg-paper-white);
-    font-family: var(--font-body);
-    position: relative;
-    overflow-x: clip;
-  }
-
-  /* Texture & Noise Background Overlays - Absolute positioned to avoid fixed composite repaint on scroll */
-  .collage-noise-overlay {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-    opacity: 0.25;
-    background-image: radial-gradient(rgba(245, 245, 242, 0.08) 1px, transparent 1px);
-    background-size: 24px 24px;
-    contain: strict;
-  }
-
-  /* Monospace & Micro Annotations */
-  .micro-annotation {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    color: #a0a4b8;
-  }
-
-  .annotation-blue { color: var(--electric-blue); }
-  .annotation-green { color: var(--acid-green); }
-
-  /* Typography Scale */
-  .font-display-hero {
-    font-family: var(--font-display);
-    font-size: clamp(34px, 5.8vw, 92px);
-    font-weight: 900;
-    line-height: 0.95;
-    letter-spacing: -1.5px;
-    text-transform: uppercase;
-    color: var(--bg-paper-white);
-  }
-
-  .font-display-section {
-    font-family: var(--font-display);
-    font-size: clamp(36px, 6vw, 76px);
-    font-weight: 900;
-    line-height: 0.92;
-    letter-spacing: -1.5px;
-    text-transform: uppercase;
-  }
-
-  /* ==========================================================================
-     1. HERO COLLAGE COMPOSITION
-     ========================================================================== */
-  .hero-collage-wrapper {
-    position: relative;
-    padding: 70px 32px 90px 32px;
-    max-width: 1320px;
-    margin: 0 auto;
-    min-height: 75vh;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    z-index: 1;
-  }
-
-  .hero-bg-text-watermark {
-    position: absolute;
-    bottom: 24px;
-    right: -10px;
-    font-family: var(--font-display);
-    font-size: clamp(60px, 11vw, 160px);
-    font-weight: 900;
-    color: rgba(245, 245, 242, 0.025);
-    text-transform: uppercase;
-    pointer-events: none;
-    user-select: none;
-    z-index: 0;
-    line-height: 0.8;
-    transform: translateZ(0);
-    contain: paint;
-  }
-
-  .hero-main-composition {
-    position: relative;
-    z-index: 2;
-  }
-
-  .blue-paper-strip {
-    background: var(--electric-blue);
-    color: #ffffff;
-    padding: 8px 20px;
-    font-family: var(--font-mono);
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    display: inline-block;
-    transform: rotate(-1.5deg);
-    box-shadow: 4px 4px 0px rgba(0, 0, 0, 0.5);
-    margin-bottom: 24px;
-  }
-
-  .hero-headline-group {
-    position: relative;
-    z-index: 10;
-    margin-bottom: 20px;
-    max-width: 100%;
-  }
-
-  .hero-headline-group .name-highlight {
-    color: var(--electric-blue);
-    background: var(--bg-paper-white);
-    padding: 4px clamp(8px, 1.5vw, 16px);
-    display: inline-block;
-    max-width: 100%;
-    box-sizing: border-box;
-    transform: rotate(0.8deg);
-    transform-origin: left center;
-    box-shadow: 6px 6px 0px var(--electric-blue);
-    position: relative;
-    z-index: 12;
-    overflow-wrap: break-word;
-    word-break: break-word;
-  }
-
-  .hero-headline-group .name-highlight.name-long {
-    font-size: 0.85em;
-  }
-
-  .hero-headline-group .name-highlight.name-very-long {
-    font-size: 0.72em;
-  }
-
-  /* ==========================================================================
-     2. TORN PAPER MASK SECTION DIVIDERS
-     ========================================================================== */
-  .torn-section-divider {
-    width: 100%;
-    height: 48px;
-    background-color: var(--electric-blue);
-    clip-path: polygon(0% 0%, 15% 65%, 30% 20%, 45% 80%, 60% 30%, 75% 70%, 90% 15%, 100% 60%, 100% 100%, 0% 100%);
-    margin: -1px 0;
-    position: relative;
-    z-index: 2;
-    transform: translateZ(0);
-    contain: paint;
-    backface-visibility: hidden;
-  }
-
-  .torn-section-divider-black {
-    width: 100%;
-    height: 48px;
-    background-color: var(--bg-black);
-    clip-path: polygon(0% 40%, 12% 85%, 28% 25%, 42% 75%, 58% 15%, 72% 80%, 88% 30%, 100% 70%, 100% 100%, 0% 100%);
-    margin: -1px 0;
-    position: relative;
-    z-index: 2;
-    transform: translateZ(0);
-    contain: paint;
-    backface-visibility: hidden;
-  }
-
-  /* ==========================================================================
-     3. POSTER WALL (UPCOMING EVENTS CARDS)
-     ========================================================================== */
-  .poster-wall-section {
-    background: var(--electric-blue);
-    color: #000000;
-    padding: 80px 32px 100px 32px;
-    position: relative;
-    z-index: 1;
-    width: 100%;
-  }
-
-  .poster-wall-container {
-    max-width: 1320px;
-    margin: 0 auto;
-  }
-
-  .poster-wall-header-row {
-    border-bottom: 3px solid #000;
-    padding-bottom: 20px;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    flex-wrap: wrap;
-    gap: 16px;
-  }
-
-  .poster-wall-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-    gap: 40px;
-    margin-top: 48px;
-  }
-
-  .poster-card-item {
-    background: var(--bg-paper-white);
-    color: #000000;
-    border: 3px solid #000000;
-    padding: 20px;
-    box-shadow: 10px 10px 0px #000000;
-    display: flex;
-    flex-direction: column;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-    cursor: pointer;
-    position: relative;
-    transform: translateZ(0);
-    backface-visibility: hidden;
-    contain: content;
-    content-visibility: auto;
-    contain-intrinsic-size: 380px 480px;
-  }
-
-  .poster-card-item:hover {
-    transform: translate3d(-4px, -4px, 0) rotate(-1deg);
-    box-shadow: 14px 14px 0px #000000;
-  }
-
-  .poster-card-item:nth-child(even) {
-    transform: rotate(1.5deg) translateZ(0);
-  }
-
-  .poster-card-item:nth-child(even):hover {
-    transform: translate3d(-4px, -4px, 0) rotate(0.5deg);
-  }
-
-  .poster-card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 2px solid #000;
-    padding-bottom: 10px;
-    margin-bottom: 14px;
-  }
-
-  .poster-date-badge {
-    background: #000;
-    color: #fff;
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 700;
-    padding: 4px 10px;
-  }
-
-  .poster-title-text {
-    font-family: var(--font-display);
-    font-size: 26px;
-    font-weight: 900;
-    line-height: 1.05;
-    text-transform: uppercase;
-    margin-bottom: 12px;
-    color: #000;
-  }
-
-  .poster-photo-frame {
-    width: 100%;
-    height: 180px;
-    background: #111;
-    border: 2px solid #000;
-    margin-bottom: 14px;
-    position: relative;
-    overflow: hidden;
-    transform: translateZ(0);
-    contain: paint;
-  }
-
-  .poster-photo-frame img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    filter: contrast(125%) grayscale(80%);
-    transform: translateZ(0);
-    backface-visibility: hidden;
-    will-change: transform, filter;
-    transition: filter 0.3s ease;
-  }
-
-  .poster-card-item:hover .poster-photo-frame img {
-    filter: contrast(100%) grayscale(0%);
-  }
-
-  .poster-desc-text {
-    font-family: var(--font-body);
-    font-size: 13.5px;
-    color: #222;
-    line-height: 1.5;
-    margin-bottom: 16px;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  .poster-meta-footer {
-    margin-top: auto;
-    padding-top: 12px;
-    border-top: 2px dashed #000;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-  }
-
-  .poster-register-btn {
-    background: var(--electric-blue);
-    color: #ffffff;
-    border: 2px solid #000;
-    padding: 8px 16px;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    cursor: pointer;
-    box-shadow: 2px 2px 0px #000;
-    transition: transform 0.1s, box-shadow 0.1s;
-  }
-
-  .poster-register-btn:hover {
-    transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0px #000;
-  }
-
-  /* ==========================================================================
-     4. EDITORIAL SCHEDULE / EMPTY SECTION
-     ========================================================================== */
-  .empty-poster-container {
-    border: 3px solid var(--bg-paper-white);
-    background: var(--bg-dark-card);
-    padding: 60px 40px;
-    position: relative;
-    overflow: hidden;
-    box-shadow: 12px 12px 0px var(--electric-blue);
-  }
-
-  .empty-poster-watermark {
-    position: absolute;
-    bottom: -20px;
-    right: -20px;
-    font-family: var(--font-display);
-    font-size: clamp(90px, 15vw, 150px);
-    font-weight: 900;
-    color: rgba(245, 245, 242, 0.04);
-    pointer-events: none;
-    line-height: 0.8;
-    transform: translateZ(0);
-    contain: paint;
-  }
-
-  .empty-cta-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 12px;
-    background: var(--electric-blue);
-    color: #ffffff;
-    font-family: var(--font-mono);
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    padding: 16px 32px;
-    border: 2px solid var(--bg-paper-white);
-    cursor: pointer;
-    text-decoration: none;
-    box-shadow: 4px 4px 0px #ffffff;
-    transition: transform 0.2s, box-shadow 0.2s;
-  }
-
-  .empty-cta-btn:hover {
-    transform: translate(-2px, -2px);
-    box-shadow: 6px 6px 0px #ffffff;
-  }
-
-  .poster-photo-placeholder {
-    width: 100%;
-    height: 180px;
-    background: linear-gradient(135deg, #111 0%, #1a1a2e 50%, #0d0e12 100%);
-    border: 2px solid #000;
-    margin-bottom: 14px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    overflow: hidden;
-    transform: translateZ(0);
-    contain: paint;
-  }
-
-  .poster-photo-placeholder::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background-image: radial-gradient(rgba(0, 87, 255, 0.15) 1px, transparent 1px);
-    background-size: 20px 20px;
-  }
-
-  .poster-photo-placeholder-text {
-    font-family: var(--font-display);
-    font-size: 42px;
-    font-weight: 900;
-    color: rgba(255, 255, 255, 0.08);
-    text-transform: uppercase;
-    letter-spacing: -2px;
-    z-index: 1;
-    user-select: none;
-  }
-
-  .poster-wall-empty-box,
-  .poster-wall-error-box {
-    background: var(--bg-paper-white);
-    color: var(--bg-black);
-    border: 3px solid #000000;
-    padding: 40px 32px;
-    box-shadow: 10px 10px 0px #000000;
-    margin-top: 16px;
-    max-width: 680px;
-  }
-
-  /* Responsive Scaling */
-  @media (max-width: 900px) {
-    .font-display-hero {
-      font-size: clamp(30px, 7vw, 54px);
-      line-height: 1;
-      letter-spacing: -1px;
+const motionStyles = `
+  @keyframes nstFadeUp {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
     }
-    .hero-headline-group .name-highlight {
-      box-shadow: 4px 4px 0px var(--electric-blue);
-    }
-    .poster-wall-grid { grid-template-columns: 1fr; }
-    .hero-collage-wrapper { padding: 40px 16px 60px 16px; }
-    .poster-wall-section { padding: 60px 16px 80px 16px; }
-  }
-
-  /* ==========================================================================
-     LIGHT THEME OVERRIDES (Scoped to html.light)
-     ========================================================================== */
-  html.light .home-editorial-page {
-    background-color: #FFFFFF;
-    color: #050505;
-  }
-
-  html.light .collage-noise-overlay {
-    opacity: 0.12;
-    background-image: radial-gradient(rgba(0, 0, 0, 0.08) 1px, transparent 1px);
-  }
-
-  html.light .hero-bg-text-watermark {
-    color: rgba(0, 0, 0, 0.025);
-  }
-
-  html.light .blue-paper-strip {
-    box-shadow: 4px 4px 0px #000000;
-  }
-
-  html.light .font-display-hero {
-    color: #050505;
-  }
-
-  html.light .hero-headline-group .name-highlight {
-    background: #000000;
-    color: var(--electric-blue);
-    box-shadow: 6px 6px 0px var(--electric-blue);
-  }
-
-  @media (max-width: 900px) {
-    html.light .hero-headline-group .name-highlight {
-      box-shadow: 4px 4px 0px var(--electric-blue);
+    to {
+      opacity: 1;
+      transform: translateY(0);
     }
   }
 
-  html.light .hero-description-text {
-    color: #555566 !important;
+  @keyframes nstFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
 
-  html.light .empty-poster-container {
-    background: #FFFFFF;
-    border: 3px solid #000000;
-    box-shadow: 12px 12px 0px var(--electric-blue);
+  @keyframes nstScaleIn {
+    from {
+      opacity: 0;
+      transform: scale(0.96) translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
   }
 
-  html.light .empty-poster-watermark {
-    color: rgba(0, 0, 0, 0.04);
+  .nst-hero-enter {
+    animation: nstFadeUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
-  html.light .empty-poster-container h2 {
-    color: #050505 !important;
+  .nst-hero-enter-delay {
+    animation: nstFadeUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
   }
 
-  html.light .empty-poster-container p {
-    color: #555566 !important;
+  .nst-fade-in {
+    animation: nstFadeIn 0.18s ease-out both;
   }
 
-  html.light .empty-poster-container p strong {
-    color: #050505 !important;
+  .nst-scale-in {
+    animation: nstScaleIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
-  html.light .empty-cta-btn {
-    border: 2px solid #000000;
-    box-shadow: 4px 4px 0px #000000;
+  .nst-reveal {
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1), transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  html.light .empty-cta-btn:hover {
-    box-shadow: 6px 6px 0px #000000;
+  .nst-reveal.nst-visible {
+    opacity: 1;
+    transform: translateY(0);
   }
 
-  html.light .empty-cta-btn-secondary {
-    color: #050505 !important;
-    border: 2px solid #000000 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-  }
-
-  html.light .torn-section-divider-black {
-    background-color: #FFFFFF;
-  }
-
-  html.light .home-loading-screen {
-    background-color: #FFFFFF !important;
+  @media (prefers-reduced-motion: reduce) {
+    .nst-hero-enter,
+    .nst-hero-enter-delay,
+    .nst-fade-in,
+    .nst-scale-in {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    .nst-reveal {
+      opacity: 1 !important;
+      transform: none !important;
+      transition: none !important;
+    }
   }
 `;
 
+function RevealSection({
+  children,
+  className = '',
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -30px 0px' }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={ref} className={`nst-reveal ${visible ? 'nst-visible' : ''} ${className}`}>
+      {children}
+    </div>
+  );
+}
+
 export default function StudentHomePage() {
   const router = useRouter();
-  const { data: user, isLoading: isUserLoading, isError: isUserError, refetch: refetchUser } = useCurrentUser();
-  const { data: registrations, isLoading: isRegLoading, isError: isRegError, refetch: refetchReg } = useMyRegistrations();
-  const { data: summary, isLoading: isSummaryLoading, isError: isSummaryError, refetch: refetchSummary } = useDashboardSummary();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<'ALL' | EventType>('ALL');
+  const [previewEvent, setPreviewEvent] = useState<EventListItem | null>(null);
+
+  const [debouncedSearch] = useDebounce(searchQuery.trim(), 300);
+
+  const {
+    data: user,
+    isLoading: isUserLoading,
+    isError: isUserError,
+    refetch: refetchUser,
+  } = useCurrentUser();
+  const {
+    data: registrations,
+    isLoading: isRegLoading,
+    isError: isRegError,
+    refetch: refetchReg,
+  } = useMyRegistrations();
+  const {
+    isLoading: isSummaryLoading,
+    isError: isSummaryError,
+    refetch: refetchSummary,
+  } = useDashboardSummary();
   const {
     data: eventsResponse,
     isLoading: isEventsLoading,
     isError: isEventsError,
-    refetch: refetchEvents
-  } = useEvents({ limit: 6 });
+    refetch: refetchEvents,
+  } = useEvents({
+    q: debouncedSearch || undefined,
+    filter_event_type: selectedCategory === 'ALL' ? undefined : selectedCategory,
+    limit: 6,
+  });
+
+  const now = dayjs();
+
+  const liveRegistrations = useMemo(() => {
+    return (registrations || []).filter((reg) => {
+      if (reg.registrationStatus !== 'REGISTERED') return false;
+      if (!reg.event?.startTime || !reg.event?.endTime) return false;
+      try {
+        const startTime = dayjs(reg.event.startTime);
+        const endTime = dayjs(reg.event.endTime);
+        return now.isBetween(startTime.subtract(15, 'minute'), endTime, null, '[]');
+      } catch {
+        return false;
+      }
+    });
+  }, [registrations, now]);
+
+  const activeEventReg = liveRegistrations.length > 0 ? liveRegistrations[0] : null;
+
+  const upcomingRegistrations = useMemo(() => {
+    return (registrations || [])
+      .filter((reg) => {
+        if (reg.registrationStatus !== 'REGISTERED' && reg.registrationStatus !== 'WAITLISTED') {
+          return false;
+        }
+        if (activeEventReg && reg.id === activeEventReg.id) return false;
+        if (!reg.event?.endTime) return false;
+        return dayjs(reg.event.endTime).isAfter(now);
+      })
+      .sort((a, b) => dayjs(a.event?.startTime).valueOf() - dayjs(b.event?.startTime).valueOf());
+  }, [registrations, activeEventReg, now]);
+
+  const nextEventReg = upcomingRegistrations.length > 0 ? upcomingRegistrations[0] : null;
+  const featuredRegistration = activeEventReg || nextEventReg;
 
   if (isUserLoading || isRegLoading || isSummaryLoading) {
     return (
-      <div className="p-8 max-w-[1320px] mx-auto w-full flex flex-col gap-10 min-h-screen bg-[#050505] home-loading-screen">
-        <Skeleton className="h-24 w-72 bg-neutral-900 rounded-none" />
-        <Skeleton className="h-96 w-full bg-neutral-900 rounded-none" />
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#050505]">
+        <div className="bg-[#090E1C] py-16 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-[1320px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-7 space-y-4">
+              <Skeleton className="h-6 w-52 bg-white/10 rounded-full" />
+              <Skeleton className="h-14 w-80 bg-white/10 rounded-xl" />
+              <Skeleton className="h-5 w-96 bg-white/10 rounded-lg" />
+            </div>
+            <div className="lg:col-span-5">
+              <Skeleton className="h-56 w-full bg-white/10 rounded-2xl" />
+            </div>
+          </div>
+        </div>
+        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-1 md:grid-cols-3 gap-6">
+          {[1, 2, 3].map((n) => (
+            <Skeleton key={n} className="h-72 w-full rounded-2xl" />
+          ))}
+        </div>
       </div>
     );
   }
 
   if (isUserError || isRegError || isSummaryError) {
     return (
-      <div className="p-8 max-w-[1320px] mx-auto w-full min-h-screen bg-[#050505] home-loading-screen">
-        <ErrorState 
+      <div className="p-8 max-w-[1320px] mx-auto w-full min-h-[70vh] flex items-center justify-center">
+        <ErrorState
           title="Could not load your home page"
           message="We could not retrieve your latest schedule and statistics."
           action={
-            <button 
-              className="border-2 border-white text-white font-mono uppercase px-6 py-3 bg-[#0057FF] hover:bg-[#0042c7] transition-colors"
-              onClick={() => { refetchUser(); refetchReg(); refetchSummary(); }}
+            <button
+              type="button"
+              className="rounded-xl text-white font-semibold text-sm px-6 py-3 bg-[#0057FF] hover:bg-[#0046D1] transition-colors cursor-pointer"
+              onClick={() => {
+                refetchUser();
+                refetchReg();
+                refetchSummary();
+              }}
             >
               Retry
             </button>
@@ -599,333 +271,437 @@ export default function StudentHomePage() {
   }
 
   const hour = dayjs().hour();
-  const greetingTime = hour < 12 ? 'MORNING' : hour < 17 ? 'AFTERNOON' : 'EVENING';
-  const rawFirstName = user?.full_name?.split(' ')[0] || user?.email?.split('@')[0] || 'SHRAVANI';
-  const firstNameUpper = rawFirstName.toUpperCase();
-  const isLongName = firstNameUpper.length > 8;
-  const isVeryLongName = firstNameUpper.length > 12;
-  const nameModifier = isVeryLongName ? ' name-very-long' : isLongName ? ' name-long' : '';
+  const greetingTime = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+  const rawFirstName =
+    user?.full_name?.trim().split(/\s+/)[0] || user?.email?.split('@')[0] || 'Student';
+  const formattedFirstName =
+    rawFirstName.charAt(0).toUpperCase() + rawFirstName.slice(1).toLowerCase();
 
-  const now = dayjs();
-  
-  // Priority live registrations
-  const liveRegistrations = (registrations || []).filter(reg => {
-    if (reg.registrationStatus !== 'REGISTERED') return false;
-    if (!reg.event?.startTime || !reg.event?.endTime) return false;
-    try {
-      const startTime = dayjs(reg.event.startTime);
-      const endTime = dayjs(reg.event.endTime);
-      const windowStart = startTime.subtract(15, 'minute');
-      return now.isBetween(windowStart, endTime, null, '[]');
-    } catch { return false; }
-  });
-
-  const activeEventReg = liveRegistrations.length > 0 ? liveRegistrations[0] : null;
-
-  // Future registrations
-  const upcomingRegistrations = (registrations || [])
-    .filter(reg => {
-      if (reg.registrationStatus !== 'REGISTERED' && reg.registrationStatus !== 'WAITLISTED') return false;
-      if (activeEventReg && reg.id === activeEventReg.id) return false;
-      if (!reg.event?.endTime) return false;
-      return dayjs(reg.event.endTime).isAfter(now);
-    })
-    .sort((a, b) => dayjs(a.event?.startTime).valueOf() - dayjs(b.event?.startTime).valueOf());
-
-  const nextEventReg = upcomingRegistrations.length > 0 ? upcomingRegistrations[0] : null;
-
-  // Build list of upcoming poster wall events: genuine backend events only
   const backendEvents = eventsResponse?.data || [];
-  const posterEvents = backendEvents.slice(0, 6).map((evt) => {
-    const meta = (evt.metadata as Record<string, unknown> | null | undefined) || {};
-    const bannerUrl = typeof meta.banner_url === 'string' && meta.banner_url.trim() ? meta.banner_url.trim() : null;
-    return {
-      id: evt.id,
-      dateBadge: dayjs(evt.startTime).format('DD MMM • YYYY').toUpperCase(),
-      category: evt.eventType || 'CAMPUS EVENT',
-      title: evt.title,
-      bannerUrl,
-      description: evt.description || (typeof meta.description === 'string' ? meta.description : '') || 'Join this campus event and secure your pass.',
-      venue: evt.locationName || 'Main Campus',
-    };
-  });
+  const hasActiveFilter = Boolean(debouncedSearch || selectedCategory !== 'ALL');
 
   return (
-    <main className="home-editorial-page">
+    <main className="min-h-screen bg-[#F8FAFC] dark:bg-[#070B14] text-[#0F172A] dark:text-[#F8FAFC] overflow-x-clip">
       <style href="student-home-styles" precedence="high">
-        {homeStyles}
+        {motionStyles}
       </style>
-      
-      {/* Background Noise Overlay */}
-      <div className="collage-noise-overlay" />
 
-      {/* ==========================================================================
-           HERO COLLAGE SPREAD
-           ========================================================================== */}
-      <div className="hero-collage-wrapper">
-        <div className="hero-bg-text-watermark">NST COLLAGE 01</div>
+      {/* ====================================================================
+          1. PERSONALIZED HERO
+      ==================================================================== */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#080D1A] via-[#0E162B] to-[#132042] text-white border-b border-white/10">
+        {/* Subtle atmospheric radial accents */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -left-24 w-[460px] h-[460px] rounded-full bg-[#2563EB]/20 blur-[110px]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-32 right-0 w-[520px] h-[520px] rounded-full bg-[#1D4ED8]/15 blur-[130px]"
+        />
 
-        <div className="hero-main-composition">
-          
-          {/* Blue Paper Strip */}
-          <div className="blue-paper-strip">
-            NST EVENTS // STUDENT PORTAL &bull; SYSTEM STATUS: ACTIVE
-          </div>
-
-          {/* Headline */}
-          <h1 className="hero-headline-group font-display-hero">
-            <span className="hero-good-word">GOOD</span><br />
-            <span className="hero-greeting-word">{greetingTime},</span><br />
-            <span className={`name-highlight${nameModifier}`}>{firstNameUpper}.</span>
-          </h1>
-
-          <p className="hero-description-text" style={{
-            fontFamily: 'var(--font-body)',
-            fontSize: '18px',
-            color: '#a0a4b8',
-            lineHeight: 1.6,
-            maxWidth: '520px',
-            marginTop: '24px',
-          }}>
-            Welcome back to campus. Access your event credentials, synchronized attendance passes, and student developer ecosystem.
-          </p>
-
-        </div>
-      </div>
-
-      {/* ==========================================================================
-           SCHEDULE / PRIORITY SECTION
-           ========================================================================== */}
-      <div style={{ maxWidth: '1320px', margin: '0 auto 80px auto', padding: '0 32px' }}>
-        
-        {/* If user has active or upcoming event */}
-        {activeEventReg || nextEventReg ? (
-          <div className="empty-poster-container">
-            <div className="empty-poster-watermark">SCHEDULE</div>
-            
-            <div className="micro-annotation annotation-blue" style={{ marginBottom: '12px' }}>
-              {activeEventReg ? 'LIVE ATTENDANCE SESSION // CHECK-IN ACTIVE' : 'NEXT UPCOMING EVENT // REGISTERED'}
+        <div className="relative z-10 max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          {/* Left Greeting Column */}
+          <div className="lg:col-span-7 nst-hero-enter">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.06] border border-white/10 font-mono text-[10px] sm:text-[11px] font-semibold tracking-[0.14em] uppercase text-[#CBD5E1] mb-5">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]" />
+              NST EVENTS / STUDENT PORTAL / ACTIVE
             </div>
 
-            <h2 className="font-display-section" style={{ fontSize: 'clamp(32px, 5vw, 54px)', marginBottom: '16px', color: '#fff' }}>
-              {(activeEventReg || nextEventReg)?.event?.title || 'SESSION READY'}
-            </h2>
+            <h1 className="font-display font-extrabold text-4xl sm:text-5xl lg:text-[56px] tracking-tight leading-[1.03] text-white mb-5">
+              <span className="hero-good-word">Good</span>{' '}
+              <span className="hero-greeting-word">{greetingTime},</span>
+              <br />
+              <span className="text-[#7AA2FF]">{formattedFirstName}.</span>
+            </h1>
 
-            <p style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: '16px',
-              color: '#a0a4b8',
-              marginBottom: '28px',
-              maxWidth: '620px',
-              lineHeight: 1.6,
-            }}>
-              Location: <strong>{(activeEventReg || nextEventReg)?.event?.locationName || 'Main Campus'}</strong> &bull; Starts:{' '}
-              {dayjs((activeEventReg || nextEventReg)?.event?.startTime).format('MMM D, YYYY · h:mm A')}
+            <p className="text-base sm:text-lg text-[#94A3B8] max-w-xl leading-relaxed mb-8">
+              Your campus is full of things worth showing up for. Discover what&apos;s happening, find your next challenge and keep your events in one place.
             </p>
 
-            <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-              <button 
-                onClick={() => router.push(`/student/events/${(activeEventReg || nextEventReg)?.eventId}`)} 
-                className="empty-cta-btn"
+            <div className="flex flex-wrap items-center gap-3.5">
+              <Link
+                href="/student/campus/discover"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold shadow-[0_8px_24px_rgba(37,99,235,0.45)] hover:shadow-[0_10px_28px_rgba(37,99,235,0.6)] hover:-translate-y-0.5 transition-all duration-200"
               >
-                VIEW EVENT PASS & ATTENDANCE ↗
-              </button>
-              <button 
-                onClick={() => router.push('/student/events')} 
-                className="empty-cta-btn empty-cta-btn-secondary" 
-                style={{ background: 'transparent', boxShadow: 'none' }}
+                Explore campus events <ArrowUpRight className="w-4 h-4" />
+              </Link>
+              <Link
+                href="/student/events"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-white text-sm font-semibold border border-white/15 hover:border-white/25 transition-all duration-200"
               >
-                ALL REGISTRATIONS &rarr;
-              </button>
+                My registrations
+              </Link>
             </div>
           </div>
-        ) : (
-          /* Empty State as shown in Screenshot 4 */
-          <div className="empty-poster-container">
-            <div className="empty-poster-watermark">SCHEDULE</div>
-            <div className="micro-annotation annotation-blue" style={{ marginBottom: '12px' }}>
-              SCHEDULE STATUS // 0 UPCOMING
-            </div>
-            <h2 className="font-display-section" style={{ fontSize: '48px', marginBottom: '16px', color: '#fff' }}>
-              NOTHING<br />
-              SCHEDULED.<br />
-              YET.
-            </h2>
-            <p style={{
-              fontFamily: 'var(--font-body)',
-              fontSize: '16px',
-              color: '#a0a4b8',
-              marginBottom: '32px',
-              maxWidth: '520px',
-              lineHeight: 1.6,
-            }}>
-              You don't have anything coming up yet. Explore what's happening around campus, join upcoming hackathons, and connect with technical workshops.
-            </p>
-            <button onClick={() => router.push('/student/campus')} className="empty-cta-btn">
-              EXPLORE EVENTS ↗
-            </button>
+
+          {/* Right Compact Campus Week Card */}
+          <div className="lg:col-span-5 nst-hero-enter-delay">
+            <CampusWeekCard
+              registrations={registrations || []}
+              events={backendEvents}
+            />
           </div>
-        )}
-
-      </div>
-
-      {/* Hand-Ripped Torn Paper Transition Edge */}
-      <div className="torn-section-divider" />
-
-      {/* ==========================================================================
-           UPCOMING EVENTS POSTER WALL
-           ========================================================================== */}
-      <section className="poster-wall-section">
-        <div className="poster-wall-container">
-          
-          <div className="poster-wall-header-row">
-            <div>
-              <span className="micro-annotation" style={{ color: '#000' }}>
-                CAMPUS POSTER WALL // LIVE SESSIONS
-              </span>
-              <h2 className="font-display-section" style={{ color: '#000', marginTop: '6px' }}>
-                UPCOMING EVENTS
-              </h2>
-            </div>
-            <button 
-              onClick={() => router.push('/student/campus')}
-              className="poster-register-btn" 
-              style={{ padding: '12px 24px', fontSize: '13px' }}
-            >
-              VIEW ALL CAMPUS EVENTS ↗
-            </button>
-          </div>
-
-          {isEventsLoading ? (
-            <div className="poster-wall-grid">
-              {[1, 2, 3].map((n) => (
-                <div key={n} className="poster-card-item" style={{ animation: 'pulse 1.5s ease-in-out infinite' }}>
-                  <div className="poster-card-header">
-                    <Skeleton className="h-5 w-24 bg-neutral-200 rounded-none" />
-                    <Skeleton className="h-4 w-16 bg-neutral-200 rounded-none" />
-                  </div>
-                  <Skeleton className="h-8 w-3/4 bg-neutral-200 rounded-none mb-4" />
-                  <div className="poster-photo-placeholder" style={{ background: '#e0e0dc' }} />
-                  <Skeleton className="h-4 w-full bg-neutral-200 rounded-none mb-2" />
-                  <Skeleton className="h-4 w-2/3 bg-neutral-200 rounded-none mb-4" />
-                  <div className="poster-meta-footer">
-                    <Skeleton className="h-4 w-20 bg-neutral-200 rounded-none" />
-                    <Skeleton className="h-8 w-24 bg-neutral-200 rounded-none" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : isEventsError ? (
-            <div className="poster-wall-error-box">
-              <div className="micro-annotation" style={{ color: '#0057FF', marginBottom: '8px' }}>
-                CAMPUS FEED // SYSTEM NOTICE
-              </div>
-              <h3 className="font-display-section" style={{ color: '#000', fontSize: '28px', marginBottom: '10px' }}>
-                FAILED TO LOAD UPCOMING EVENTS
-              </h3>
-              <p style={{ color: '#444', fontFamily: 'var(--font-body)', fontSize: '15px', maxWidth: '520px', marginBottom: '20px', lineHeight: 1.5 }}>
-                We could not retrieve the latest campus event schedule. Please verify your connection and try again.
-              </p>
-              <button
-                type="button"
-                onClick={() => refetchEvents()}
-                className="poster-register-btn"
-                style={{ padding: '10px 20px', fontSize: '12px' }}
-              >
-                RETRY CONNECTION ↻
-              </button>
-            </div>
-          ) : posterEvents.length === 0 ? (
-            <div className="poster-wall-empty-box">
-              <div className="micro-annotation" style={{ color: '#0057FF', marginBottom: '8px' }}>
-                CAMPUS POSTER WALL // 0 UPCOMING
-              </div>
-              <h3 className="font-display-section" style={{ color: '#000', fontSize: '28px', marginBottom: '10px' }}>
-                NO UPCOMING EVENTS SCHEDULED
-              </h3>
-              <p style={{ color: '#444', fontFamily: 'var(--font-body)', fontSize: '15px', maxWidth: '520px', marginBottom: '20px', lineHeight: 1.5 }}>
-                There are currently no upcoming events on the campus schedule. Check back soon for new hackathons, workshops, and tech meetups.
-              </p>
-              <button
-                type="button"
-                onClick={() => router.push('/student/campus/discover')}
-                className="poster-register-btn"
-                style={{ padding: '10px 20px', fontSize: '12px' }}
-              >
-                EXPLORE CAMPUS ↗
-              </button>
-            </div>
-          ) : (
-            <div className="poster-wall-grid">
-              {posterEvents.map((evt) => (
-                <div
-                  key={evt.id}
-                  className="poster-card-item"
-                  onClick={() => router.push(`/student/events/${evt.id}`)}
-                >
-                  <div className="poster-card-header">
-                    <span className="poster-date-badge">{evt.dateBadge}</span>
-                    <span className="micro-annotation" style={{ color: '#000' }}>{evt.category}</span>
-                  </div>
-
-                  <h3 className="poster-title-text">{evt.title}</h3>
-
-                  <div className="poster-photo-frame">
-                    {evt.bannerUrl ? (
-                      <>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={evt.bannerUrl}
-                          alt={evt.title}
-                          loading="lazy"
-                          decoding="async"
-                          onError={(e) => {
-                            e.currentTarget.style.display = 'none';
-                            const placeholder = e.currentTarget.nextElementSibling as HTMLElement;
-                            if (placeholder) placeholder.style.display = 'flex';
-                          }}
-                        />
-                        <div className="poster-photo-placeholder" style={{ display: 'none', height: '100%', marginBottom: 0 }}>
-                          <span className="poster-photo-placeholder-text">
-                            {evt.category?.slice(0, 4) || 'NST'}
-                          </span>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="poster-photo-placeholder">
-                        <span className="poster-photo-placeholder-text">
-                          {evt.category?.slice(0, 4) || 'NST'}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  <p className="poster-desc-text">{evt.description}</p>
-
-                  <div className="poster-meta-footer">
-                    <span style={{ color: '#333' }}>{evt.venue}</span>
-                    <button
-                      type="button"
-                      className="poster-register-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        router.push(`/student/events/${evt.id}`);
-                      }}
-                    >
-                      REGISTER ↗
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
         </div>
       </section>
 
-      {/* Torn Paper Edge Back to Black */}
-      <div className="torn-section-divider-black" />
+      {/* ====================================================================
+          2. QUICK-ACCESS ECOSYSTEM BAR
+      ==================================================================== */}
+      <section className="bg-white dark:bg-[#0D1220] border-b border-slate-200/80 dark:border-white/10">
+        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200/70 dark:divide-white/10">
+          <Link
+            href="/student/campus/discover"
+            className="flex items-center gap-3.5 py-5 px-3 sm:px-5 hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors group"
+          >
+            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-500/15 border border-blue-100 dark:border-blue-500/25 flex items-center justify-center text-[#0057FF] dark:text-[#7AA2FF] shrink-0 group-hover:scale-105 transition-transform">
+              <Compass className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-[#0F172A] dark:text-white">
+                Discover
+              </div>
+              <div className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
+                Find campus events
+              </div>
+            </div>
+          </Link>
 
+          <Link
+            href="/student/events"
+            className="flex items-center gap-3.5 py-5 px-3 sm:px-5 hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors group"
+          >
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-100 dark:border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0 group-hover:scale-105 transition-transform">
+              <CheckCircle2 className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-[#0F172A] dark:text-white">
+                My events
+              </div>
+              <div className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
+                Track registrations
+              </div>
+            </div>
+          </Link>
+
+          <Link
+            href="/projects"
+            className="flex items-center gap-3.5 py-5 px-3 sm:px-5 hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors group"
+          >
+            <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-100 dark:border-amber-500/25 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0 group-hover:scale-105 transition-transform">
+              <FolderGit2 className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-[#0F172A] dark:text-white">
+                Projects
+              </div>
+              <div className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
+                Student creations
+              </div>
+            </div>
+          </Link>
+
+          <Link
+            href="/students"
+            className="flex items-center gap-3.5 py-5 px-3 sm:px-5 hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors group"
+          >
+            <div className="w-10 h-10 rounded-xl bg-violet-50 dark:bg-violet-500/15 border border-violet-100 dark:border-violet-500/25 flex items-center justify-center text-violet-600 dark:text-violet-400 shrink-0 group-hover:scale-105 transition-transform">
+              <Users className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-[#0F172A] dark:text-white">
+                Community
+              </div>
+              <div className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
+                Meet the builders
+              </div>
+            </div>
+          </Link>
+        </div>
+      </section>
+
+      {/* ====================================================================
+          3. STUDENT DASHBOARD (UPCOMING REGISTERED EVENT)
+      ==================================================================== */}
+      {featuredRegistration && (
+        <RevealSection className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-2">
+          <div className="rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#111625] p-6 shadow-[0_4px_20px_rgba(15,23,42,0.04)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.3)] flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+            <div>
+              <div className="flex flex-wrap items-center gap-2.5 mb-2.5">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                    activeEventReg
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/25'
+                      : featuredRegistration.registrationStatus === 'WAITLISTED'
+                        ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/25'
+                        : 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/25'
+                  }`}
+                >
+                  <Ticket className="w-3.5 h-3.5" />
+                  {activeEventReg
+                    ? 'Live Check-In Active'
+                    : featuredRegistration.registrationStatus === 'WAITLISTED'
+                      ? 'Waitlisted'
+                      : 'Registered · Up Next'}
+                </span>
+                {upcomingRegistrations.length > 1 && (
+                  <span className="text-xs font-medium text-[#64748B] dark:text-[#94A3B8]">
+                    +{upcomingRegistrations.length - 1} more upcoming
+                  </span>
+                )}
+              </div>
+
+              <h2 className="font-display font-bold text-xl sm:text-2xl text-[#0F172A] dark:text-white mb-2">
+                {featuredRegistration.event?.title || 'Registered Campus Event'}
+              </h2>
+
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[#475467] dark:text-[#94A3B8]">
+                {featuredRegistration.event?.startTime && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-[#0057FF] dark:text-[#7AA2FF]" />
+                    {dayjs(featuredRegistration.event.startTime).format('MMM D, YYYY · h:mm A')}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-[#0057FF] dark:text-[#7AA2FF]" />
+                  {featuredRegistration.event?.locationName || 'Main Campus'}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => router.push(`/student/events/${featuredRegistration.eventId}`)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0057FF] hover:bg-[#0046D1] text-white text-xs font-semibold shadow-[0_4px_14px_rgba(0,87,255,0.28)] transition-all cursor-pointer"
+              >
+                View event pass &amp; attendance <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+              <Link
+                href="/student/events"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/15 text-xs font-semibold text-[#334155] dark:text-[#CBD5E1] hover:bg-slate-50 dark:hover:bg-white/5 transition-colors"
+              >
+                All registrations <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
+        </RevealSection>
+      )}
+
+      {/* ====================================================================
+          4. EVENT DISCOVERY ("THE CAMPUS POSTER WALL")
+      ==================================================================== */}
+      <RevealSection className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        {/* Section Header */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+          <div>
+            <span className="font-mono text-[11px] font-bold tracking-[0.14em] uppercase text-[#0057FF] dark:text-[#7AA2FF] block mb-1.5">
+              THE CAMPUS POSTER WALL
+            </span>
+            <h2 className="font-display font-extrabold text-2xl sm:text-4xl tracking-tight text-[#0F172A] dark:text-white">
+              Find your next thing.
+            </h2>
+          </div>
+
+          <Link
+            href="/student/campus/discover"
+            className="inline-flex items-center gap-1 font-mono text-xs font-bold tracking-wider uppercase text-[#0057FF] dark:text-[#93B4FF] hover:underline shrink-0"
+          >
+            VIEW ALL EVENTS <ArrowUpRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
+        {/* Category Filter Pills & Search */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+          <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Event categories">
+            {CATEGORY_FILTERS.map((cat) => {
+              const active = selectedCategory === cat.value;
+              return (
+                <button
+                  key={cat.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setSelectedCategory(cat.value)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer border ${
+                    active
+                      ? 'bg-[#0F172A] text-white border-[#0F172A] dark:bg-[#2563EB] dark:border-[#3B82F6] shadow-sm'
+                      : 'bg-white dark:bg-[#111625] text-[#475467] dark:text-[#CBD5E1] border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/25'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative w-full md:w-72 shrink-0">
+            <Search className="w-4 h-4 text-[#64748B] dark:text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              id="student-home-event-search"
+              name="search"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search events..."
+              aria-label="Search events"
+              className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111625] text-sm text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#0057FF]/40 focus:border-[#0057FF] transition-all"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0F172A] dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Event Grid / States */}
+        {isEventsLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[1, 2, 3].map((n) => (
+              <div
+                key={n}
+                className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111625] overflow-hidden"
+              >
+                <Skeleton className="h-48 w-full rounded-none" />
+                <div className="p-5 space-y-3">
+                  <Skeleton className="h-4 w-24 rounded-full" />
+                  <Skeleton className="h-6 w-3/4 rounded-lg" />
+                  <Skeleton className="h-4 w-full rounded-lg" />
+                  <Skeleton className="h-4 w-1/2 rounded-lg" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : isEventsError ? (
+          <div className="rounded-2xl border border-red-200 dark:border-red-500/25 bg-red-50/70 dark:bg-red-950/20 p-8 text-center">
+            <div className="font-mono text-[11px] font-bold tracking-widest uppercase text-red-600 dark:text-red-400 mb-2">
+              CAMPUS FEED // SYSTEM NOTICE
+            </div>
+            <h3 className="font-display font-bold text-xl text-[#0F172A] dark:text-white mb-2">
+              Failed to load upcoming events
+            </h3>
+            <p className="text-sm text-[#475467] dark:text-[#94A3B8] max-w-md mx-auto mb-5">
+              We could not retrieve the latest campus event schedule. Please verify your connection and try again.
+            </p>
+            <button
+              type="button"
+              onClick={() => refetchEvents()}
+              className="px-5 py-2.5 rounded-xl bg-[#0057FF] hover:bg-[#0046D1] text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              Retry connection
+            </button>
+          </div>
+        ) : backendEvents.length === 0 ? (
+          <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111625] p-10 text-center">
+            <div className="font-mono text-[11px] font-bold tracking-widest uppercase text-[#0057FF] dark:text-[#7AA2FF] mb-2">
+              CAMPUS POSTER WALL // 0 UPCOMING
+            </div>
+            <h3 className="font-display font-bold text-xl sm:text-2xl text-[#0F172A] dark:text-white mb-2">
+              {hasActiveFilter ? 'No matching events found' : 'No upcoming events scheduled'}
+            </h3>
+            <p className="text-sm text-[#475467] dark:text-[#94A3B8] max-w-md mx-auto mb-6">
+              {hasActiveFilter
+                ? 'Try clearing your search or switching event categories to see more campus events.'
+                : 'There are currently no upcoming events on the campus schedule. Check back soon for new hackathons, workshops, and tech meetups.'}
+            </p>
+            {hasActiveFilter ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedCategory('ALL');
+                }}
+                className="px-5 py-2.5 rounded-xl bg-[#0057FF] hover:bg-[#0046D1] text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Clear filters
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => router.push('/student/campus/discover')}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0057FF] hover:bg-[#0046D1] text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Explore campus <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {backendEvents.slice(0, 6).map((evt, idx) => (
+              <PosterEventCard
+                key={evt.id}
+                event={evt}
+                index={idx}
+                onNavigate={(id) => router.push(`/student/events/${id}`)}
+                onQuickPreview={(ev) => setPreviewEvent(ev)}
+              />
+            ))}
+          </div>
+        )}
+      </RevealSection>
+
+      {/* ====================================================================
+          5. STUDENT ECOSYSTEM (PROJECTS & DIRECTORY)
+      ==================================================================== */}
+      <RevealSection className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-16">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <Link
+            href="/projects"
+            className="rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#111625] p-6 flex items-center justify-between gap-4 shadow-[0_4px_20px_rgba(15,23,42,0.04)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.3)] hover:border-[#0057FF]/40 dark:hover:border-[#7AA2FF]/40 hover:-translate-y-0.5 transition-all duration-200 group"
+          >
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-500/15 border border-blue-100 dark:border-blue-500/25 flex items-center justify-center text-[#0057FF] dark:text-[#7AA2FF] shrink-0">
+                <FolderGit2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-display font-bold text-base text-[#0F172A] dark:text-white mb-0.5">
+                  Student projects
+                </h3>
+                <p className="text-xs sm:text-sm text-[#475467] dark:text-[#94A3B8]">
+                  Discover what the NST community is building.
+                </p>
+              </div>
+            </div>
+            <ArrowUpRight className="w-5 h-5 text-[#64748B] dark:text-[#94A3B8] group-hover:text-[#0057FF] dark:group-hover:text-[#7AA2FF] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0" />
+          </Link>
+
+          <Link
+            href="/students"
+            className="rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#111625] p-6 flex items-center justify-between gap-4 shadow-[0_4px_20px_rgba(15,23,42,0.04)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.3)] hover:border-emerald-500/40 dark:hover:border-emerald-400/40 hover:-translate-y-0.5 transition-all duration-200 group"
+          >
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-100 dark:border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                <Users className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-display font-bold text-base text-[#0F172A] dark:text-white mb-0.5">
+                  Student directory
+                </h3>
+                <p className="text-xs sm:text-sm text-[#475467] dark:text-[#94A3B8]">
+                  Find peers, skills and developer profiles.
+                </p>
+              </div>
+            </div>
+            <ArrowUpRight className="w-5 h-5 text-[#64748B] dark:text-[#94A3B8] group-hover:text-emerald-600 dark:group-hover:text-emerald-400 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0" />
+          </Link>
+        </div>
+      </RevealSection>
+
+      {/* Interactive Event Preview Modal */}
+      <EventPreviewModal
+        event={previewEvent}
+        onClose={() => setPreviewEvent(null)}
+        onOpenEvent={(id) => {
+          setPreviewEvent(null);
+          router.push(`/student/events/${id}`);
+        }}
+      />
     </main>
   );
 }

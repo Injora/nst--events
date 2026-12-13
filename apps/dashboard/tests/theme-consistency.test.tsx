@@ -112,8 +112,8 @@ describe('NST Events Light Theme Redesign & Theme Consistency Suite', () => {
       const creditsModalPath = path.resolve(__dirname, '../components/brand/DevClubCreditsModal.tsx');
       const modalContent = fs.readFileSync(creditsModalPath, 'utf8');
 
-      // Light text must use #475467 (WCAG AA compliant) rather than faint #94a3b8
-      expect(modalContent).toContain('color: #475467;');
+      // Light text must use #434656 (WCAG AA/AAA compliant) rather than faint #94a3b8
+      expect(modalContent).toContain('text-[#434656]');
     });
 
     it('verifies Skeleton loader uses light and dark adaptive pulse colors', () => {

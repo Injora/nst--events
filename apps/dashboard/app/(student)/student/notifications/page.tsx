@@ -1,298 +1,12 @@
 'use client';
-/* eslint-disable react/no-unescaped-entities */
 
 import React, { useState, useEffect, Fragment } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import clsx from 'clsx';
+import { Bell, ArrowUpRight, RefreshCw } from 'lucide-react';
 import { useNotifications, useReadNotification, Notification } from '../../../../hooks/useNotifications';
 import { resolveStudentNotificationTarget } from '../../../../lib/student-notification-utils';
-
-const notificationsStyles = `
-
-  :root {
-    --bg-black: #050505;
-    --bg-paper-white: #F5F5F2;
-    --bg-dark-card: #0d0e12;
-    --electric-blue: #0057FF;
-    --electric-blue-dark: #0042c7;
-    --acid-green: #C8FF00;
-    --warm-red: #FF3B30;
-    --font-display: 'Syne', 'Outfit', sans-serif;
-    --font-body: 'Inter', sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
-  }
-
-  .nt-page {
-    width: 100%;
-    min-height: 100vh;
-    background-color: var(--bg-black);
-    color: var(--bg-paper-white);
-    font-family: var(--font-body);
-    position: relative;
-    overflow-x: hidden;
-  }
-
-  .nt-inner {
-    max-width: 1320px;
-    margin: 0 auto;
-    padding: 60px 32px 100px 32px;
-  }
-
-  /* ── Texture & Noise ── */
-  .collage-noise-overlay {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-    opacity: 0.35;
-    background-image: radial-gradient(rgba(245, 245, 242, 0.08) 1px, transparent 1px);
-    background-size: 24px 24px;
-  }
-
-  /* ── Micro Annotations ── */
-  .nt-micro {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    color: #a0a4b8;
-  }
-  .nt-micro-blue { color: var(--electric-blue); }
-  .nt-micro-green { color: var(--acid-green); }
-
-  /* ── Display Typography ── */
-  .nt-hero-title {
-    font-family: var(--font-display);
-    font-size: clamp(36px, 5.5vw, 76px);
-    font-weight: 900;
-    line-height: 0.92;
-    letter-spacing: -1.5px;
-    text-transform: uppercase;
-    color: var(--bg-paper-white);
-    word-break: break-word;
-    margin-top: 8px;
-  }
-
-  .nt-header {
-    border-bottom: 3px solid var(--bg-paper-white);
-    padding-bottom: 32px;
-    margin-bottom: 40px;
-    position: relative;
-  }
-
-  .nt-watermark {
-    position: absolute;
-    top: -20px;
-    right: 0;
-    font-family: var(--font-display);
-    font-size: clamp(60px, 12vw, 150px);
-    font-weight: 900;
-    color: rgba(245, 245, 242, 0.03);
-    text-transform: uppercase;
-    pointer-events: none;
-    user-select: none;
-    line-height: 0.8;
-  }
-
-  /* ── Notification Ledger Card ── */
-  .nt-card {
-    background: var(--bg-dark-card);
-    border: 2px solid rgba(255, 255, 255, 0.15);
-    padding: 24px 28px;
-    margin-bottom: 16px;
-    box-shadow: 6px 6px 0px #000000;
-    transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
-    position: relative;
-    border-radius: 0 !important;
-  }
-
-  .nt-card:hover {
-    border-color: #ffffff;
-    transform: translate(-2px, -2px);
-    box-shadow: 8px 8px 0px var(--electric-blue);
-  }
-
-  .nt-card.is-unread {
-    border-color: var(--electric-blue);
-    border-left: 5px solid var(--electric-blue);
-    background: rgba(0, 87, 255, 0.06);
-  }
-
-  .nt-card-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 1px dashed rgba(245, 245, 242, 0.18);
-    padding-bottom: 10px;
-    margin-bottom: 12px;
-  }
-
-  .nt-card-title {
-    font-family: var(--font-display);
-    font-size: 20px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: -0.5px;
-    color: #ffffff;
-    margin-bottom: 6px;
-  }
-
-  .nt-card-body {
-    font-family: var(--font-body);
-    font-size: 14px;
-    color: #a0a4b8;
-    line-height: 1.5;
-  }
-
-  .nt-card-footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: 16px;
-    padding-top: 10px;
-  }
-
-  /* ── Load More & Action Buttons ── */
-  .nt-action-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 12px;
-    background: var(--electric-blue);
-    color: #ffffff;
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    padding: 14px 28px;
-    border: 2px solid var(--bg-paper-white);
-    cursor: pointer;
-    box-shadow: 4px 4px 0px #ffffff;
-    transition: transform 0.15s, box-shadow 0.15s;
-    text-decoration: none;
-    border-radius: 0 !important;
-  }
-  .nt-action-btn:hover:not(:disabled) {
-    transform: translate(-2px, -2px);
-    box-shadow: 6px 6px 0px #ffffff;
-  }
-  .nt-action-btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  /* ── Empty State Poster ── */
-  .nt-empty-poster {
-    border: 3px solid var(--bg-paper-white);
-    background: var(--bg-dark-card);
-    padding: 60px 40px;
-    position: relative;
-    overflow: hidden;
-    box-shadow: 12px 12px 0px var(--electric-blue);
-    border-radius: 0 !important;
-    text-align: left;
-  }
-
-  .nt-empty-watermark {
-    position: absolute;
-    bottom: -20px;
-    right: -20px;
-    font-family: var(--font-display);
-    font-size: clamp(80px, 14vw, 150px);
-    font-weight: 900;
-    color: rgba(245, 245, 242, 0.03);
-    pointer-events: none;
-    user-select: none;
-    line-height: 0.8;
-  }
-
-  @media (max-width: 768px) {
-    .nt-inner { padding: 40px 16px 80px 16px; }
-  }
-
-  /* ==========================================================================
-     LIGHT THEME OVERRIDES (Scoped to html.light)
-     ========================================================================== */
-  html.light .nt-page {
-    background-color: #FFFFFF;
-    color: #050505;
-  }
-
-  html.light .collage-noise-overlay {
-    opacity: 0.12;
-    background-image: radial-gradient(rgba(0, 0, 0, 0.08) 1px, transparent 1px);
-  }
-
-  html.light .nt-hero-title {
-    color: #050505;
-  }
-
-  html.light .nt-header {
-    border-bottom: 3px solid #000000;
-  }
-
-  html.light .nt-watermark {
-    color: rgba(0, 0, 0, 0.04);
-  }
-
-  html.light .nt-header p {
-    color: #555566 !important;
-  }
-
-  html.light .nt-card {
-    background: #FFFFFF;
-    border-color: rgba(0, 0, 0, 0.2);
-    box-shadow: 6px 6px 0px #000000;
-    color: #050505;
-  }
-
-  html.light .nt-card:hover {
-    border-color: #000000;
-    box-shadow: 8px 8px 0px var(--electric-blue);
-  }
-
-  html.light .nt-card.is-unread {
-    border-color: var(--electric-blue);
-    border-left: 5px solid var(--electric-blue);
-    background: rgba(0, 87, 255, 0.06);
-  }
-
-  html.light .nt-card-top {
-    border-bottom-color: rgba(0, 0, 0, 0.15);
-  }
-
-  html.light .nt-card-title {
-    color: #050505;
-  }
-
-  html.light .nt-card-body {
-    color: #555566;
-  }
-
-  html.light .nt-action-btn {
-    border: 2px solid #000000;
-    box-shadow: 4px 4px 0px #000000;
-  }
-
-  html.light .nt-action-btn:hover:not(:disabled) {
-    box-shadow: 6px 6px 0px #000000;
-  }
-
-  html.light .nt-empty-poster {
-    background: #FFFFFF;
-    border: 3px solid #000000;
-    box-shadow: 12px 12px 0px var(--electric-blue);
-  }
-
-  html.light .nt-empty-poster h2 {
-    color: #050505 !important;
-  }
-
-  html.light .nt-empty-poster p {
-    color: #555566 !important;
-  }
-`;
 
 export default function StudentNotificationsPage() {
   const router = useRouter();
@@ -330,157 +44,172 @@ export default function StudentNotificationsPage() {
     const date = new Date(isoString);
     const diffMs = now - date.getTime();
     const diffMins = Math.floor(diffMs / 60000);
-    if (diffMins < 60) return `${diffMins}M AGO`;
+    if (diffMins < 60) return `${diffMins}m ago`;
     const diffHrs = Math.floor(diffMins / 60);
-    if (diffHrs < 24) return `${diffHrs}H AGO`;
+    if (diffHrs < 24) return `${diffHrs}h ago`;
     const diffDays = Math.floor(diffHrs / 24);
-    if (diffDays < 7) return `${diffDays}D AGO`;
+    if (diffDays < 7) return `${diffDays}d ago`;
     return date.toLocaleDateString();
   };
 
   const isEmpty = !isLoading && !isError && data?.pages[0]?.data.length === 0;
 
   return (
-    <>
-      <style href="student-notifications-styles" precedence="high">
-        {notificationsStyles}
-      </style>
-      <div className="collage-noise-overlay" />
+    <div className="w-full min-h-screen bg-[#F8FAFC] dark:bg-[#070B14] text-slate-900 dark:text-slate-50 font-sans">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 md:px-10 md:py-10">
 
-      <div className="nt-page">
-        <div className="nt-inner">
+        {/* Header Section */}
+        <section className="mb-8 p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-[#080D1A] via-[#0E162B] to-[#132042] border border-white/10 shadow-xl relative overflow-hidden text-white">
+          <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-[#0057FF]/20 blur-3xl" />
+          <div className="relative font-mono text-[11px] font-semibold tracking-wider uppercase mb-2 text-blue-300 flex items-center gap-2">
+            <Bell className="w-3.5 h-3.5" />
+            <span>Campus Inbox &amp; Alerts</span>
+          </div>
+          <h1 className="relative text-2xl sm:text-3xl md:text-4xl font-extrabold text-white tracking-tight">
+            Notifications
+          </h1>
+          <p className="relative text-sm text-slate-300 mt-2 max-w-2xl leading-relaxed">
+            Session reminders, registration updates, club invitations, and official campus announcements.
+          </p>
+        </section>
 
-          {/* Header Section */}
-          <section className="nt-header">
-            <div className="nt-watermark">INBOX</div>
-            <div className="nt-micro nt-micro-blue" style={{ marginBottom: '8px' }}>
-              COMMUNICATIONS // SYSTEM DISPATCHES &amp; ALERTS
+        {/* Loading Skeletons */}
+        {isLoading && (
+          <div className="space-y-3.5">
+            {[1, 2, 3, 4].map((i) => (
+              <div
+                key={i}
+                className="p-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111625] animate-pulse space-y-3"
+              >
+                <div className="h-3 rounded bg-slate-200 dark:bg-white/10 w-28" />
+                <div className="h-5 rounded bg-slate-200 dark:bg-white/15 w-2/3" />
+                <div className="h-3.5 rounded bg-slate-100 dark:bg-white/5 w-4/5" />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Error State */}
+        {isError && (
+          <div className="p-10 rounded-3xl border border-red-200 dark:border-red-500/30 bg-white dark:bg-[#111625] text-center shadow-sm">
+            <div className="text-xs font-mono font-semibold uppercase tracking-wider text-red-600 dark:text-red-400 mb-2">
+              Sync Error
             </div>
-            <h1 className="nt-hero-title">NOTIFICATIONS</h1>
-            <p style={{ fontFamily: 'var(--font-body)', fontSize: '16px', color: '#a0a4b8', marginTop: '12px', maxWidth: '640px', lineHeight: 1.6 }}>
-              Institutional dispatches, session reminders, registration milestones, and verified campus announcements.
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">
+              Failed to load notifications
+            </h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 max-w-md mx-auto">
+              Could not synchronize with the notifications service. Please try again.
             </p>
-          </section>
+            <button
+              onClick={() => window.location.reload()}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0057FF] text-white text-xs font-semibold hover:bg-[#0042c7] transition-colors cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Retry</span>
+            </button>
+          </div>
+        )}
 
-          {/* Loading Skeletons */}
-          {isLoading && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {[1, 2, 3, 4].map(i => (
-                <div key={i} className="nt-card" style={{ opacity: 0.5 }}>
-                  <div style={{ height: '14px', background: 'rgba(255,255,255,0.1)', width: '30%', marginBottom: '16px' }} />
-                  <div style={{ height: '24px', background: 'rgba(255,255,255,0.15)', width: '65%', marginBottom: '10px' }} />
-                  <div style={{ height: '14px', background: 'rgba(255,255,255,0.06)', width: '85%' }} />
-                </div>
-              ))}
+        {/* Empty State */}
+        {isEmpty && (
+          <div className="p-12 rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111625] text-center shadow-sm">
+            <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-500/15 text-[#0057FF] dark:text-blue-400 flex items-center justify-center mx-auto mb-4">
+              <Bell className="w-6 h-6" />
             </div>
-          )}
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">
+              You&apos;re all caught up
+            </h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 max-w-md mx-auto leading-relaxed">
+              No new alerts or campus notices right now. You will receive updates about event registrations, waitlist shifts, and club activity here.
+            </p>
+            <Link
+              href="/student/campus/discover"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0057FF] text-white text-xs font-semibold hover:bg-[#0042c7] transition-colors no-underline"
+            >
+              <span>Explore Campus Events</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        )}
 
-          {/* Error State */}
-          {isError && (
-            <div className="nt-empty-poster">
-              <div className="nt-empty-watermark">ERROR</div>
-              <div className="nt-micro" style={{ color: 'var(--warm-red)', marginBottom: '12px' }}>
-                FAULT // DISPATCH SYNC ERROR
-              </div>
-              <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(32px, 5vw, 54px)', fontWeight: 900, textTransform: 'uppercase', marginBottom: '16px' }}>
-                FAILED TO LOAD<br />COMMUNICATIONS.
-              </h2>
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: '16px', color: '#a0a4b8', marginBottom: '32px', lineHeight: 1.6 }}>
-                Could not establish synchronization with the campus dispatch gateway.
-              </p>
-              <button onClick={() => window.location.reload()} className="nt-action-btn">
-                RETRY CONNECTION ↺
-              </button>
-            </div>
-          )}
+        {/* Populated List */}
+        {!isLoading && !isError && !isEmpty && data && (
+          <div className="space-y-3.5">
+            {data.pages.map((page, pageIdx) => (
+              <Fragment key={pageIdx}>
+                {page.data.map((notif) => {
+                  const isUnread = !notif.readAt;
+                  const targetHref = resolveStudentNotificationTarget(notif);
 
-          {/* Empty State */}
-          {isEmpty && (
-            <div className="nt-empty-poster">
-              <div className="nt-empty-watermark">INBOX</div>
-              <div className="nt-micro nt-micro-blue" style={{ marginBottom: '12px' }}>
-                INBOX STATUS // SYNCED
-              </div>
-              <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(36px, 5vw, 60px)', fontWeight: 900, textTransform: 'uppercase', lineHeight: 0.95, marginBottom: '16px' }}>
-                YOU'RE ALL<br />CAUGHT UP.
-              </h2>
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: '16px', color: '#a0a4b8', marginBottom: '32px', maxWidth: '520px', lineHeight: 1.6 }}>
-                No new alerts or campus notices right now. You will receive updates about event registrations, waitlist shifts, and club activity here.
-              </p>
-              <Link href="/student/campus/discover" className="nt-action-btn">
-                EXPLORE CAMPUS EVENTS ↗
-              </Link>
-            </div>
-          )}
-
-          {/* Populated List */}
-          {!isLoading && !isError && !isEmpty && data && (
-            <div>
-              {data.pages.map((page, pageIdx) => (
-                <Fragment key={pageIdx}>
-                  {page.data.map((notif) => {
-                    const isUnread = !notif.readAt;
-                    const targetHref = resolveStudentNotificationTarget(notif);
-
-                    return (
-                      <div
-                        key={notif.id}
-                        onClick={() => handleNotificationClick(notif, targetHref)}
-                        className={`nt-card ${isUnread ? 'is-unread' : ''}`}
-                        style={{ cursor: targetHref ? 'pointer' : 'default' }}
-                      >
-                        <div className="nt-card-top">
-                          <span className={`nt-micro ${isUnread ? 'nt-micro-blue' : ''}`}>
-                            {isUnread ? 'DISPATCH // UNREAD' : 'DISPATCH // ARCHIVED'}
-                          </span>
-                          <span className="nt-micro">
-                            {formatRelativeTime(notif.createdAt)}
-                          </span>
-                        </div>
-
-                        <h3 className="nt-card-title">
-                          {notif.title || notif.body}
-                        </h3>
-
-                        {notif.title && (
-                          <p className="nt-card-body">
-                            {notif.body}
-                          </p>
-                        )}
-
-                        <div className="nt-card-footer">
-                          <span className="nt-micro" style={{ color: '#666' }}>
-                            NST-NET PROTOCOL
-                          </span>
-                          {targetHref && (
-                            <span className="nt-micro nt-micro-blue" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                              OPEN RECORD ↗
-                            </span>
+                  return (
+                    <div
+                      key={notif.id}
+                      onClick={() => handleNotificationClick(notif, targetHref)}
+                      className={clsx(
+                        "p-5 rounded-2xl border transition-all shadow-sm",
+                        targetHref ? "cursor-pointer hover:-translate-y-0.5 hover:border-[#0057FF]/40" : "cursor-default",
+                        isUnread
+                          ? "bg-white dark:bg-[#111625] border-[#0057FF]/35 border-l-4 border-l-[#0057FF]"
+                          : "bg-white dark:bg-[#111625] border-slate-200 dark:border-white/10"
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-3 mb-2">
+                        <span
+                          className={clsx(
+                            "px-2.5 py-0.5 rounded-full text-[11px] font-semibold",
+                            isUnread
+                              ? "bg-blue-50 dark:bg-blue-500/15 text-[#0057FF] dark:text-blue-300"
+                              : "bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-slate-400"
                           )}
-                        </div>
+                        >
+                          {isUnread ? 'Unread' : 'Read'}
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-400 dark:text-slate-500">
+                          {formatRelativeTime(notif.createdAt)}
+                        </span>
                       </div>
-                    );
-                  })}
-                </Fragment>
-              ))}
 
-              {/* Load More Pagination */}
-              {hasNextPage && (
-                <div style={{ display: 'flex', justifyContent: 'center', marginTop: '40px' }}>
-                  <button
-                    onClick={() => fetchNextPage()}
-                    disabled={isFetchingNextPage}
-                    className="nt-action-btn"
-                  >
-                    {isFetchingNextPage ? 'FETCHING ARCHIVE...' : 'LOAD MORE DISPATCHES ↗'}
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white leading-snug">
+                        {notif.title || notif.body}
+                      </h3>
 
-        </div>
+                      {notif.title && (
+                        <p className="text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
+                          {notif.body}
+                        </p>
+                      )}
+
+                      {targetHref && (
+                        <div className="mt-3 pt-3 border-t border-slate-100 dark:border-white/10 flex justify-end">
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0057FF] dark:text-blue-400">
+                            <span>Open details</span>
+                            <ArrowUpRight className="w-3.5 h-3.5" />
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </Fragment>
+            ))}
+
+            {/* Load More Pagination */}
+            {hasNextPage && (
+              <div className="flex justify-center pt-6">
+                <button
+                  onClick={() => fetchNextPage()}
+                  disabled={isFetchingNextPage}
+                  className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#111625] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {isFetchingNextPage ? 'Loading more...' : 'Load more notifications'}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
       </div>
-    </>
+    </div>
   );
 }

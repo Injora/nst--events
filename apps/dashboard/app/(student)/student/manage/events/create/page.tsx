@@ -152,66 +152,64 @@ const calculateDuration = (startDate: string, startTime: string, endDate: string
 const createEventStyles = `
 
   :root {
-    --bg-black: #050505;
-    --bg-paper-white: #F5F5F2;
-    --bg-dark-card: #0d0e12;
-    --bg-dark-surface: #14161f;
+    --bg-black: #070B14;
+    --bg-paper-white: #F8FAFC;
+    --bg-dark-card: #111625;
+    --bg-dark-surface: #161D31;
     --electric-blue: #0057FF;
     --electric-blue-dark: #0042c7;
-    --acid-green: #C8FF00;
-    --warm-red: #FF3B30;
-    --font-display: 'Syne', 'Outfit', sans-serif;
-    --font-body: 'Inter', sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
+    --acid-green: #10B981;
+    --warm-red: #EF4444;
+    --font-display: var(--font-display, 'Plus Jakarta Sans', 'Inter', sans-serif);
+    --font-body: var(--font-sans, 'Inter', sans-serif);
+    --font-mono: var(--font-mono, 'JetBrains Mono', monospace);
   }
 
   .ce-page {
     width: 100%;
     min-height: 100vh;
     background: var(--bg-black);
-    color: var(--bg-paper-white);
+    color: #F8FAFC;
     font-family: var(--font-body);
   }
 
   .ce-inner {
     max-width: 1320px;
     margin: 0 auto;
-    padding: 48px 32px 100px 32px;
+    padding: 32px 24px 100px 24px;
   }
 
   .ce-micro {
     font-family: var(--font-mono);
     font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #a0a4b8;
+    color: #94A3B8;
   }
-  .ce-micro-blue { color: var(--electric-blue); }
-  .ce-micro-green { color: var(--acid-green); }
+  .ce-micro-blue { color: #60A5FA; }
+  .ce-micro-green { color: #34D399; }
 
   /* ── Back Link ── */
   .ce-back {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    font-family: var(--font-mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    color: #a0a4b8;
+    gap: 8px;
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 600;
+    color: #94A3B8;
     text-decoration: none;
-    margin-bottom: 24px;
-    transition: color 0.15s;
+    margin-bottom: 18px;
+    transition: color 0.15s ease;
   }
-  .ce-back:hover { color: var(--electric-blue); }
+  .ce-back:hover { color: #60A5FA; }
 
   /* ── Studio Grid ── */
   .ce-studio-grid {
     display: grid;
     grid-template-columns: minmax(0, 1.42fr) minmax(360px, 0.98fr);
-    gap: 40px;
+    gap: 28px;
     align-items: start;
   }
   @media (max-width: 1100px) {
@@ -231,66 +229,69 @@ const createEventStyles = `
 
   /* ── Section Card ── */
   .ce-section {
-    border: 3px solid rgba(245,245,242,0.18);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 18px;
     background: var(--bg-dark-card);
-    padding: 28px;
-    margin-bottom: 28px;
-    box-shadow: 6px 6px 0px #000;
+    padding: 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 12px 32px -12px rgba(2, 6, 23, 0.55);
   }
   .ce-section-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    border-bottom: 2px solid rgba(245,245,242,0.12);
-    padding-bottom: 12px;
-    margin-bottom: 24px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding-bottom: 14px;
+    margin-bottom: 22px;
   }
   .ce-section-title {
     font-family: var(--font-display);
-    font-size: 14px;
-    font-weight: 900;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    color: #fff;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #F8FAFC;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
   }
   .ce-section-num {
     font-family: var(--font-mono);
-    color: var(--electric-blue);
-    font-weight: 800;
+    font-size: 12px;
+    color: #60A5FA;
+    font-weight: 700;
+    background: rgba(0, 87, 255, 0.16);
+    border: 1px solid rgba(96, 165, 250, 0.25);
+    padding: 2px 8px;
+    border-radius: 8px;
   }
 
   /* ── Form Controls ── */
   .ce-label {
     display: block;
-    font-family: var(--font-mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    color: #a0a4b8;
+    font-family: var(--font-body);
+    font-size: 12px;
+    font-weight: 600;
+    color: #CBD5E1;
     margin-bottom: 8px;
   }
   .ce-input, .ce-textarea, .ce-select {
     width: 100%;
-    background: #000;
-    border: 2px solid rgba(245,245,242,0.22);
-    color: var(--bg-paper-white);
-    font-family: var(--font-mono);
-    font-size: 13px;
-    padding: 12px 14px;
+    background: #0B101D;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #F8FAFC;
+    font-family: var(--font-body);
+    font-size: 14px;
+    padding: 11px 14px;
     outline: none;
-    transition: border-color 0.15s, box-shadow 0.15s;
-    border-radius: 0 !important;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    border-radius: 12px !important;
   }
   .ce-input:focus, .ce-textarea:focus, .ce-select:focus {
-    border-color: var(--electric-blue);
-    box-shadow: 0 0 0 1px var(--electric-blue);
+    border-color: #3B82F6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
   }
   .ce-input::placeholder, .ce-textarea::placeholder {
-    color: #555;
+    color: #64748B;
   }
   .ce-textarea { resize: vertical; min-height: 110px; }
   .ce-select { appearance: none; }
@@ -302,10 +303,16 @@ const createEventStyles = `
   }
   @media (max-width: 600px) {
     .ce-form-row { grid-template-columns: 1fr; }
-    .ce-inner { padding: 32px 16px 80px 16px; }
+    .ce-inner { padding: 24px 16px 80px 16px; }
+    .ce-section { padding: 18px; }
+    .ce-sticky-bottom-bar { padding: 12px 16px; }
+    .ce-btn-cancel, .ce-btn-draft, .ce-btn-submit {
+      padding: 9px 14px;
+      font-size: 12px;
+    }
   }
 
-  .ce-field { margin-bottom: 20px; }
+  .ce-field { margin-bottom: 18px; }
   .ce-field:last-child { margin-bottom: 0; }
 
   /* ── Curated Banner Presets ── */
@@ -319,44 +326,47 @@ const createEventStyles = `
     .ce-preset-grid { grid-template-columns: repeat(2, 1fr); }
   }
   .ce-preset-card {
-    border: 2px solid rgba(245,245,242,0.18);
-    background: #000;
+    border: 1.5px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    background: #0B101D;
     cursor: pointer;
     overflow: hidden;
     position: relative;
     height: 78px;
-    transition: transform 0.15s, border-color 0.15s;
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
   }
   .ce-preset-card:hover {
-    border-color: var(--electric-blue);
+    border-color: #3B82F6;
     transform: translateY(-2px);
   }
   .ce-preset-card.active {
-    border-color: var(--acid-green);
-    box-shadow: 3px 3px 0px #000;
+    border-color: #3B82F6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
   }
   .ce-preset-card img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    filter: brightness(65%);
-    transition: filter 0.15s;
+    filter: brightness(78%);
+    transition: filter 0.15s ease;
   }
   .ce-preset-card:hover img, .ce-preset-card.active img {
-    filter: brightness(95%);
+    filter: brightness(100%);
   }
   .ce-preset-tag {
     position: absolute;
-    bottom: 4px;
-    left: 4px;
-    background: rgba(0,0,0,0.85);
-    padding: 2px 6px;
+    bottom: 6px;
+    left: 6px;
+    background: rgba(7, 11, 20, 0.85);
+    backdrop-filter: blur(4px);
+    padding: 2px 8px;
+    border-radius: 6px;
     font-family: var(--font-mono);
-    font-size: 8px;
-    font-weight: 700;
-    letter-spacing: 1px;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #fff;
+    color: #F8FAFC;
   }
 
   /* ── Segmented Choice Cards ── */
@@ -376,45 +386,43 @@ const createEventStyles = `
     }
   }
   .ce-choice-card {
-    border: 2px solid rgba(245,245,242,0.18);
-    background: #000;
+    border: 1.5px solid rgba(255, 255, 255, 0.12);
+    background: #0B101D;
     padding: 14px;
     cursor: pointer;
     transition: all 0.15s ease;
     display: flex;
     flex-direction: column;
     gap: 6px;
-    border-radius: 0 !important;
+    border-radius: 12px !important;
     text-align: left;
   }
   .ce-choice-card:hover {
-    border-color: var(--electric-blue);
-    background: rgba(0, 87, 255, 0.05);
+    border-color: #3B82F6;
+    background: rgba(59, 130, 246, 0.08);
   }
   .ce-choice-card.active {
-    border-color: var(--acid-green);
-    background: rgba(200, 255, 0, 0.07);
-    box-shadow: 3px 3px 0px #000;
+    border-color: #3B82F6;
+    background: rgba(59, 130, 246, 0.14);
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
   }
   .ce-choice-header {
     display: flex;
     align-items: center;
     gap: 8px;
-    font-family: var(--font-mono);
-    font-size: 11px;
+    font-family: var(--font-body);
+    font-size: 13px;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    color: #fff;
+    color: #F8FAFC;
   }
   .ce-choice-card.active .ce-choice-header {
-    color: var(--acid-green);
+    color: #60A5FA;
   }
   .ce-choice-desc {
     font-family: var(--font-body);
-    font-size: 11px;
-    color: #888;
-    line-height: 1.35;
+    font-size: 12px;
+    color: #94A3B8;
+    line-height: 1.4;
   }
 
   /* ── Quick Date Chips ── */
@@ -425,45 +433,47 @@ const createEventStyles = `
     margin-bottom: 14px;
   }
   .ce-date-chip {
-    background: #000;
-    border: 1px solid rgba(245,245,242,0.25);
-    color: var(--bg-paper-white);
-    padding: 5px 12px;
-    font-family: var(--font-mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    text-transform: uppercase;
+    background: #0B101D;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 9999px;
+    color: #E2E8F0;
+    padding: 6px 13px;
+    font-family: var(--font-body);
+    font-size: 12px;
+    font-weight: 600;
     cursor: pointer;
-    transition: border-color 0.15s, background 0.15s;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
   }
   .ce-date-chip:hover {
-    border-color: var(--electric-blue);
-    background: rgba(0, 87, 255, 0.1);
+    border-color: #3B82F6;
+    background: rgba(59, 130, 246, 0.12);
+    color: #FFFFFF;
   }
 
   /* ── Stepper ── */
   .ce-stepper {
     display: flex;
     align-items: center;
-    border: 2px solid rgba(245,245,242,0.22);
-    background: #000;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    background: #0B101D;
+    overflow: hidden;
   }
   .ce-stepper-btn {
     background: none;
     border: none;
-    color: var(--bg-paper-white);
+    color: #F8FAFC;
     padding: 10px 14px;
     cursor: pointer;
     font-family: var(--font-mono);
     font-weight: 700;
-    transition: background 0.15s;
+    transition: background 0.15s ease;
     display: flex;
     align-items: center;
     justify-content: center;
   }
   .ce-stepper-btn:hover:not(:disabled) {
-    background: rgba(245,245,242,0.12);
+    background: rgba(255, 255, 255, 0.08);
   }
   .ce-stepper-btn:disabled {
     opacity: 0.3;
@@ -475,19 +485,21 @@ const createEventStyles = `
     font-family: var(--font-mono);
     font-size: 14px;
     font-weight: 700;
-    color: #fff;
+    color: #F8FAFC;
   }
 
   /* ── Live Preview Box ── */
   .ce-preview-box {
-    border: 3px solid #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 18px;
     background: var(--bg-dark-card);
-    box-shadow: 8px 8px 0px #000000;
+    overflow: hidden;
+    box-shadow: 0 20px 44px -16px rgba(2, 6, 23, 0.65);
   }
   .ce-preview-header {
-    background: #050505;
+    background: #0B101D;
     padding: 14px 20px;
-    border-bottom: 2px solid rgba(245,245,242,0.15);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -497,17 +509,17 @@ const createEventStyles = `
     align-items: center;
     gap: 8px;
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
-    letter-spacing: 1.5px;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--acid-green);
+    color: #34D399;
   }
   .ce-pulse-dot {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: var(--acid-green);
+    background: #34D399;
     animation: pulse 1.5s infinite;
   }
   @keyframes pulse {
@@ -515,46 +527,45 @@ const createEventStyles = `
     50% { opacity: 0.4; transform: scale(0.75); }
   }
   .ce-preview-card-body {
-    padding: 24px;
-    background: var(--bg-paper-white);
+    padding: 20px;
+    background: #0F172A;
   }
 
   /* ── Poster Card ── */
   .ce-poster-card {
-    background: var(--bg-paper-white);
-    color: var(--bg-black);
-    border: 3px solid #000000;
-    padding: 20px;
-    box-shadow: 10px 10px 0px #000000;
+    background: #111625;
+    color: #F8FAFC;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 16px;
+    padding: 18px;
+    box-shadow: 0 12px 28px -12px rgba(2, 6, 23, 0.6);
     display: flex;
     flex-direction: column;
     transition: transform 0.2s ease, box-shadow 0.2s ease;
     position: relative;
     text-decoration: none;
-    transform: translateZ(0);
-    backface-visibility: hidden;
-    contain: content;
-    content-visibility: auto;
   }
   .ce-poster-card:hover {
-    transform: translate3d(-4px, -4px, 0) rotate(-1deg);
-    box-shadow: 14px 14px 0px #000000;
+    transform: translateY(-2px);
+    box-shadow: 0 18px 36px -14px rgba(2, 6, 23, 0.75);
   }
 
   .ce-poster-card-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border-bottom: 2px solid #000;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     padding-bottom: 10px;
     margin-bottom: 14px;
   }
 
   .ce-date-badge {
-    background: #000;
-    color: #fff;
+    background: rgba(59, 130, 246, 0.16);
+    color: #60A5FA;
+    border: 1px solid rgba(96, 165, 250, 0.25);
+    border-radius: 8px;
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
     padding: 4px 10px;
     text-transform: uppercase;
@@ -563,83 +574,77 @@ const createEventStyles = `
   .ce-type-badge {
     font-family: var(--font-mono);
     font-size: 11px;
-    font-weight: 700;
+    font-weight: 600;
     text-transform: uppercase;
-    color: #000;
+    color: #94A3B8;
   }
 
   .ce-poster-title {
     font-family: var(--font-display);
-    font-size: 26px;
-    font-weight: 900;
-    line-height: 1.05;
-    text-transform: uppercase;
-    color: #000;
-    margin-bottom: 12px;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: #F8FAFC;
+    margin-bottom: 10px;
     word-break: break-word;
   }
 
   .ce-poster-img-frame {
     width: 100%;
     height: 180px;
-    background: #111;
-    border: 2px solid #000;
+    background: #0B101D;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
     margin-bottom: 14px;
     position: relative;
     overflow: hidden;
-    transform: translateZ(0);
-    contain: paint;
   }
   .ce-poster-img-frame img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    filter: contrast(125%) grayscale(80%);
-    transform: translateZ(0);
-    backface-visibility: hidden;
-    will-change: transform, filter;
-    transition: filter 0.3s ease;
+    transition: transform 0.3s ease;
   }
   .ce-poster-card:hover .ce-poster-img-frame img {
-    filter: contrast(100%) grayscale(0%);
+    transform: scale(1.03);
   }
 
   .ce-poster-img-placeholder {
     width: 100%;
     height: 180px;
-    background: linear-gradient(135deg, #111 0%, #1a1a2e 50%, #0d0e12 100%);
-    border: 2px solid #000;
+    background: linear-gradient(135deg, #0B1426 0%, #132242 55%, #0A101E 100%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
     margin-bottom: 14px;
     display: flex;
     align-items: center;
     justify-content: center;
     position: relative;
     overflow: hidden;
-    transform: translateZ(0);
-    contain: paint;
   }
   .ce-poster-img-placeholder::after {
     content: '';
     position: absolute;
     inset: 0;
-    background-image: radial-gradient(rgba(0,87,255,0.15) 1px, transparent 1px);
+    background-image: radial-gradient(rgba(96, 165, 250, 0.16) 1px, transparent 1px);
     background-size: 20px 20px;
   }
   .ce-poster-img-placeholder-text {
     font-family: var(--font-display);
-    font-size: 48px;
-    font-weight: 900;
-    color: rgba(255,255,255,0.06);
+    font-size: 38px;
+    font-weight: 800;
+    color: rgba(255, 255, 255, 0.12);
     text-transform: uppercase;
-    letter-spacing: -2px;
+    letter-spacing: -0.02em;
     z-index: 1;
   }
 
   .ce-poster-desc {
     font-family: var(--font-body);
     font-size: 13.5px;
-    color: #222;
-    line-height: 1.5;
+    color: #94A3B8;
+    line-height: 1.55;
     margin-bottom: 16px;
     display: -webkit-box;
     -webkit-line-clamp: 3;
@@ -650,55 +655,56 @@ const createEventStyles = `
   .ce-poster-footer {
     margin-top: auto;
     padding-top: 12px;
-    border-top: 2px dashed #000;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
+    font-family: var(--font-body);
+    font-size: 12px;
+    font-weight: 600;
   }
 
   .ce-location-text {
-    color: #333;
+    color: #CBD5E1;
   }
 
   .ce-explore-btn {
     background: var(--electric-blue);
     color: #ffffff;
-    border: 2px solid #000;
+    border: none;
     padding: 8px 16px;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
+    font-family: var(--font-body);
+    font-size: 12px;
+    font-weight: 600;
     cursor: pointer;
-    box-shadow: 2px 2px 0px #000;
-    transition: transform 0.1s, box-shadow 0.1s;
-    border-radius: 0 !important;
+    box-shadow: 0 6px 16px -6px rgba(0, 87, 255, 0.55);
+    transition: background 0.15s ease, transform 0.15s ease;
+    border-radius: 10px !important;
   }
   .ce-explore-btn:hover {
-    transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0px #000;
+    background: var(--electric-blue-dark);
+    transform: translateY(-1px);
   }
 
   /* ── Readiness Bar ── */
   .ce-readiness-card {
-    background: #000;
-    border-top: 2px solid rgba(245,245,242,0.12);
+    background: #0B101D;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
     padding: 16px 20px;
   }
   .ce-progress-track {
     width: 100%;
     height: 6px;
-    background: rgba(245,245,242,0.1);
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.1);
     margin-top: 8px;
     position: relative;
     overflow: hidden;
   }
   .ce-progress-fill {
     height: 100%;
-    background: var(--acid-green);
+    border-radius: 9999px;
+    background: #10B981;
     transition: width 0.25s ease;
   }
 
@@ -708,10 +714,10 @@ const createEventStyles = `
     bottom: 0;
     left: 0;
     right: 0;
-    background: rgba(5, 5, 5, 0.94);
+    background: rgba(7, 11, 20, 0.9);
     backdrop-filter: blur(16px);
-    border-top: 2px solid rgba(245,245,242,0.2);
-    padding: 16px 32px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 16px 24px;
     z-index: 40;
     margin-top: 40px;
   }
@@ -730,43 +736,45 @@ const createEventStyles = `
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    white-space: nowrap;
     background: transparent;
-    color: var(--bg-paper-white);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    padding: 11px 22px;
-    border: 2px solid rgba(245,245,242,0.3);
+    color: #CBD5E1;
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 10px 18px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 12px;
     text-decoration: none;
-    transition: border-color 0.15s, background 0.15s;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
     cursor: pointer;
   }
   .ce-btn-cancel:hover {
-    border-color: var(--bg-paper-white);
-    background: rgba(245,245,242,0.06);
+    border-color: rgba(255, 255, 255, 0.35);
+    color: #FFFFFF;
+    background: rgba(255, 255, 255, 0.06);
   }
 
   .ce-btn-draft {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    background: transparent;
-    color: var(--electric-blue);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    padding: 11px 22px;
-    border: 2px solid var(--electric-blue);
+    white-space: nowrap;
+    background: rgba(59, 130, 246, 0.12);
+    color: #60A5FA;
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 10px 18px;
+    border: 1px solid rgba(96, 165, 250, 0.35);
+    border-radius: 12px;
     cursor: pointer;
-    transition: background 0.15s, color 0.15s;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   }
   .ce-btn-draft:hover:not(:disabled) {
-    background: var(--electric-blue);
-    color: #fff;
+    background: rgba(59, 130, 246, 0.22);
+    border-color: #60A5FA;
+    color: #FFFFFF;
   }
   .ce-btn-draft:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -774,160 +782,160 @@ const createEventStyles = `
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: var(--acid-green);
-    color: #000;
-    font-family: var(--font-mono);
-    font-size: 11px;
+    white-space: nowrap;
+    background: var(--electric-blue);
+    color: #FFFFFF;
+    font-family: var(--font-body);
+    font-size: 13px;
     font-weight: 700;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    padding: 12px 26px;
-    border: 2px solid #000;
+    padding: 11px 22px;
+    border: none;
+    border-radius: 12px;
     cursor: pointer;
-    box-shadow: 4px 4px 0px rgba(245,245,242,0.3);
-    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 10px 24px -10px rgba(0, 87, 255, 0.7);
+    transition: background 0.15s ease, transform 0.15s ease;
   }
   .ce-btn-submit:hover:not(:disabled) {
-    transform: translate(-2px, -2px);
-    box-shadow: 6px 6px 0px rgba(245,245,242,0.3);
+    background: var(--electric-blue-dark);
+    transform: translateY(-1px);
   }
   .ce-btn-submit:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 
   .ce-error-banner {
-    padding: 12px 16px;
-    background: rgba(255,59,48,0.12);
-    border: 2px solid var(--warm-red);
-    color: var(--warm-red);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    text-transform: uppercase;
+    padding: 14px 18px;
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    border-radius: 14px;
+    color: #FCA5A5;
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 600;
     margin-bottom: 24px;
     display: flex;
     align-items: center;
     justify-content: space-between;
   }
 
-  .ce-header-border {
-    border-bottom: 3px solid #fff;
-  }
-  .ce-header-title {
-    color: #fff;
-  }
   .ce-team-rule-box {
-    padding: 18px;
-    background: rgba(0,0,0,0.6);
-    border: 2px dashed rgba(200, 255, 0, 0.35);
-    margin-bottom: 20px;
+    padding: 16px;
+    background: rgba(59, 130, 246, 0.08);
+    border: 1px dashed rgba(96, 165, 250, 0.35);
+    border-radius: 14px;
+    margin-bottom: 18px;
   }
 
   /* ── LIGHT THEME OVERRIDES (Scoped to html.light) ── */
   html.light .ce-page {
-    background: #F8F9FA;
-    color: #0A0D14;
+    background: #F8FAFC;
+    color: #0F172A;
   }
   html.light .ce-micro {
-    color: #475467;
+    color: #64748B;
+  }
+  html.light .ce-micro-blue {
+    color: #0057FF;
+  }
+  html.light .ce-micro-green {
+    color: #059669;
   }
   html.light .ce-back {
-    color: #475467;
+    color: #64748B;
   }
   html.light .ce-back:hover {
     color: var(--electric-blue);
   }
-  html.light .ce-header-border {
-    border-bottom: 3px solid #0A0D14 !important;
-  }
-  html.light .ce-header-title {
-    color: #0A0D14 !important;
-  }
   html.light .ce-section {
-    border: 3px solid #0A0D14;
+    border: 1px solid rgba(15, 23, 42, 0.08);
     background: #FFFFFF;
-    box-shadow: 6px 6px 0px #000000;
+    box-shadow: 0 10px 30px -14px rgba(15, 23, 42, 0.08);
   }
   html.light .ce-section-header {
-    border-bottom: 2px solid rgba(10, 13, 20, 0.12);
+    border-bottom: 1px solid #F1F5F9;
   }
   html.light .ce-section-title {
-    color: #0A0D14;
+    color: #0F172A;
+  }
+  html.light .ce-section-num {
+    color: #0057FF;
+    background: rgba(0, 87, 255, 0.08);
+    border-color: rgba(0, 87, 255, 0.18);
   }
   html.light .ce-label {
-    color: #475467;
+    color: #334155;
   }
   html.light .ce-input, html.light .ce-textarea, html.light .ce-select {
     background: #FFFFFF;
-    border: 2px solid rgba(10, 13, 20, 0.2);
-    color: #0A0D14;
+    border: 1px solid #E2E8F0;
+    color: #0F172A;
   }
   html.light .ce-input:focus, html.light .ce-textarea:focus, html.light .ce-select:focus {
     border-color: var(--electric-blue);
-    box-shadow: 0 0 0 1px var(--electric-blue);
+    box-shadow: 0 0 0 3px rgba(0, 87, 255, 0.14);
   }
   html.light .ce-input::placeholder, html.light .ce-textarea::placeholder {
-    color: #98A2B3;
+    color: #94A3B8;
   }
   html.light .ce-preset-card {
-    border: 2px solid rgba(10, 13, 20, 0.18);
-    background: #F8F9FA;
+    border: 1.5px solid #E2E8F0;
+    background: #F8FAFC;
   }
   html.light .ce-choice-card {
-    border: 2px solid rgba(10, 13, 20, 0.18);
+    border: 1.5px solid #E2E8F0;
     background: #FFFFFF;
   }
   html.light .ce-choice-card:hover {
     border-color: var(--electric-blue);
-    background: rgba(0, 87, 255, 0.05);
+    background: rgba(0, 87, 255, 0.04);
   }
   html.light .ce-choice-card.active {
     border-color: var(--electric-blue);
-    background: rgba(0, 87, 255, 0.07);
-    box-shadow: 3px 3px 0px #000000;
+    background: rgba(0, 87, 255, 0.06);
+    box-shadow: 0 0 0 2px rgba(0, 87, 255, 0.12);
   }
   html.light .ce-choice-header {
-    color: #0A0D14;
+    color: #0F172A;
   }
   html.light .ce-choice-card.active .ce-choice-header {
     color: var(--electric-blue);
   }
   html.light .ce-choice-desc {
-    color: #475467;
+    color: #64748B;
   }
   html.light .ce-date-chip {
-    background: #FFFFFF;
-    border: 1px solid rgba(10, 13, 20, 0.2);
-    color: #0A0D14;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    color: #334155;
   }
   html.light .ce-date-chip:hover {
     border-color: var(--electric-blue);
-    background: rgba(0, 87, 255, 0.08);
+    background: rgba(0, 87, 255, 0.06);
+    color: #0057FF;
   }
   html.light .ce-stepper {
-    border: 2px solid rgba(10, 13, 20, 0.2);
+    border: 1px solid #E2E8F0;
     background: #FFFFFF;
   }
   html.light .ce-stepper-btn {
-    color: #0A0D14;
+    color: #0F172A;
   }
   html.light .ce-stepper-btn:hover:not(:disabled) {
-    background: rgba(10, 13, 20, 0.06);
+    background: #F1F5F9;
   }
   html.light .ce-stepper-val {
-    color: #0A0D14;
+    color: #0F172A;
   }
   html.light .ce-team-rule-box {
     background: rgba(0, 87, 255, 0.04);
-    border: 2px dashed rgba(0, 87, 255, 0.35);
+    border: 1px dashed rgba(0, 87, 255, 0.3);
   }
   html.light .ce-preview-box {
-    border: 3px solid #0A0D14;
+    border: 1px solid rgba(15, 23, 42, 0.08);
     background: #FFFFFF;
-    box-shadow: 8px 8px 0px #000000;
+    box-shadow: 0 18px 40px -16px rgba(15, 23, 42, 0.12);
   }
   html.light .ce-preview-header {
-    background: #F8F9FA;
-    border-bottom: 2px solid rgba(10, 13, 20, 0.12);
+    background: #F8FAFC;
+    border-bottom: 1px solid #F1F5F9;
   }
   html.light .ce-preview-badge-live {
     color: #059669;
@@ -935,38 +943,78 @@ const createEventStyles = `
   html.light .ce-pulse-dot {
     background: #059669;
   }
+  html.light .ce-preview-card-body {
+    background: #F8FAFC;
+  }
+  html.light .ce-poster-card {
+    background: #FFFFFF;
+    color: #0F172A;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 10px 28px -12px rgba(15, 23, 42, 0.1);
+  }
+  html.light .ce-poster-card-header {
+    border-bottom: 1px solid #F1F5F9;
+  }
+  html.light .ce-date-badge {
+    background: #EFF6FF;
+    color: #0057FF;
+    border-color: #BFDBFE;
+  }
+  html.light .ce-type-badge {
+    color: #64748B;
+  }
+  html.light .ce-poster-title {
+    color: #0F172A;
+  }
+  html.light .ce-poster-img-frame {
+    background: #F1F5F9;
+    border-color: #E2E8F0;
+  }
+  html.light .ce-poster-desc {
+    color: #475569;
+  }
+  html.light .ce-poster-footer {
+    border-top: 1px solid #F1F5F9;
+  }
+  html.light .ce-location-text {
+    color: #475569;
+  }
   html.light .ce-readiness-card {
-    background: #F8F9FA;
-    border-top: 2px solid rgba(10, 13, 20, 0.12);
+    background: #F8FAFC;
+    border-top: 1px solid #E2E8F0;
   }
   html.light .ce-progress-track {
-    background: rgba(10, 13, 20, 0.1);
+    background: #E2E8F0;
   }
   html.light .ce-progress-fill {
     background: #059669;
   }
   html.light .ce-sticky-bottom-bar {
-    background: rgba(255, 255, 255, 0.94);
-    border-top: 2px solid rgba(10, 13, 20, 0.15);
+    background: rgba(255, 255, 255, 0.92);
+    border-top: 1px solid #E2E8F0;
   }
   html.light .ce-btn-cancel {
-    color: #0A0D14;
-    border: 2px solid rgba(10, 13, 20, 0.3);
+    color: #334155;
+    border: 1px solid #CBD5E1;
   }
   html.light .ce-btn-cancel:hover {
-    border-color: #0A0D14;
-    background: rgba(10, 13, 20, 0.05);
+    border-color: #94A3B8;
+    color: #0F172A;
+    background: #F1F5F9;
   }
   html.light .ce-btn-draft {
-    border-color: var(--electric-blue);
-    color: var(--electric-blue);
+    background: #EFF6FF;
+    border-color: #BFDBFE;
+    color: #0057FF;
   }
-  html.light .ce-btn-submit {
-    border: 2px solid #000000;
-    box-shadow: 4px 4px 0px #000000;
+  html.light .ce-btn-draft:hover:not(:disabled) {
+    background: #DBEAFE;
+    color: #0042c7;
   }
-  html.light .ce-btn-submit:hover:not(:disabled) {
-    box-shadow: 6px 6px 0px #000000;
+  html.light .ce-error-banner {
+    background: #FEF2F2;
+    border-color: #FECACA;
+    color: #B91C1C;
   }
 `;
 
@@ -1254,37 +1302,43 @@ export default function CreateEventPage() {
       <div className="ce-page">
         <div className="ce-inner">
 
-          {/* Navigation & Header */}
+          {/* Navigation & Hero Header */}
           <Link href="/student/manage/events" className="ce-back">
-            <ArrowLeft size={13} /> BACK TO EVENTS
+            <ArrowLeft size={14} /> Back to club events
           </Link>
 
-          <div className="ce-header-border" style={{ paddingBottom: 24, marginBottom: 36, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 16 }}>
-            <div>
-              <div className="ce-micro ce-micro-blue" style={{ marginBottom: 8 }}>
-                EVENT CREATION STUDIO // {activeClub?.name || 'CLUB MANAGEMENT'}
+          <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#080D1A] via-[#0E162B] to-[#132042] px-6 py-7 sm:px-8 sm:py-8 mb-8 shadow-lg">
+            <div className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-[#0057FF]/20 blur-3xl" />
+            <div className="relative flex flex-col md:flex-row md:items-end md:justify-between gap-5">
+              <div className="min-w-0">
+                <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-mono font-semibold uppercase tracking-wider text-blue-300 mb-3">
+                  Event Creation Studio · {activeClub?.name || 'Club Management'}
+                </div>
+                <h1
+                  className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white break-words"
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  {formData.title || 'Create New Event'}
+                </h1>
               </div>
-              <h1 className="ce-header-title" style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(36px, 5.5vw, 64px)', fontWeight: 900, textTransform: 'uppercase', letterSpacing: -1, lineHeight: 0.92, wordBreak: 'break-word' }}>
-                {formData.title || 'NEW EVENT'}
-              </h1>
-            </div>
 
-            {/* Mobile Tab Switcher */}
-            <div className="flex md:hidden border-2 border-black/20 dark:border-white/20 bg-[#F8F9FA] dark:bg-[#000] p-1 font-mono text-[10px] font-bold uppercase tracking-wider">
-              <button
-                type="button"
-                onClick={() => setMobileTab('FORM')}
-                className={`px-3 py-1.5 transition-all ${mobileTab === 'FORM' ? 'bg-[#0057FF] text-white' : 'text-[#475467] dark:text-[#a0a4b8]'}`}
-              >
-                <Sliders size={12} className="inline mr-1" /> BUILDER
-              </button>
-              <button
-                type="button"
-                onClick={() => setMobileTab('PREVIEW')}
-                className={`px-3 py-1.5 transition-all ${mobileTab === 'PREVIEW' ? 'bg-[#0057FF] text-white' : 'text-[#475467] dark:text-[#a0a4b8]'}`}
-              >
-                <Eye size={12} className="inline mr-1" /> PREVIEW ({readinessCheck.percentage}%)
-              </button>
+              {/* Mobile Tab Switcher */}
+              <div className="flex md:hidden rounded-xl border border-white/15 bg-white/10 p-1 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setMobileTab('FORM')}
+                  className={`px-3.5 py-1.5 rounded-lg transition-all ${mobileTab === 'FORM' ? 'bg-[#0057FF] text-white shadow-sm' : 'text-slate-300 hover:text-white'}`}
+                >
+                  <Sliders size={12} className="inline mr-1.5" /> Builder
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileTab('PREVIEW')}
+                  className={`px-3.5 py-1.5 rounded-lg transition-all ${mobileTab === 'PREVIEW' ? 'bg-[#0057FF] text-white shadow-sm' : 'text-slate-300 hover:text-white'}`}
+                >
+                  <Eye size={12} className="inline mr-1.5" /> Preview ({readinessCheck.percentage}%)
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1321,10 +1375,11 @@ export default function CreateEventPage() {
 
                   <div className="ce-field">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                      <label className="ce-label" style={{ margin: 0 }}>EVENT TITLE *</label>
+                      <label htmlFor="ce-title" className="ce-label" style={{ margin: 0 }}>EVENT TITLE *</label>
                       <span className="ce-micro" style={{ fontSize: 10 }}>{formData.title.length}/255</span>
                     </div>
                     <input
+                      id="ce-title"
                       required minLength={3} maxLength={255}
                       type="text" name="title" value={formData.title}
                       onChange={handleChange} className="ce-input"
@@ -1333,8 +1388,9 @@ export default function CreateEventPage() {
                   </div>
 
                   <div className="ce-field">
-                    <label className="ce-label">DESCRIPTION &amp; AGENDA</label>
+                    <label htmlFor="ce-description" className="ce-label">DESCRIPTION &amp; AGENDA</label>
                     <textarea
+                      id="ce-description"
                       name="description" value={formData.description}
                       onChange={handleChange} className="ce-textarea"
                       placeholder="Describe what participants will do, learn, win, or experience..."
@@ -1342,7 +1398,7 @@ export default function CreateEventPage() {
                   </div>
 
                   <div className="ce-field">
-                    <label className="ce-label">EVENT BANNER IMAGE POSTER *</label>
+                    <label htmlFor="ce-banner-url" className="ce-label">EVENT BANNER IMAGE POSTER *</label>
                     
                     {/* Curated Presets Library */}
                     <div style={{ marginBottom: 12 }}>
@@ -1370,6 +1426,7 @@ export default function CreateEventPage() {
                         OR PASTE CUSTOM IMAGE URL:
                       </div>
                       <input
+                        id="ce-banner-url"
                         required type="url" name="banner_url" value={formData.banner_url}
                         onChange={handleChange} className="ce-input"
                         placeholder="https://images.unsplash.com/..."
@@ -1402,45 +1459,45 @@ export default function CreateEventPage() {
 
                   <div className="ce-form-row" style={{ marginBottom: 16 }}>
                     <div>
-                      <label className="ce-label">START DATE *</label>
-                      <input required type="date" name="startDate" value={formData.startDate} onChange={handleChange} className="ce-input" />
+                      <label htmlFor="ce-start-date" className="ce-label">START DATE *</label>
+                      <input id="ce-start-date" required type="date" name="startDate" value={formData.startDate} onChange={handleChange} className="ce-input" />
                     </div>
                     <div>
-                      <label className="ce-label">START TIME *</label>
-                      <input required type="time" name="startTime" value={formData.startTime} onChange={handleChange} className="ce-input" />
-                    </div>
-                  </div>
-
-                  <div className="ce-form-row" style={{ marginBottom: 16 }}>
-                    <div>
-                      <label className="ce-label">END DATE *</label>
-                      <input required type="date" name="endDate" value={formData.endDate} onChange={handleChange} className="ce-input" />
-                    </div>
-                    <div>
-                      <label className="ce-label">END TIME *</label>
-                      <input required type="time" name="endTime" value={formData.endTime} onChange={handleChange} className="ce-input" />
+                      <label htmlFor="ce-start-time" className="ce-label">START TIME *</label>
+                      <input id="ce-start-time" required type="time" name="startTime" value={formData.startTime} onChange={handleChange} className="ce-input" />
                     </div>
                   </div>
 
                   <div className="ce-form-row" style={{ marginBottom: 16 }}>
                     <div>
-                      <label className="ce-label">REGISTRATION START DATE *</label>
-                      <input required type="date" name="registrationStartDate" value={formData.registrationStartDate} onChange={handleChange} className="ce-input" />
+                      <label htmlFor="ce-end-date" className="ce-label">END DATE *</label>
+                      <input id="ce-end-date" required type="date" name="endDate" value={formData.endDate} onChange={handleChange} className="ce-input" />
                     </div>
                     <div>
-                      <label className="ce-label">REGISTRATION START TIME *</label>
-                      <input required type="time" name="registrationStartTime" value={formData.registrationStartTime} onChange={handleChange} className="ce-input" />
+                      <label htmlFor="ce-end-time" className="ce-label">END TIME *</label>
+                      <input id="ce-end-time" required type="time" name="endTime" value={formData.endTime} onChange={handleChange} className="ce-input" />
                     </div>
                   </div>
 
                   <div className="ce-form-row" style={{ marginBottom: 16 }}>
                     <div>
-                      <label className="ce-label">REGISTRATION END DATE *</label>
-                      <input required type="date" name="registrationEndDate" value={formData.registrationEndDate} onChange={handleChange} className="ce-input" />
+                      <label htmlFor="ce-reg-start-date" className="ce-label">REGISTRATION START DATE *</label>
+                      <input id="ce-reg-start-date" required type="date" name="registrationStartDate" value={formData.registrationStartDate} onChange={handleChange} className="ce-input" />
                     </div>
                     <div>
-                      <label className="ce-label">REGISTRATION END TIME *</label>
-                      <input required type="time" name="registrationEndTime" value={formData.registrationEndTime} onChange={handleChange} className="ce-input" />
+                      <label htmlFor="ce-reg-start-time" className="ce-label">REGISTRATION START TIME *</label>
+                      <input id="ce-reg-start-time" required type="time" name="registrationStartTime" value={formData.registrationStartTime} onChange={handleChange} className="ce-input" />
+                    </div>
+                  </div>
+
+                  <div className="ce-form-row" style={{ marginBottom: 16 }}>
+                    <div>
+                      <label htmlFor="ce-reg-end-date" className="ce-label">REGISTRATION END DATE *</label>
+                      <input id="ce-reg-end-date" required type="date" name="registrationEndDate" value={formData.registrationEndDate} onChange={handleChange} className="ce-input" />
+                    </div>
+                    <div>
+                      <label htmlFor="ce-reg-end-time" className="ce-label">REGISTRATION END TIME *</label>
+                      <input id="ce-reg-end-time" required type="time" name="registrationEndTime" value={formData.registrationEndTime} onChange={handleChange} className="ce-input" />
                     </div>
                   </div>
 
@@ -1455,9 +1512,10 @@ export default function CreateEventPage() {
                   )}
 
                   <div className="ce-field">
-                    <label className="ce-label">LOCATION / VENUE NAME</label>
+                    <label htmlFor="ce-location-name" className="ce-label">LOCATION / VENUE NAME</label>
                     <div style={{ position: 'relative' }}>
                       <input
+                        id="ce-location-name"
                         type="text" name="location_name" value={formData.location_name}
                         onChange={handleChange} className="ce-input"
                         placeholder="e.g. University Main Auditorium / Hall B"
@@ -1640,10 +1698,11 @@ export default function CreateEventPage() {
 
                   {/* Maximum Capacity */}
                   <div className="ce-field">
-                    <label className="ce-label">
+                    <label htmlFor="ce-max-capacity" className="ce-label">
                       {formData.registration_type === 'TEAM' ? 'MAXIMUM REGISTERED TEAMS' : 'MAXIMUM PARTICIPANT CAPACITY'}
                     </label>
                     <input
+                      id="ce-max-capacity"
                       type="number" min="1" name="max_capacity" value={formData.max_capacity}
                       onChange={handleChange} placeholder="Leave empty for unlimited capacity"
                       className="ce-input"
@@ -1652,8 +1711,9 @@ export default function CreateEventPage() {
 
                   {formData.registration_type === 'TEAM' && (
                     <div className="ce-field">
-                      <label className="ce-label">MAXIMUM PARTICIPANTS</label>
+                      <label htmlFor="ce-max-participants" className="ce-label">MAXIMUM PARTICIPANTS</label>
                       <input
+                        id="ce-max-participants"
                         type="number" min="1" name="max_participants" value={formData.max_participants}
                         onChange={handleChange} placeholder="Leave empty for unlimited participants across all teams"
                         className="ce-input"

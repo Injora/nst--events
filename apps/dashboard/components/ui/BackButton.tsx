@@ -28,7 +28,7 @@ export function BackButton({ fallbackHref = '/student/home', label = 'Back', cla
     <button
       onClick={handleBack}
       className={cn(
-        "flex items-center gap-2 text-m3-on-surface-variant hover:text-m3-on-surface hover:bg-m3-surface-variant/50 p-2 rounded-lg transition-colors",
+        "flex items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 p-2 rounded-lg transition-colors",
         className
       )}
       aria-label={label}

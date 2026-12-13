@@ -82,110 +82,80 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 const projectDetailStyles = `
 
   :root {
-    --bg-black: #050505;
-    --bg-paper-white: #F5F5F2;
-    --bg-dark-card: #0d0e12;
+    --bg-black: #070B14;
+    --bg-paper-white: #F8FAFC;
+    --bg-dark-card: #111625;
     --electric-blue: #0057FF;
-    --acid-green: #C8FF00;
-    --warm-red: #FF3B30;
-    --warm-amber: #FF9500;
-    --font-display: 'Syne', 'Outfit', sans-serif;
-    --font-body: 'Inter', sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
+    --acid-green: #10B981;
+    --warm-red: #EF4444;
+    --warm-amber: #F59E0B;
+    --font-display: var(--font-display, 'Plus Jakarta Sans', 'Inter', sans-serif);
+    --font-body: var(--font-sans, 'Inter', sans-serif);
+    --font-mono: var(--font-mono, 'JetBrains Mono', monospace);
   }
 
   .proj-detail-page {
     width: 100%;
     min-height: 100vh;
-    background-color: var(--bg-black);
-    color: var(--bg-paper-white);
+    background-color: #070B14;
+    color: #F8FAFC;
     font-family: var(--font-body);
     position: relative;
     overflow-x: hidden;
   }
 
   html.light .proj-detail-page, .light .proj-detail-page {
-    background-color: #fbfbfb;
-    color: #131313;
+    background-color: #F8FAFC;
+    color: #0F172A;
   }
 
-  .proj-dot-grid {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-    opacity: 0.25;
-    background-image: radial-gradient(rgba(245, 245, 242, 0.12) 1px, transparent 1px);
-    background-size: 24px 24px;
-  }
-
-  html.light .proj-dot-grid, .light .proj-dot-grid {
-    opacity: 0.15;
-    background-image: radial-gradient(rgba(0, 0, 0, 0.12) 1px, transparent 1px);
-  }
-
+  .proj-dot-grid,
   .proj-watermark {
-    position: absolute;
-    top: 40px;
-    right: 20px;
-    font-family: var(--font-display);
-    font-size: clamp(70px, 12vw, 160px);
-    font-weight: 900;
-    color: rgba(245, 245, 242, 0.02);
-    text-transform: uppercase;
-    pointer-events: none;
-    user-select: none;
-    line-height: 0.8;
-    z-index: 0;
-  }
-
-  html.light .proj-watermark, .light .proj-watermark {
-    color: rgba(0, 0, 0, 0.03);
+    display: none;
   }
 
   .neo-panel-card {
-    background: #0d0e12;
-    border: 2px solid rgba(245, 245, 242, 0.15);
-    box-shadow: 6px 6px 0px rgba(0, 0, 0, 0.7);
+    background: #111625;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    box-shadow: 0 10px 28px -12px rgba(2, 6, 23, 0.6);
     transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
   }
 
   .neo-panel-card:hover {
-    border-color: var(--electric-blue);
-    box-shadow: 6px 6px 0px var(--electric-blue);
-    transform: translate3d(-2px, -2px, 0);
+    border-color: rgba(59, 130, 246, 0.45);
+    box-shadow: 0 16px 36px -14px rgba(0, 87, 255, 0.25);
+    transform: translateY(-2px);
   }
 
   html.light .neo-panel-card, .light .neo-panel-card {
     background: #ffffff;
-    border: 2px solid #000000;
-    box-shadow: 6px 6px 0px #000000;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.08);
   }
 
   html.light .neo-panel-card:hover, .light .neo-panel-card:hover {
-    border-color: #000000;
-    box-shadow: 8px 8px 0px #000000;
+    border-color: rgba(0, 87, 255, 0.35);
+    box-shadow: 0 14px 32px -12px rgba(0, 87, 255, 0.14);
   }
 
   .neo-tag-pill {
     font-family: var(--font-mono);
     font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
+    font-weight: 600;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 10px;
-    border-radius: 0;
-    border: 1px solid rgba(245, 245, 242, 0.2);
-    background: rgba(245, 245, 242, 0.05);
+    padding: 4px 12px;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.06);
   }
 
   html.light .neo-tag-pill, .light .neo-tag-pill {
-    border: 1px solid #000000;
-    background: #f0f0f0;
-    color: #000000;
+    border: 1px solid #E2E8F0;
+    background: #F1F5F9;
+    color: #334155;
   }
 `;
 

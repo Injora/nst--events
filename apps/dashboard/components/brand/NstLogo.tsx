@@ -79,11 +79,11 @@ export function NstLogo({
       <NstLogoMark size={current.mark} withSquircle={withSquircle} />
       {variant !== 'mark-only' && (
         <div className="flex flex-col leading-none">
-          <div className={`font-stitch-headline font-extrabold tracking-tight text-white ${current.text}`}>
+          <div className={`font-extrabold tracking-tight text-white ${current.text}`}>
             NST <span className="text-[#0047FF]">EVENTS</span>
           </div>
           {showSubtitle && variant !== 'compact' && (
-            <div className={`font-stitch-label font-medium tracking-widest text-[#717487] uppercase mt-1 ${current.sub}`}>
+            <div className={`font-mono font-medium tracking-widest text-[#717487] uppercase mt-1 ${current.sub}`}>
               Newton School of Technology
             </div>
           )}

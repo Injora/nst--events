@@ -2,6 +2,7 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 
 import React, { useEffect, useState } from "react";
+import { StyleProvider } from "@ant-design/cssinjs";
 import { ConfigProvider, theme as antdTheme, App } from "antd";
 import { ThemeProvider as NextThemeProvider, useTheme } from "next-themes";
 
@@ -114,17 +115,19 @@ function AntdConfigProvider({ children }: { children: React.ReactNode }) {
   const isDark = mounted && resolvedTheme === "dark";
 
   return (
-    <ConfigProvider
-      theme={{
-        algorithm: isDark
-          ? antdTheme.darkAlgorithm
-          : antdTheme.defaultAlgorithm,
-        token: isDark ? darkTheme.token : lightTheme.token,
-        components: isDark ? darkTheme.components : lightTheme.components,
-      }}
-    >
-      <App>{children}</App>
-    </ConfigProvider>
+    <StyleProvider layer>
+      <ConfigProvider
+        theme={{
+          algorithm: isDark
+            ? antdTheme.darkAlgorithm
+            : antdTheme.defaultAlgorithm,
+          token: isDark ? darkTheme.token : lightTheme.token,
+          components: isDark ? darkTheme.components : lightTheme.components,
+        }}
+      >
+        <App>{children}</App>
+      </ConfigProvider>
+    </StyleProvider>
   );
 }
 

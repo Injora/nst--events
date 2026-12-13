@@ -198,7 +198,7 @@ export default function RedirectPage() {
 
       {/* Bottom Sub-Footer */}
       <div className="relative z-10 mt-4 sm:mt-6 font-mono text-[9px] sm:text-[10px] text-[#424654] tracking-wider sm:tracking-widest uppercase text-center px-4">
-        NST Student Developer Community © 2026 // ALL SYSTEMS MONITORED
+        NST Student Developer Club © 2026 // ALL SYSTEMS MONITORED
       </div>
     </div>
   );

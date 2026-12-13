@@ -324,7 +324,7 @@ export default function SplashScreen() {
 
           <View style={styles.diagnosticsRow}>
             <View style={styles.diagnosticItem}>
-              <Text style={styles.diagnosticText}>DEV: NST DEVELOPERS CLUB</Text>
+              <Text style={styles.diagnosticText}>DEV: NST STUDENT DEVELOPER CLUB</Text>
             </View>
             <View style={styles.diagnosticItem}>
               <Text style={styles.diagnosticText}>AUTH: HSM VALIDATED</Text>

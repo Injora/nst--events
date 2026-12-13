@@ -171,19 +171,19 @@ export default async function HomePage() {
           >
             <Link
               href="/student/campus/discover"
-              className="hover:text-[#0046d1] dark:hover:text-[#b7c4ff] transition-colors focus-visible:outline-none focus-visible:underline"
+              className="text-[#434656] dark:text-[#c3c5d9] hover:text-[#0046d1] dark:hover:text-[#b7c4ff] transition-colors focus-visible:outline-none focus-visible:underline"
             >
               Events
             </Link>
             <Link
               href="/projects"
-              className="hover:text-[#0046d1] dark:hover:text-[#b7c4ff] transition-colors focus-visible:outline-none focus-visible:underline"
+              className="text-[#434656] dark:text-[#c3c5d9] hover:text-[#0046d1] dark:hover:text-[#b7c4ff] transition-colors focus-visible:outline-none focus-visible:underline"
             >
               Projects
             </Link>
             <Link
               href="/students"
-              className="hover:text-[#0046d1] dark:hover:text-[#b7c4ff] transition-colors focus-visible:outline-none focus-visible:underline"
+              className="text-[#434656] dark:text-[#c3c5d9] hover:text-[#0046d1] dark:hover:text-[#b7c4ff] transition-colors focus-visible:outline-none focus-visible:underline"
             >
               Directory
             </Link>
@@ -528,26 +528,26 @@ export default async function HomePage() {
                 Newton School of Technology (NST)
               </div>
               <div className="text-[11px] text-[#74777f] dark:text-[#8d90a2]">
-                NST Student Developer Community (SDC) &bull; ADYPU Campus, Pune
+                NST Student Developer Club (SDC) &bull; ADYPU Campus, Pune
               </div>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-6 uppercase">
-            <Link href="/privacy-policy" className="hover:text-[#0046d1] dark:hover:text-[#b7c4ff] transition-colors">
+            <Link href="/privacy-policy" className="text-[#434656] dark:text-[#c3c5d9] hover:text-[#0046d1] dark:hover:text-[#b7c4ff] transition-colors">
               Privacy Policy
             </Link>
-            <Link href="/projects" className="hover:text-[#0046d1] dark:hover:text-[#b7c4ff] transition-colors">
+            <Link href="/projects" className="text-[#434656] dark:text-[#c3c5d9] hover:text-[#0046d1] dark:hover:text-[#b7c4ff] transition-colors">
               Projects
             </Link>
-            <Link href="/students" className="hover:text-[#0046d1] dark:hover:text-[#b7c4ff] transition-colors">
+            <Link href="/students" className="text-[#434656] dark:text-[#c3c5d9] hover:text-[#0046d1] dark:hover:text-[#b7c4ff] transition-colors">
               Directory
             </Link>
             <a
               href="https://github.com/nst-sdc"
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:text-[#0046d1] dark:hover:text-[#b7c4ff] transition-colors inline-flex items-center gap-1"
+              className="text-[#434656] dark:text-[#c3c5d9] hover:text-[#0046d1] dark:hover:text-[#b7c4ff] transition-colors inline-flex items-center gap-1"
             >
               GitHub <ExternalLink className="w-3 h-3" />
             </a>

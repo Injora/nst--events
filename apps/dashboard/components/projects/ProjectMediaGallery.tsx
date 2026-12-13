@@ -137,7 +137,7 @@ export function ProjectMediaGallery({
   return (
     <div className={`space-y-4 ${className}`}>
       {/* Main Viewport */}
-      <div className="relative w-full rounded-none overflow-hidden border-2 border-black/15 dark:border-white/15 bg-zinc-950 shadow-[8px_8px_0px_#0057FF]">
+      <div className="relative w-full rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-950 shadow-lg">
         {activeMedia.type === 'cover' ? (
           <div className="relative">
             <ProjectCoverBanner
@@ -156,7 +156,7 @@ export function ProjectMediaGallery({
                 type="button"
                 onClick={() => setLightboxOpen(true)}
                 aria-label="View full size image"
-                className="absolute top-4 right-4 z-20 p-2.5 rounded-none bg-black/80 hover:bg-[#0057FF] text-white border-2 border-white/20 transition-all shadow-[2px_2px_0px_#000]"
+                className="absolute top-4 right-4 z-20 p-2.5 rounded-xl bg-slate-950/75 backdrop-blur-md hover:bg-[#0057FF] text-white border border-white/20 transition-colors shadow-sm cursor-pointer"
                 title="Expand image"
               >
                 <Maximize2 className="w-4 h-4" />
@@ -164,7 +164,7 @@ export function ProjectMediaGallery({
             )}
           </div>
         ) : activeMedia.type === 'screenshot' ? (
-          <div className="relative h-64 sm:h-80 md:h-[420px] bg-black flex items-center justify-center group">
+          <div className="relative h-64 sm:h-80 md:h-[420px] bg-slate-950 flex items-center justify-center group">
             <img
               src={activeMedia.url}
               alt={`${title} - ${activeMedia.title}`}
@@ -173,14 +173,14 @@ export function ProjectMediaGallery({
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
 
             {/* Caption & Controls */}
-            <div className="absolute bottom-4 left-4 right-4 z-10 flex items-center justify-between text-xs font-mono text-zinc-300">
-              <span className="px-3 py-1.5 rounded-none bg-black/90 border border-zinc-700 text-xs font-bold uppercase tracking-wider">
+            <div className="absolute bottom-4 left-4 right-4 z-10 flex items-center justify-between text-xs text-slate-200">
+              <span className="px-3 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-white/15 text-xs font-medium">
                 {activeMedia.caption}
               </span>
               <button
                 type="button"
                 onClick={() => setLightboxOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-none bg-black/90 hover:bg-[#0057FF] border border-zinc-700 text-white transition-colors uppercase font-bold tracking-wider"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md hover:bg-[#0057FF] border border-white/15 text-white transition-colors font-semibold cursor-pointer"
               >
                 <Maximize2 className="w-3.5 h-3.5" />
                 <span>Expand</span>
@@ -189,7 +189,7 @@ export function ProjectMediaGallery({
           </div>
         ) : (
           /* Video View */
-          <div className="relative h-64 sm:h-80 md:h-[420px] bg-black flex items-center justify-center">
+          <div className="relative h-64 sm:h-80 md:h-[420px] bg-slate-950 flex items-center justify-center">
             {videoEmbed ? (
               <iframe
                 src={videoEmbed}
@@ -200,21 +200,21 @@ export function ProjectMediaGallery({
               />
             ) : (
               <div className="text-center p-8 max-w-md">
-                <div className="w-16 h-16 rounded-none bg-rose-500/10 border-2 border-rose-500 flex items-center justify-center text-rose-400 mx-auto mb-4">
+                <div className="w-16 h-16 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 mx-auto mb-4">
                   <VideoIcon className="w-8 h-8" />
                 </div>
-                <h3 className="text-lg font-black text-white uppercase mb-2 font-['Syne',sans-serif]">Video Demonstration</h3>
-                <p className="text-xs font-mono text-zinc-400 mb-6 leading-relaxed">
+                <h3 className="text-lg font-bold text-white mb-2">Video Demonstration</h3>
+                <p className="text-xs text-slate-400 mb-6 leading-relaxed">
                   The creator provided an external video demonstration artifact.
                 </p>
                 <a
                   href={activeMedia.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-none bg-rose-600 hover:bg-rose-500 text-white text-xs font-mono font-bold uppercase tracking-wider transition-all shadow-[4px_4px_0px_#000]"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition-colors shadow-sm no-underline"
                 >
                   <ExternalLink className="w-4 h-4" />
-                  <span>Watch Video on External Player</span>
+                  <span>Watch video on external player</span>
                 </a>
               </div>
             )}

@@ -27,96 +27,148 @@ import {
 
 const portfolioSettingsStyles = `
   .sps-container {
-    border: 3px solid #000000;
+    --electric-blue: #0057FF;
+    --acid-green: #10B981;
+    --warm-red: #EF4444;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 20px;
     background: #FFFFFF;
-    color: #0A0D14;
-    padding: 32px;
-    box-shadow: 12px 12px 0px var(--electric-blue);
+    color: #0F172A;
+    padding: 28px;
+    box-shadow: 0 12px 32px -14px rgba(15, 23, 42, 0.08);
   }
   html.dark .sps-container, .dark .sps-container {
-    border: 2px solid rgba(245,245,242,0.2);
-    background: #0d0e12;
-    color: #F5F5F2;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #111625;
+    color: #F8FAFC;
+    box-shadow: 0 16px 38px -16px rgba(2, 6, 23, 0.65);
   }
   .sps-panel {
-    background: #F8F9FA;
-    border: 2px solid #000000;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
     padding: 20px;
-    margin-bottom: 28px;
+    margin-bottom: 24px;
   }
   html.dark .sps-panel, .dark .sps-panel {
-    background: #000000;
-    border: 2px solid rgba(245,245,242,0.2);
+    background: #0B101D;
+    border: 1px solid rgba(255, 255, 255, 0.08);
   }
   .sps-input-wrap {
     display: flex;
     align-items: center;
     background: #FFFFFF;
-    border: 1px solid #000000;
+    border: 1px solid #CBD5E1;
+    border-radius: 12px;
   }
   html.dark .sps-input-wrap, .dark .sps-input-wrap {
-    background: #050505;
-    border: 1px solid rgba(245,245,242,0.3);
+    background: #111625;
+    border: 1px solid rgba(255, 255, 255, 0.14);
   }
   .sps-input-field {
     background: #FFFFFF;
-    border: 1px solid #D0D5DD;
-    color: #0A0D14;
-    font-family: var(--font-mono);
+    border: 1px solid #CBD5E1;
+    border-radius: 12px;
+    color: #0F172A;
+    font-family: var(--font-sans, 'Inter', sans-serif);
     outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .sps-input-field:focus {
+    border-color: var(--electric-blue);
+    box-shadow: 0 0 0 3px rgba(0, 87, 255, 0.14);
   }
   html.dark .sps-input-field, .dark .sps-input-field {
-    background: #050505;
-    border: 1px solid rgba(245,245,242,0.3);
-    color: #FFFFFF;
+    background: #111625;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #F8FAFC;
   }
   .sps-textarea-field {
     background: #FFFFFF;
-    border: 1px solid #D0D5DD;
-    color: #0A0D14;
-    font-family: var(--font-body);
+    border: 1px solid #CBD5E1;
+    border-radius: 12px;
+    color: #0F172A;
+    font-family: var(--font-sans, 'Inter', sans-serif);
     outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .sps-textarea-field:focus {
+    border-color: var(--electric-blue);
+    box-shadow: 0 0 0 3px rgba(0, 87, 255, 0.14);
   }
   html.dark .sps-textarea-field, .dark .sps-textarea-field {
-    background: #050505;
-    border: 1px solid rgba(245,245,242,0.3);
-    color: #FFFFFF;
+    background: #111625;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #F8FAFC;
   }
   .sps-card-item {
     background: #FFFFFF;
-    border: 1px solid #000000;
-    color: #0A0D14;
+    border: 1px solid #E2E8F0;
+    border-radius: 14px;
+    color: #0F172A;
   }
   html.dark .sps-card-item, .dark .sps-card-item {
-    background: #000000;
-    border: 1px solid rgba(245,245,242,0.2);
-    color: #F5F5F2;
+    background: #0B101D;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #F8FAFC;
   }
   .sps-text-subtle {
-    color: #475467;
+    color: #64748B;
   }
   html.dark .sps-text-subtle, .dark .sps-text-subtle {
-    color: #a0a4b8;
+    color: #94A3B8;
   }
   .sps-btn-neutral {
     background: #FFFFFF;
-    border: 2px solid #000000;
-    color: #0A0D14;
+    border: 1px solid #CBD5E1;
+    border-radius: 10px;
+    color: #0F172A;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .sps-btn-neutral:hover:not(:disabled) {
+    background: #F1F5F9;
+    border-color: #94A3B8;
   }
   html.dark .sps-btn-neutral, .dark .sps-btn-neutral {
-    background: #050505;
-    border: 2px solid var(--electric-blue);
-    color: #FFFFFF;
+    background: #161D31;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #F8FAFC;
+  }
+  html.dark .sps-btn-neutral:hover:not(:disabled) {
+    background: #1E293B;
+    border-color: rgba(255, 255, 255, 0.25);
   }
   .sps-skill-chip {
-    background: #F0F4FF;
-    border: 1px solid #0057FF;
+    background: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    border-radius: 9999px;
     color: #0057FF;
   }
   html.dark .sps-skill-chip, .dark .sps-skill-chip {
-    background: #050505;
-    border: 1px solid rgba(245,245,242,0.3);
-    color: var(--acid-green);
+    background: rgba(59, 130, 246, 0.14);
+    border: 1px solid rgba(96, 165, 250, 0.3);
+    color: #93C5FD;
+  }
+  .sps-container .profile-cta-btn {
+    background: #0057FF;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 12px;
+    padding: 10px 18px;
+    font-family: var(--font-sans, 'Inter', sans-serif);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 8px 20px -8px rgba(0, 87, 255, 0.55);
+    transition: background 0.15s ease, transform 0.15s ease;
+  }
+  .sps-container .profile-cta-btn:hover:not(:disabled) {
+    background: #0042C7;
+    transform: translateY(-1px);
+  }
+  .sps-container .profile-cta-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
   }
 `;
 
@@ -327,11 +379,12 @@ export function StudentPortfolioSettings() {
             onClick={() => setShowPreviewModal(true)}
             style={{
               background: 'transparent',
-              border: '2px solid var(--electric-blue)',
+              border: '1px solid var(--electric-blue)',
+              borderRadius: '10px',
               color: 'var(--electric-blue)',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '11px',
-              fontWeight: 700,
+              fontFamily: 'var(--font-sans, Inter, sans-serif)',
+              fontSize: '12px',
+              fontWeight: 600,
               padding: '8px 16px',
               cursor: 'pointer',
               display: 'inline-flex',
@@ -340,18 +393,19 @@ export function StudentPortfolioSettings() {
             }}
           >
             <Eye size={14} />
-            <span>LIVE PREVIEW</span>
+            <span>Live Preview</span>
           </button>
           <Link
             href={`/students/${profile.slug}`}
             target="_blank"
             style={{
               background: 'var(--electric-blue)',
-              border: '2px solid var(--electric-blue)',
+              border: '1px solid var(--electric-blue)',
+              borderRadius: '10px',
               color: '#ffffff',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '11px',
-              fontWeight: 700,
+              fontFamily: 'var(--font-sans, Inter, sans-serif)',
+              fontSize: '12px',
+              fontWeight: 600,
               padding: '8px 16px',
               textDecoration: 'none',
               display: 'inline-flex',
@@ -359,7 +413,7 @@ export function StudentPortfolioSettings() {
               gap: '6px',
             }}
           >
-            <span>VIEW PUBLIC DOSSIER</span>
+            <span>View Public Dossier</span>
             <ExternalLink size={14} />
           </Link>
         </div>
@@ -371,15 +425,21 @@ export function StudentPortfolioSettings() {
 
       {/* ── 1. Canonical Public Handle & Link Sharing ── */}
       <div className="sps-panel">
-        <div className="micro-annotation" style={{ marginBottom: '8px' }}>
+        <label
+          htmlFor="portfolio-handle"
+          className="micro-annotation"
+          style={{ display: 'block', marginBottom: '8px' }}
+        >
           CANONICAL PUBLIC URL & HANDLE
-        </div>
+        </label>
         <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
           <div className="sps-input-wrap" style={{ flex: '1 1 280px', padding: '8px 14px' }}>
             <span className="sps-text-subtle" style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', marginRight: '4px' }}>
               /students/
             </span>
             <input
+              id="portfolio-handle"
+              name="portfolioHandle"
               type="text"
               value={handle}
               onChange={(e) => setHandle(e.target.value.toLowerCase())}
@@ -388,6 +448,8 @@ export function StudentPortfolioSettings() {
               style={{
                 background: 'transparent',
                 border: 'none',
+                borderRadius: 0,
+                boxShadow: 'none',
                 width: '100%',
                 fontWeight: 700,
               }}
@@ -456,17 +518,18 @@ export function StudentPortfolioSettings() {
           <button
             onClick={toggleDirectoryListed}
             style={{
-              background: profile.directoryListed ? 'var(--electric-blue)' : '#222',
-              border: '2px solid #000',
+              background: profile.directoryListed ? 'var(--electric-blue)' : '#334155',
+              border: 'none',
+              borderRadius: '10px',
               color: '#fff',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '11px',
-              fontWeight: 700,
-              padding: '6px 14px',
+              fontFamily: 'var(--font-sans, Inter, sans-serif)',
+              fontSize: '12px',
+              fontWeight: 600,
+              padding: '7px 14px',
               cursor: 'pointer',
             }}
           >
-            {profile.directoryListed ? 'LISTED ✓' : 'UNLISTED'}
+            {profile.directoryListed ? 'Listed ✓' : 'Unlisted'}
           </button>
         </div>
       </div>
@@ -494,7 +557,7 @@ export function StudentPortfolioSettings() {
                 key={key}
                 className="sps-card-item"
                 style={{
-                  border: `2px solid ${isVisible ? 'var(--electric-blue)' : 'var(--border-subtle, rgba(0,0,0,0.15))'}`,
+                  borderColor: isVisible ? 'var(--electric-blue)' : undefined,
                   padding: '16px',
                   display: 'flex',
                   flexDirection: 'column',
@@ -525,18 +588,17 @@ export function StudentPortfolioSettings() {
                   onClick={() => toggleSection(key as keyof SectionVisibility)}
                   style={{
                     background: isVisible ? 'var(--electric-blue)' : 'transparent',
-                    border: '1px solid var(--border-default, rgba(0,0,0,0.2))',
+                    border: isVisible ? '1px solid var(--electric-blue)' : '1px solid rgba(148, 163, 184, 0.35)',
+                    borderRadius: '10px',
                     color: isVisible ? '#ffffff' : 'inherit',
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: '10px',
-                    fontWeight: 700,
-                    padding: '6px 10px',
+                    fontFamily: 'var(--font-sans, Inter, sans-serif)',
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    padding: '7px 12px',
                     cursor: 'pointer',
-                    textTransform: 'uppercase',
-                    letterSpacing: '1px',
                   }}
                 >
-                  {isVisible ? 'HIDE SECTION' : 'SHOW ON PROFILE'}
+                  {isVisible ? 'Hide section' : 'Show on profile'}
                 </button>
               </div>
             );
@@ -552,10 +614,12 @@ export function StudentPortfolioSettings() {
 
         {/* Headline */}
         <div style={{ marginBottom: '18px' }}>
-          <label className="sps-text-subtle" style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '11px', marginBottom: '6px' }}>
+          <label htmlFor="portfolio-headline" className="sps-text-subtle" style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '11px', marginBottom: '6px' }}>
             HEADLINE (E.G. &ldquo;SYSTEMS & FULL-STACK ENGINEER | ML RESEARCHER&rdquo;)
           </label>
           <input
+            id="portfolio-headline"
+            name="headline"
             type="text"
             value={headline}
             onChange={(e) => setHeadline(e.target.value)}
@@ -572,10 +636,12 @@ export function StudentPortfolioSettings() {
 
         {/* Bio */}
         <div style={{ marginBottom: '18px' }}>
-          <label className="sps-text-subtle" style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '11px', marginBottom: '6px' }}>
+          <label htmlFor="portfolio-bio" className="sps-text-subtle" style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '11px', marginBottom: '6px' }}>
             SHORT BIOGRAPHY / PORTFOLIO INTRO
           </label>
           <textarea
+            id="portfolio-bio"
+            name="bio"
             value={bio}
             onChange={(e) => setBio(e.target.value)}
             maxLength={1000}
@@ -593,11 +659,13 @@ export function StudentPortfolioSettings() {
 
         {/* Skills Tag Manager */}
         <div style={{ marginBottom: '20px' }}>
-          <label className="sps-text-subtle" style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '11px', marginBottom: '6px' }}>
+          <label htmlFor="portfolio-new-skill" className="sps-text-subtle" style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '11px', marginBottom: '6px' }}>
             TECHNICAL SKILLS (MAX 20)
           </label>
           <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
             <input
+              id="portfolio-new-skill"
+              name="newSkill"
               type="text"
               value={newSkill}
               onChange={(e) => setNewSkill(e.target.value)}
@@ -614,15 +682,16 @@ export function StudentPortfolioSettings() {
               style={{
                 background: 'var(--electric-blue)',
                 border: 'none',
+                borderRadius: '10px',
                 color: '#ffffff',
-                fontFamily: 'var(--font-mono)',
-                fontSize: '11px',
-                fontWeight: 700,
+                fontFamily: 'var(--font-sans, Inter, sans-serif)',
+                fontSize: '12px',
+                fontWeight: 600,
                 padding: '8px 16px',
                 cursor: 'pointer',
               }}
             >
-              ADD SKILL +
+              Add Skill +
             </button>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
@@ -654,10 +723,12 @@ export function StudentPortfolioSettings() {
         {/* Links */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '12px', marginBottom: '20px' }}>
           <div>
-            <label className="sps-text-subtle" style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '10px', marginBottom: '4px' }}>
+            <label htmlFor="portfolio-link-github" className="sps-text-subtle" style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '10px', marginBottom: '4px' }}>
               GITHUB PROFILE URL
             </label>
             <input
+              id="portfolio-link-github"
+              name="githubUrl"
               type="url"
               value={links.github}
               onChange={(e) => setLinks({ ...links, github: e.target.value })}
@@ -667,10 +738,12 @@ export function StudentPortfolioSettings() {
             />
           </div>
           <div>
-            <label className="sps-text-subtle" style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '10px', marginBottom: '4px' }}>
+            <label htmlFor="portfolio-link-linkedin" className="sps-text-subtle" style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '10px', marginBottom: '4px' }}>
               LINKEDIN PROFILE URL
             </label>
             <input
+              id="portfolio-link-linkedin"
+              name="linkedinUrl"
               type="url"
               value={links.linkedin}
               onChange={(e) => setLinks({ ...links, linkedin: e.target.value })}
@@ -680,10 +753,12 @@ export function StudentPortfolioSettings() {
             />
           </div>
           <div>
-            <label className="sps-text-subtle" style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '10px', marginBottom: '4px' }}>
+            <label htmlFor="portfolio-link-portfolio" className="sps-text-subtle" style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '10px', marginBottom: '4px' }}>
               PERSONAL PORTFOLIO URL
             </label>
             <input
+              id="portfolio-link-portfolio"
+              name="portfolioUrl"
               type="url"
               value={links.portfolio}
               onChange={(e) => setLinks({ ...links, portfolio: e.target.value })}
@@ -693,10 +768,12 @@ export function StudentPortfolioSettings() {
             />
           </div>
           <div>
-            <label className="sps-text-subtle" style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '10px', marginBottom: '4px' }}>
+            <label htmlFor="portfolio-link-other" className="sps-text-subtle" style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: '10px', marginBottom: '4px' }}>
               OTHER PROFILE / BLOG URL
             </label>
             <input
+              id="portfolio-link-other"
+              name="otherUrl"
               type="url"
               value={links.other}
               onChange={(e) => setLinks({ ...links, other: e.target.value })}
@@ -901,9 +978,9 @@ export function StudentPortfolioSettings() {
             </div>
 
             {/* Dossier Mock */}
-            <div style={{ border: '2px solid var(--border-strong, #000)', padding: '24px', background: 'var(--surface-card, #FFFFFF)', marginBottom: '20px' }}>
+            <div style={{ border: '1px solid var(--border-subtle, #E2E8F0)', borderRadius: '16px', padding: '24px', background: 'var(--surface-card, #FFFFFF)', marginBottom: '20px' }}>
               <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
-                <div style={{ width: '64px', height: '64px', background: 'var(--electric-blue)', border: '2px solid #000', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-display)', fontSize: '24px', fontWeight: 900, color: '#fff' }}>
+                <div style={{ width: '64px', height: '64px', background: '#0057FF', borderRadius: '16px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-display)', fontSize: '24px', fontWeight: 900, color: '#fff' }}>
                   {visibility.avatar && data.user.avatarUrl ? (
                     <img src={data.user.avatarUrl} alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   ) : (
@@ -914,7 +991,7 @@ export function StudentPortfolioSettings() {
                   <h4 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 900, margin: 0 }}>
                     {visibility.identity ? data.user.fullName : `@${profile.slug}`}
                   </h4>
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--electric-blue)' }}>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: '#0057FF' }}>
                     @{profile.slug}
                   </div>
                   {visibility.academic && (
@@ -927,7 +1004,7 @@ export function StudentPortfolioSettings() {
 
               {visibility.bio && (
                 <div style={{ marginTop: '16px', borderTop: '1px solid var(--border-subtle, rgba(0,0,0,0.1))', paddingTop: '12px' }}>
-                  {headline && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: 'var(--electric-blue)', fontWeight: 600 }}>{headline}</div>}
+                  {headline && <div style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', color: '#0057FF', fontWeight: 600 }}>{headline}</div>}
                   {bio && <p className="sps-text-subtle" style={{ fontSize: '13px', marginTop: '6px' }}>{bio}</p>}
                 </div>
               )}

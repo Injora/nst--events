@@ -152,7 +152,7 @@ export function StudentEventFormModal({
             <button
               type="button"
               onClick={onClose}
-              className="mt-6 px-6 py-2 border-2 border-black dark:border-white text-zinc-900 dark:text-white font-mono text-xs uppercase font-bold"
+              className="mt-6 px-6 py-2 rounded-xl border border-slate-200 dark:border-white/15 text-slate-800 dark:text-white text-xs font-semibold cursor-pointer"
             >
               Close
             </button>
@@ -160,25 +160,25 @@ export function StudentEventFormModal({
         ) : (
           <form onSubmit={handleSubmit} className="space-y-6">
             {isClosed ? (
-              <div className="p-3 bg-red-500/10 border-2 border-[#FF3B30] text-[#FF3B30] font-mono text-xs flex items-center gap-2">
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 shrink-0" />
-                <span>FORM CLOSED: The submission deadline has passed ({new Date(formDetails.closeAt!).toLocaleString()}).</span>
+                <span>Form closed: The submission deadline has passed ({new Date(formDetails.closeAt!).toLocaleString()}).</span>
               </div>
             ) : formDetails.closeAt ? (
-              <div className="p-3 bg-amber-500/10 border border-amber-500/30 font-mono text-[11px] text-amber-700 dark:text-[#FFE600] flex items-center gap-2">
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-2">
                 <Clock className="w-3.5 h-3.5 shrink-0" />
-                DEADLINE: {new Date(formDetails.closeAt).toLocaleString()}
+                Deadline: {new Date(formDetails.closeAt).toLocaleString()}
               </div>
             ) : null}
 
             {errorMsg && (
-              <div className="p-3 bg-red-500/10 border-2 border-[#FF3B30] text-[#FF3B30] font-mono text-xs flex items-center gap-2">
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 {errorMsg}
               </div>
             )}
 
-            <div className="space-y-5 max-h-[55vh] overflow-y-auto pr-2">
+            <div className="space-y-4 max-h-[55vh] overflow-y-auto pr-2">
               {formDetails.fields.map((field) => (
                 <DynamicFieldInput
                   key={field.id}
@@ -192,12 +192,12 @@ export function StudentEventFormModal({
               ))}
             </div>
 
-            <div className="pt-4 border-t-2 border-zinc-200 dark:border-white/10 flex justify-end gap-3">
+            <div className="pt-4 border-t border-slate-100 dark:border-white/10 flex justify-end gap-3">
               <button
                 type="button"
                 onClick={onClose}
                 disabled={isSubmitting}
-                className="px-6 py-2.5 border-2 border-black/20 dark:border-white/20 text-zinc-700 dark:text-[#a0a4b8] hover:text-black dark:hover:text-white font-mono text-xs font-bold uppercase transition-colors"
+                className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 text-xs font-semibold transition-colors cursor-pointer"
               >
                 {isClosed ? 'Close' : 'Cancel'}
               </button>
@@ -205,10 +205,10 @@ export function StudentEventFormModal({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-8 py-2.5 bg-[#0057FF] text-white hover:bg-[#0042c7] border-2 border-black font-mono text-xs font-bold uppercase tracking-widest flex items-center gap-2 shadow-[3px_3px_0px_#0A0D14] dark:shadow-[3px_3px_0px_#000] disabled:opacity-50 transition-all cursor-pointer"
+                  className="px-6 py-2.5 rounded-xl bg-[#0057FF] text-white hover:bg-[#0042c7] text-xs font-semibold flex items-center gap-2 shadow-sm disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  {isSubmitting ? 'TRANSMITTING...' : 'TRANSMIT RESPONSES ↗'}
+                  {isSubmitting ? 'Submitting...' : 'Submit responses'}
                 </button>
               )}
             </div>

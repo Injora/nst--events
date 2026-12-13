@@ -114,9 +114,9 @@ describe('Student Home: Event Cards Data Flow & Error States', () => {
     render(<StudentHomePage />);
 
     // Must show genuine empty state
-    expect(screen.getByText('NO UPCOMING EVENTS SCHEDULED')).toBeInTheDocument();
+    expect(screen.getByText(/No upcoming events scheduled/i)).toBeInTheDocument();
     expect(screen.getByText(/There are currently no upcoming events on the campus schedule/i)).toBeInTheDocument();
-    expect(screen.getByText('EXPLORE CAMPUS ↗')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Explore campus/i })).toBeInTheDocument();
 
     // Must NOT render any hard-coded sample events
     expect(screen.queryByText(/HACKNST 2026: AI SYSTEMS FLAGSHIP/i)).not.toBeInTheDocument();
@@ -131,12 +131,12 @@ describe('Student Home: Event Cards Data Flow & Error States', () => {
 
     render(<StudentHomePage />);
 
-    expect(screen.getByText('FAILED TO LOAD UPCOMING EVENTS')).toBeInTheDocument();
+    expect(screen.getByText(/Failed to load upcoming events/i)).toBeInTheDocument();
     expect(screen.getByText(/We could not retrieve the latest campus event schedule/i)).toBeInTheDocument();
-    expect(screen.getByText('RETRY CONNECTION ↻')).toBeInTheDocument();
+    expect(screen.getByText(/Retry connection/i)).toBeInTheDocument();
 
     // Clicking retry calls refetchEvents
-    fireEvent.click(screen.getByText('RETRY CONNECTION ↻'));
+    fireEvent.click(screen.getByText(/Retry connection/i));
     expect(mockRefetchEvents).toHaveBeenCalled();
 
     // Absolutely no mock events must leak on error
@@ -158,15 +158,13 @@ describe('Student Home: Event Cards Data Flow & Error States', () => {
       ],
     };
 
-    const { container } = render(<StudentHomePage />);
+    render(<StudentHomePage />);
 
-    expect(screen.getByText('Open Source Fireside Chat')).toBeInTheDocument();
+    expect(screen.getAllByText('Open Source Fireside Chat').length).toBeGreaterThan(0);
     // No img element rendered
     expect(screen.queryByAltText('Open Source Fireside Chat')).not.toBeInTheDocument();
-    // Typographic watermark placeholder rendered
-    const placeholder = container.querySelector('.poster-photo-placeholder');
-    expect(placeholder).toBeInTheDocument();
-    expect(placeholder?.textContent).toContain('SEMI');
+    // Typographic poster fallback rendered with category label
+    expect(screen.getAllByText('Seminar').length).toBeGreaterThan(0);
   });
 
   it('gracefully falls back to neutral placeholder when banner image fails to load (onError)', () => {
@@ -194,7 +192,7 @@ describe('Student Home: Event Cards Data Flow & Error States', () => {
     // Trigger image error
     fireEvent.error(img);
 
-    // img should be hidden
-    expect(img.style.display).toBe('none');
+    // img should be replaced by typographic fallback
+    expect(screen.queryByAltText('Cloud Native Summit')).not.toBeInTheDocument();
   });
 });

@@ -258,9 +258,16 @@ export function StudentCalendarView() {
         html.light .student-calendar-view .calendar-controls-box button {
           color: #555566 !important;
         }
+        html.light .student-calendar-view .calendar-controls-box button.bg-\[\#0057FF\] {
+          color: #FFFFFF !important;
+        }
         html.light .student-calendar-view .calendar-controls-box button:hover {
           color: #000000 !important;
           background: #F5F5F2 !important;
+        }
+        html.light .student-calendar-view .calendar-controls-box button.bg-\[\#0057FF\]:hover {
+          color: #FFFFFF !important;
+          background: #0046D1 !important;
         }
         html.light .student-calendar-view .calendar-today-btn {
           background: #FFFFFF !important;
@@ -431,6 +438,9 @@ export function StudentCalendarView() {
           {/* Event Type Dropdown */}
           {eventTypes.length > 0 && (
             <select
+              id="calendar-event-type-filter"
+              name="eventType"
+              aria-label="Filter by event type"
               value={selectedEventType}
               onChange={(e) => setSelectedEventType(e.target.value)}
               className="border-2 border-white/20 bg-[#090a0f] text-[#F5F5F2] px-3 py-2 font-mono text-[11px] uppercase tracking-wider focus:outline-none focus:border-[#0057FF] shadow-[3px_3px_0px_#000]"

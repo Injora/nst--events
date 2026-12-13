@@ -11,23 +11,23 @@ import { useCurrentUser } from '../../../../../../hooks/useCurrentUser';
 const clubDetailStyles = `
 
   :root {
-    --bg-black: #050505;
-    --bg-paper-white: #F5F5F2;
-    --bg-dark-card: #0d0e12;
+    --bg-black: #070B14;
+    --bg-paper-white: #F8FAFC;
+    --bg-dark-card: #111625;
     --electric-blue: #0057FF;
     --electric-blue-dark: #0042c7;
-    --acid-green: #C8FF00;
-    --warm-red: #FF3B30;
-    --font-display: 'Syne', 'Outfit', sans-serif;
-    --font-body: 'Inter', sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
+    --acid-green: #10B981;
+    --warm-red: #EF4444;
+    --font-display: var(--font-display, 'Plus Jakarta Sans', 'Inter', sans-serif);
+    --font-body: var(--font-sans, 'Inter', sans-serif);
+    --font-mono: var(--font-mono, 'JetBrains Mono', monospace);
   }
 
   .cd-page {
     width: 100%;
     min-height: 100vh;
-    background-color: var(--bg-black);
-    color: var(--bg-paper-white);
+    background-color: #070B14;
+    color: #F8FAFC;
     font-family: var(--font-body);
     position: relative;
     overflow-x: hidden;
@@ -36,26 +36,26 @@ const clubDetailStyles = `
   .cd-inner {
     max-width: 1320px;
     margin: 0 auto;
-    padding: 40px 32px 100px 32px;
+    padding: 32px 24px 100px 24px;
   }
 
   .cd-micro {
     font-family: var(--font-mono);
     font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #a0a4b8;
+    color: #94A3B8;
   }
-  .cd-micro-blue { color: var(--electric-blue); }
-  .cd-micro-green { color: var(--acid-green); }
+  .cd-micro-blue { color: #60A5FA; }
+  .cd-micro-green { color: #34D399; }
 
   /* ── Hero Banner ── */
   .cd-banner-container {
     width: 100%;
-    height: 320px;
-    background: #111;
-    border-bottom: 3px solid #fff;
+    height: 300px;
+    background: #0B101D;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
     position: relative;
     overflow: hidden;
   }
@@ -64,33 +64,24 @@ const clubDetailStyles = `
     width: 100%;
     height: 100%;
     object-fit: cover;
-    filter: contrast(120%) grayscale(40%);
   }
 
   .cd-banner-placeholder {
     width: 100%;
     height: 100%;
-    background: linear-gradient(135deg, #050505 0%, #0d1322 50%, #002e8a 100%);
+    background: linear-gradient(135deg, #080D1A 0%, #0E162B 55%, #132042 100%);
     display: flex;
     align-items: center;
     justify-content: center;
     position: relative;
   }
 
-  .cd-banner-placeholder::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background-image: radial-gradient(rgba(0,87,255,0.2) 1px, transparent 1px);
-    background-size: 24px 24px;
-  }
-
   .cd-banner-watermark {
     font-family: var(--font-display);
-    font-size: clamp(60px, 12vw, 160px);
-    font-weight: 900;
-    color: rgba(255,255,255,0.06);
-    letter-spacing: -3px;
+    font-size: clamp(48px, 10vw, 120px);
+    font-weight: 800;
+    color: rgba(255, 255, 255, 0.07);
+    letter-spacing: -0.03em;
     text-transform: uppercase;
     user-select: none;
   }
@@ -98,28 +89,25 @@ const clubDetailStyles = `
   .cd-back-btn {
     position: absolute;
     top: 24px;
-    left: 32px;
-    background: rgba(5, 5, 5, 0.9);
+    left: 24px;
+    background: rgba(7, 11, 20, 0.8);
+    backdrop-filter: blur(12px);
     color: #fff;
-    border: 2px solid #fff;
-    padding: 8px 18px;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    padding: 8px 16px;
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 600;
     text-decoration: none;
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    box-shadow: 4px 4px 0px #000;
     z-index: 10;
-    transition: transform 0.15s;
-    border-radius: 0 !important;
+    transition: background 0.15s ease;
+    border-radius: 12px !important;
   }
   .cd-back-btn:hover {
-    transform: translate(-2px, -2px);
-    box-shadow: 6px 6px 0px #000;
+    background: rgba(0, 87, 255, 0.85);
   }
 
   /* ── Dossier Headline & Stats ── */
@@ -128,83 +116,77 @@ const clubDetailStyles = `
     justify-content: space-between;
     align-items: flex-start;
     flex-wrap: wrap;
-    gap: 32px;
-    border-bottom: 3px solid var(--bg-paper-white);
-    padding-bottom: 36px;
-    margin-bottom: 48px;
+    gap: 28px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    padding-bottom: 28px;
+    margin-bottom: 36px;
   }
 
   .cd-club-title {
     font-family: var(--font-display);
-    font-size: clamp(32px, 5vw, 64px);
-    font-weight: 900;
-    line-height: 0.95;
-    letter-spacing: -1.5px;
-    text-transform: uppercase;
+    font-size: clamp(28px, 4.5vw, 52px);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
     color: #fff;
     margin-top: 8px;
     max-width: 900px;
-    word-break: normal;
-    overflow-wrap: normal;
-    hyphens: none;
   }
 
   .cd-stats-offset {
     display: flex;
-    gap: 20px;
+    gap: 16px;
     flex-shrink: 0;
   }
 
   .cd-stat-card {
-    background: var(--bg-dark-card);
-    border: 2px solid var(--bg-paper-white);
-    padding: 16px 24px;
-    box-shadow: 6px 6px 0px var(--electric-blue);
+    background: #111625;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 16px 22px;
+    box-shadow: 0 10px 28px -12px rgba(2, 6, 23, 0.6);
     min-width: 140px;
-    border-radius: 0 !important;
+    border-radius: 16px !important;
   }
 
   .cd-stat-num {
     font-family: var(--font-display);
-    font-size: 38px;
-    font-weight: 900;
+    font-size: 32px;
+    font-weight: 800;
     line-height: 1;
     color: #fff;
   }
 
   /* ── Admin Alert Strip ── */
   .cd-admin-banner {
-    border: 2px solid var(--electric-blue);
-    background: rgba(0, 87, 255, 0.1);
-    padding: 20px 24px;
-    margin-bottom: 48px;
-    box-shadow: 6px 6px 0px var(--electric-blue);
-    border-radius: 0 !important;
+    border: 1px solid rgba(59, 130, 246, 0.35);
+    background: rgba(59, 130, 246, 0.1);
+    padding: 18px 22px;
+    margin-bottom: 36px;
+    border-radius: 16px !important;
   }
 
   /* ── Content Columns ── */
   .cd-columns-grid {
     display: grid;
     grid-template-columns: 360px 1fr;
-    gap: 48px;
+    gap: 32px;
   }
 
   .cd-section-box {
-    border: 3px solid var(--bg-paper-white);
-    background: var(--bg-dark-card);
-    padding: 32px 28px;
-    box-shadow: 10px 10px 0px #000;
-    border-radius: 0 !important;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #111625;
+    padding: 24px;
+    box-shadow: 0 12px 32px -14px rgba(2, 6, 23, 0.6);
+    border-radius: 20px !important;
   }
 
   .cd-section-title {
     font-family: var(--font-display);
-    font-size: 22px;
-    font-weight: 900;
-    text-transform: uppercase;
-    border-bottom: 2px solid #fff;
+    font-size: 18px;
+    font-weight: 700;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     padding-bottom: 12px;
-    margin-bottom: 20px;
+    margin-bottom: 18px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -215,95 +197,105 @@ const clubDetailStyles = `
     justify-content: space-between;
     align-items: center;
     padding: 12px 0;
-    border-bottom: 1px dashed rgba(245,245,242,0.18);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   }
 
   .cd-event-card {
     display: block;
-    background: rgba(255, 255, 255, 0.03);
-    border: 2px solid rgba(255, 255, 255, 0.15);
-    padding: 20px;
-    margin-bottom: 16px;
+    background: #0B101D;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 18px;
+    margin-bottom: 14px;
     text-decoration: none;
     color: inherit;
-    transition: all 0.15s;
-    border-radius: 0 !important;
+    transition: all 0.15s ease;
+    border-radius: 16px !important;
   }
   .cd-event-card:hover {
-    border-color: #fff;
-    background: rgba(0, 87, 255, 0.1);
-    transform: translate(-2px, -2px);
-    box-shadow: 6px 6px 0px var(--electric-blue);
+    border-color: #3B82F6;
+    background: rgba(59, 130, 246, 0.08);
+    transform: translateY(-2px);
   }
 
   @media (max-width: 992px) {
     .cd-columns-grid { grid-template-columns: 1fr; }
-    .cd-inner { padding: 32px 16px 80px 16px; }
+    .cd-inner { padding: 24px 16px 80px 16px; }
   }
 
   /* ==========================================================================
      LIGHT THEME OVERRIDES (Scoped to html.light)
      ========================================================================== */
   html.light .cd-page {
-    background-color: #FFFFFF;
-    color: #050505;
+    background-color: #F8FAFC;
+    color: #0F172A;
+  }
+
+  html.light .cd-micro {
+    color: #64748B;
+  }
+  html.light .cd-micro-blue {
+    color: #0057FF;
+  }
+  html.light .cd-micro-green {
+    color: #059669;
   }
 
   html.light .cd-banner-container {
-    border-bottom: 3px solid #000000;
+    border-bottom: 1px solid #E2E8F0;
   }
 
   html.light .cd-back-btn {
+    background: rgba(255, 255, 255, 0.92);
+    color: #0F172A;
+    border: 1px solid #CBD5E1;
+  }
+  html.light .cd-back-btn:hover {
     background: #FFFFFF;
-    color: #050505;
-    border: 2px solid #000000;
-    box-shadow: 4px 4px 0px #000000;
   }
 
   html.light .cd-headline-row {
-    border-bottom: 3px solid #000000;
+    border-bottom: 1px solid #E2E8F0;
   }
 
   html.light .cd-club-title {
-    color: #050505;
+    color: #0F172A;
   }
 
   html.light .cd-stat-card {
     background: #FFFFFF;
-    border: 2px solid #000000;
-    box-shadow: 6px 6px 0px var(--electric-blue);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.08);
   }
 
   html.light .cd-stat-num {
-    color: #050505;
+    color: #0F172A;
   }
 
   html.light .cd-section-box {
     background: #FFFFFF;
-    border: 3px solid #000000;
-    box-shadow: 10px 10px 0px #000000;
-    color: #050505;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 10px 28px -12px rgba(15, 23, 42, 0.08);
+    color: #0F172A;
   }
 
   html.light .cd-section-title {
-    color: #050505;
-    border-bottom: 2px solid #000000;
+    color: #0F172A;
+    border-bottom: 1px solid #F1F5F9;
   }
 
   html.light .cd-member-item {
-    border-bottom-color: rgba(0, 0, 0, 0.15);
+    border-bottom-color: #F1F5F9;
   }
 
   html.light .cd-event-card {
-    background: #F5F5F2;
-    border: 2px solid #000000;
-    color: #050505;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    color: #0F172A;
   }
 
   html.light .cd-event-card:hover {
-    background: #F0F4FF;
-    border-color: #000000;
-    box-shadow: 6px 6px 0px var(--electric-blue);
+    background: #EFF6FF;
+    border-color: #3B82F6;
   }
 `;
 

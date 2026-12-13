@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../lib/api';
+import { getWebAuthStore } from '../lib/auth-store';
 
 export interface UpcomingEvent {
   id: string;
@@ -27,8 +28,11 @@ export interface DashboardSummaryResponse {
 }
 
 export function useDashboardSummary() {
+  const isAuthenticated = !!getWebAuthStore().accessToken;
+
   return useQuery<DashboardSummaryResponse>({
     queryKey: ['dashboard', 'summary'],
+    enabled: isAuthenticated,
     queryFn: () => apiClient<DashboardSummaryResponse>('/v1/dashboard/summary'),
   });
 }

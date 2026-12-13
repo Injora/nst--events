@@ -144,11 +144,11 @@ describe('Platform Admin Rate Limits Control Page', () => {
       </QueryClientProvider>
     );
 
-    expect(screen.getByText('Rate Limits Control')).toBeInTheDocument();
-    expect(screen.getByText('Active Rate Limit Buckets')).toBeInTheDocument();
+    expect(screen.getByText('Traffic & Rate Limits')).toBeInTheDocument();
+    expect(screen.getByText('Traffic & Request Limits')).toBeInTheDocument();
     expect(screen.getByText('global')).toBeInTheDocument();
     expect(screen.getByText('auth_strict')).toBeInTheDocument();
-    expect(screen.getByText('Active Temporary Overrides')).toBeInTheDocument();
+    expect(screen.getByText('Temporary Exceptions & Overrides')).toBeInTheDocument();
     expect(screen.getByText('Load test bypass')).toBeInTheDocument();
     expect(screen.getByText('Reset All to Defaults')).toBeInTheDocument();
     expect(screen.getByText('Create Override')).toBeInTheDocument();
@@ -196,10 +196,10 @@ describe('Platform Admin Rate Limits Control Page', () => {
     fireEvent.click(createBtn);
 
     await waitFor(() => {
-      expect(screen.getByText('Create Temporary Rate Limit Override')).toBeInTheDocument();
+      expect(screen.getByText('Create Temporary Limit Override')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('User (Select by Name)')).toBeInTheDocument();
-    expect(screen.getByText('Select User (by Name / Email)')).toBeInTheDocument();
+    expect(screen.getByText('Specific Student or Admin (Search by Name)')).toBeInTheDocument();
+    expect(screen.getByText('Select User (by Name or Email)')).toBeInTheDocument();
   });
 });

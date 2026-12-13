@@ -1,6 +1,6 @@
 import { APP_VERSION } from './api';
 
-export const DEV_CLUB_NAME = 'NST Developers Club';
+export const DEV_CLUB_NAME = 'NST Student Developer Club';
 export const DEV_CLUB_SHORT_NAME = 'NST Dev Club';
 export const DEV_CLUB_MISSION = 'Building software and shaping the future of technology at NST.';
 export const DEV_CLUB_GITHUB_URL = 'https://github.com/nst-sdc';

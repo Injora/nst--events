@@ -77,10 +77,10 @@ function StudentLayoutContent({ children }: { children: React.ReactNode }) {
 
   if (isHydrating || !isAuthenticated || isUserLoading) {
     return (
-      <div className="min-h-screen bg-m3-surface flex items-center justify-center">
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#070B14] flex items-center justify-center">
         <div className="animate-pulse flex flex-col items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-m3-surface-variant/50"></div>
-          <div className="w-24 h-4 rounded-md bg-m3-surface-variant/50"></div>
+          <div className="w-12 h-12 rounded-xl bg-slate-200 dark:bg-white/10"></div>
+          <div className="w-24 h-4 rounded-md bg-slate-200 dark:bg-white/10"></div>
         </div>
       </div>
     );
@@ -88,12 +88,12 @@ function StudentLayoutContent({ children }: { children: React.ReactNode }) {
 
   if (isAuthenticated && isUserError) {
     return (
-      <div className="min-h-screen bg-m3-surface flex flex-col items-center justify-center gap-4 p-4 text-center">
-        <h2 className="text-xl font-bold text-m3-on-surface">Failed to Load User Profile</h2>
-        <p className="text-m3-on-surface-variant">We couldn&apos;t connect to the server or your session is invalid. Please try again.</p>
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#070B14] flex flex-col items-center justify-center gap-4 p-4 text-center">
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white">Failed to Load User Profile</h2>
+        <p className="text-slate-600 dark:text-slate-400">We couldn&apos;t connect to the server or your session is invalid. Please try again.</p>
         <button 
           onClick={() => window.location.reload()}
-          className="px-6 py-2 bg-m3-primary text-m3-on-primary rounded-full font-medium mt-4"
+          className="px-6 py-2 bg-[#0057FF] text-white rounded-xl font-semibold mt-4 hover:bg-[#0042c7] transition-colors"
         >
           Retry
         </button>
@@ -103,10 +103,10 @@ function StudentLayoutContent({ children }: { children: React.ReactNode }) {
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-m3-surface flex items-center justify-center">
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#070B14] flex items-center justify-center">
         <div className="animate-pulse flex flex-col items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-m3-surface-variant/50"></div>
-          <div className="w-24 h-4 rounded-md bg-m3-surface-variant/50"></div>
+          <div className="w-12 h-12 rounded-xl bg-slate-200 dark:bg-white/10"></div>
+          <div className="w-24 h-4 rounded-md bg-slate-200 dark:bg-white/10"></div>
         </div>
       </div>
     );
@@ -124,10 +124,10 @@ function StudentLayoutContent({ children }: { children: React.ReactNode }) {
 export default function StudentLayout({ children }: { children: React.ReactNode }) {
   return (
     <React.Suspense fallback={
-      <div className="min-h-screen bg-m3-surface flex items-center justify-center">
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#070B14] flex items-center justify-center">
         <div className="animate-pulse flex flex-col items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-m3-surface-variant/50"></div>
-          <div className="w-24 h-4 rounded-md bg-m3-surface-variant/50"></div>
+          <div className="w-12 h-12 rounded-xl bg-slate-200 dark:bg-white/10"></div>
+          <div className="w-24 h-4 rounded-md bg-slate-200 dark:bg-white/10"></div>
         </div>
       </div>
     }>

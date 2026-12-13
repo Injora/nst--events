@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useEffect, useState, useMemo, Suspense, useRef } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowRight, ShieldCheck, Lock, Activity } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { getWebAuthStore } from '../../../lib/auth-store';
 import { API_BASE_URL, refreshToken } from '../../../lib/api';
+import { NstLogoMark } from '../../../components/brand/NstLogo';
 import { DevClubCreditsModal } from '../../../components/brand/DevClubCreditsModal';
 import { validateSafeRedirectPath } from '../../../lib/auth-helpers';
 import { useCurrentUser } from '../../../hooks/useCurrentUser';
@@ -80,7 +82,7 @@ function resolveAuthError(errorCode: string | null): AuthErrorInfo | null {
 
   return {
     type: 'AUTHENTICATION_FAILED',
-    badge: 'AUTH FAILED // SEC-02',
+    badge: 'AUTH FAILED',
     title: 'AUTHENTICATION FAILED',
     message: 'Unable to verify your institutional credentials.',
     detail:
@@ -101,76 +103,6 @@ function GoogleIcon({ className = 'w-4 h-4' }: { className?: string }) {
   );
 }
 
-const responsiveStyles = `
-
-  .lp-login-btn {
-    background-color: #0057FF !important;
-    color: #FFFFFF !important;
-    border: 2px solid #000000 !important;
-    box-shadow: 5px 5px 0px #C8FF00;
-    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
-  }
-  .lp-login-btn:hover:not(:disabled) {
-    transform: translate(-2px, -2px);
-    box-shadow: 7px 7px 0px #C8FF00;
-    filter: brightness(1.08);
-  }
-  .lp-login-btn:active:not(:disabled) {
-    transform: translate(1px, 1px);
-    box-shadow: 3px 3px 0px #C8FF00;
-  }
-  .lp-login-btn:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-    transform: none;
-    box-shadow: none;
-  }
-
-  .lp-title-responsive {
-    font-family: var(--font-syne), 'Syne', sans-serif;
-    font-weight: 900;
-    font-size: clamp(24px, 7vw, 42px);
-    line-height: 1.02;
-    letter-spacing: -0.02em;
-    text-transform: uppercase;
-    color: #0A0D14;
-    word-break: keep-all;
-    overflow-wrap: normal;
-  }
-  html.dark .lp-title-responsive {
-    color: #FFFFFF;
-  }
-
-  .lp-bg-glow {
-    background: radial-gradient(circle at 50% 45%, rgba(0, 87, 255, 0.15) 0%, rgba(248, 249, 250, 0) 70%);
-  }
-  html.dark .lp-bg-glow {
-    background: radial-gradient(circle at 50% 45%, rgba(0, 87, 255, 0.2) 0%, rgba(5, 5, 5, 0) 70%);
-  }
-
-  .lp-bg-grid {
-    background-image: 
-      linear-gradient(to right, rgba(0, 0, 0, 0.05) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(0, 0, 0, 0.05) 1px, transparent 1px);
-    background-size: 32px 32px;
-  }
-  html.dark .lp-bg-grid {
-    background-image: 
-      linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
-  }
-
-  .lp-watermark {
-    font-family: var(--font-syne), 'Syne', sans-serif;
-  }
-
-  @media (max-width: 480px) {
-    .lp-card-responsive {
-      box-shadow: 7px 7px 0px #0057FF !important;
-    }
-  }
-`;
-
 function getLoginRedirectDestination(searchParams: URLSearchParams): string | null {
   const candidate =
     searchParams.get('return_to') ||
@@ -187,18 +119,10 @@ function LoginContent() {
   const { data: currentUser, isLoading: isUserLoading } = useCurrentUser();
   const [isLoading, setIsLoading] = useState(false);
   const [isCreditsOpen, setIsCreditsOpen] = useState(false);
-  const [pulseTick, setPulseTick] = useState(0);
   const lastLoginClickRef = useRef<number>(0);
   const [isDismissed, setIsDismissed] = useState(false);
   const [prevErrorParam, setPrevErrorParam] = useState<string | null>(null);
   const [clientError, setClientError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setPulseTick((prev) => (prev + 1) % 100);
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   const errorParam = searchParams.get('error');
   if (errorParam !== prevErrorParam) {
@@ -311,7 +235,7 @@ function LoginContent() {
       }
 
       const authBase = API_BASE_URL || '';
-      window.location.href = `${authBase}/auth/google`;
+      window.location.assign(`${authBase}/auth/google`);
 
       // Safety fallback: restore button state if navigation stalled
       setTimeout(() => {
@@ -342,193 +266,154 @@ function LoginContent() {
 
   return (
     <>
-      <style href="login-styles" precedence="high">
-        {responsiveStyles}
-      </style>
-
-      {/* Top Branding / Environment Strip */}
-      <div className="relative z-10 w-full max-w-xl mb-3 sm:mb-4 flex items-center justify-between font-mono text-[10px] sm:text-[11px] text-[#475467] dark:text-[#71768a] px-1 tracking-wider uppercase">
-        <div className="flex items-center gap-2">
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#0057FF] opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-[#0057FF]"></span>
-          </span>
-          <span className="font-semibold text-[#0A0D14] dark:text-[#a0a4b8]">NST EVENTS PLATFORM</span>
-        </div>
-        <div suppressHydrationWarning className="flex items-center gap-1.5 text-[#475467] dark:text-[#5e6378]">
-          <Activity className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#0057FF]" />
-          <span className="hidden xs:inline">AUTH_GATEWAY_ACTIVE</span>
-          <span className="xs:hidden">ACTIVE</span>
-        </div>
-      </div>
-
-      {/* Main Brutalist Poster Card */}
-      <div className="lp-card-responsive relative z-10 w-full max-w-xl bg-white dark:bg-[#0c0d12]/95 border-2 border-black dark:border-white/20 p-4 sm:p-7 md:p-10 shadow-[12px_12px_0px_#0057FF] backdrop-blur-xl">
-        {/* Tactical Corner Crosshairs */}
-        <div className="absolute -top-1.5 -left-1.5 w-2.5 h-2.5 sm:w-3 sm:h-3 border-t-2 border-l-2 border-[#0057FF] dark:border-[#C8FF00]" />
-        <div className="absolute -top-1.5 -right-1.5 w-2.5 h-2.5 sm:w-3 sm:h-3 border-t-2 border-r-2 border-[#0057FF] dark:border-[#C8FF00]" />
-        <div className="absolute -bottom-1.5 -left-1.5 w-2.5 h-2.5 sm:w-3 sm:h-3 border-b-2 border-l-2 border-[#0057FF]" />
-        <div className="absolute -bottom-1.5 -right-1.5 w-2.5 h-2.5 sm:w-3 sm:h-3 border-b-2 border-r-2 border-[#0057FF]" />
-
-        {/* Card Header: System Status Bar */}
-        <div className="flex flex-col xs:flex-row items-start xs:items-center justify-between gap-2 border-b border-black/10 dark:border-white/10 pb-3 sm:pb-4 mb-4 sm:mb-6">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 bg-[#0057FF] inline-block animate-pulse shrink-0"></span>
-            <span className="font-mono text-[10px] sm:text-[11px] font-bold tracking-[1.5px] sm:tracking-[2px] uppercase text-[#0057FF]">
-              AUTH GATEWAY // PROTOCOL SEC-02
+      <div className="relative z-10 w-full max-w-xl">
+        {/* Main Editorial Auth Card */}
+        <div className="border border-[#d1d3df] dark:border-[#434656] bg-[#ffffff] dark:bg-[#1b1b1b]">
+          {/* Card Header Bar */}
+          <div className="px-5 sm:px-6 py-2.5 border-b border-[#d1d3df] dark:border-[#434656] bg-[#f7f7f7] dark:bg-[#1f1f1f] flex items-center justify-between gap-3">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#131313] dark:text-[#e2e2e2]">
+              [PORTAL ACCESS]
+            </span>
+            <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 border border-[#0046d1] dark:border-[#b7c4ff] text-[#0046d1] dark:text-[#b7c4ff]">
+              INSTITUTIONAL SSO
             </span>
           </div>
-          <span className="font-mono text-[9px] sm:text-[10px] text-[#0057FF] dark:text-[#C8FF00] uppercase tracking-widest bg-[#0057FF]/10 dark:bg-[#C8FF00]/10 px-2 py-0.5 border border-[#0057FF]/30 dark:border-[#C8FF00]/30 font-semibold shrink-0">
-            INSTITUTIONAL SSO
+
+          {/* Card Body */}
+          <div className="p-5 sm:p-6">
+            <div className="font-mono text-[10px] sm:text-[11px] font-bold tracking-widest uppercase text-[#0046d1] dark:text-[#b7c4ff] mb-2">
+              NEWTON SCHOOL OF TECHNOLOGY &bull; ADYPU PUNE
+            </div>
+
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold uppercase tracking-tight leading-[1.0] text-[#131313] dark:text-[#e2e2e2] mb-2.5">
+              Access{' '}
+              <span className="text-[#0046d1] dark:text-[#b7c4ff]">
+                Student Portal.
+              </span>
+            </h1>
+
+            <p className="text-sm text-[#434656] dark:text-[#c3c5d9] leading-snug mb-4">
+              Sign in with your verified institutional Google account to register for campus events, manage teams, and mark QR attendance.
+            </p>
+
+            {/* Authorized Domains Notice */}
+            <div className="px-3.5 py-2.5 border border-[#d1d3df] dark:border-[#434656] bg-[#f7f7f7] dark:bg-[#141414] mb-4 flex items-center gap-2.5">
+              <ShieldCheck className="w-4 h-4 text-[#0046d1] dark:text-[#b7c4ff] shrink-0" />
+              <div className="font-mono text-[11px] text-[#434656] dark:text-[#c3c5d9] leading-snug">
+                <span className="font-bold text-[#131313] dark:text-[#e2e2e2]">
+                  AUTHORIZED:
+                </span>{' '}
+                @adypu.edu.in (students) &bull; @newtonschool.co (faculty)
+              </div>
+            </div>
+
+            {/* Auth Error Banner */}
+            {(authError || clientError) && (
+              <div
+                role="alert"
+                className="p-3.5 border border-[#dc2626] dark:border-[#ff7875] bg-[#fef2f2] dark:bg-[#2a1215] mb-4"
+              >
+                <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[#dc2626]/20 dark:border-[#ff7875]/25">
+                  <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-wider uppercase text-[#b91c1c] dark:text-[#ff9c9a]">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    {clientError ? 'SIGN-IN ERROR' : authError?.badge}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleDismissError}
+                    aria-label="Dismiss error"
+                    className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#b91c1c] dark:text-[#ff9c9a] border border-[#dc2626]/40 dark:border-[#ff7875]/40 px-2 py-0.5 hover:bg-[#dc2626] hover:text-white dark:hover:bg-[#ff7875] dark:hover:text-[#131313] transition-colors cursor-pointer"
+                  >
+                    DISMISS
+                  </button>
+                </div>
+
+                <div className="font-display font-bold text-xs sm:text-sm uppercase tracking-tight text-[#7f1d1d] dark:text-[#ffd6d5] mb-1">
+                  {clientError ? 'SIGN-IN FAILED' : authError?.title}
+                </div>
+                <p className="text-xs text-[#991b1b] dark:text-[#ffb4ab] leading-snug mb-2.5">
+                  {clientError || `${authError?.message} ${authError?.detail || ''}`}
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {authError?.canSwitchAccount && (
+                    <button
+                      type="button"
+                      onClick={handleLogin}
+                      disabled={isLoading}
+                      className={`py-2 px-3 bg-[#dc2626] text-white dark:bg-[#ff7875] dark:text-[#131313] font-mono text-[11px] font-bold tracking-wider uppercase flex items-center justify-center gap-2 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 ${!authError?.canContactCoordinator ? 'sm:col-span-2' : ''}`}
+                    >
+                      <span className="w-4 h-4 bg-white flex items-center justify-center shrink-0 p-0.5">
+                        <GoogleIcon className="w-3 h-3" />
+                      </span>
+                      SWITCH ACCOUNT
+                    </button>
+                  )}
+                  {authError?.canContactCoordinator && (
+                    <button
+                      type="button"
+                      onClick={handleContactCoordinator}
+                      className="py-2 px-3 bg-transparent text-[#b91c1c] dark:text-[#ffb4ab] border border-[#dc2626]/50 dark:border-[#ff7875]/50 hover:bg-[#dc2626]/10 dark:hover:bg-[#ff7875]/10 font-mono text-[11px] font-bold tracking-wider uppercase transition-colors cursor-pointer"
+                    >
+                      CONTACT COORDINATOR
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Primary CTA */}
+            <button
+              id="btn-google-login"
+              suppressHydrationWarning
+              type="button"
+              onClick={handleLogin}
+              disabled={isLoading}
+              aria-label="Sign in with Google"
+              className="w-full inline-flex items-center justify-center gap-3 px-6 py-3.5 font-mono text-xs sm:text-sm font-bold uppercase tracking-wider bg-[#0046d1] text-white dark:bg-[#b7c4ff] dark:text-[#002682] border border-[#0046d1] dark:border-[#b7c4ff] hover:opacity-90 active:translate-y-px transition-all cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed group"
+            >
+              {isLoading ? (
+                <>
+                  <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                  <span>AUTHENTICATING...</span>
+                </>
+              ) : (
+                <>
+                  <span className="w-5 h-5 bg-white flex items-center justify-center shrink-0 p-0.5">
+                    <GoogleIcon className="w-3.5 h-3.5" />
+                  </span>
+                  <span>CONTINUE WITH GOOGLE</span>
+                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* Card Footer */}
+          <div className="px-5 sm:px-6 py-2.5 border-t border-[#d1d3df] dark:border-[#434656] bg-[#f7f7f7] dark:bg-[#0e0e0e] flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[#434656] dark:text-[#8d90a2]">
+            <span>GOOGLE OAUTH 2.0</span>
+            <Link
+              href="/privacy-policy"
+              className="text-[#434656] dark:text-[#c3c5d9] hover:text-[#0046d1] dark:hover:text-[#b7c4ff] transition-colors uppercase"
+            >
+              PRIVACY POLICY
+            </Link>
+          </div>
+        </div>
+
+        {/* Bottom Sub-Footer with Dev Club Credits */}
+        <div className="mt-4 flex flex-col items-center gap-1 font-mono text-[10px] text-[#434656] dark:text-[#8d90a2] tracking-wider uppercase text-center">
+          <button
+            type="button"
+            onClick={() => setIsCreditsOpen(true)}
+            className="text-[#434656] dark:text-[#c3c5d9] hover:text-[#0046d1] dark:hover:text-[#b7c4ff] transition-colors border-b border-dashed border-[#d1d3df] dark:border-[#434656] pb-0.5 cursor-pointer uppercase font-mono"
+          >
+            CRAFTED BY NST STUDENT DEVELOPER CLUB
+          </button>
+          <span className="text-[10px] text-[#74777f] dark:text-[#8d90a2]">
+            NST Student Developer Club &copy; 2026
           </span>
         </div>
-
-        {/* Main Headline */}
-        <div className="mb-4 sm:mb-6">
-          <div className="font-mono text-[10px] sm:text-[11px] font-bold tracking-[0.16em] sm:tracking-[0.2em] text-[#0057FF] uppercase mb-1.5 flex items-center gap-1.5 sm:gap-2">
-            <span className="inline-block w-2 sm:w-2.5 h-0.5 bg-[#0057FF]" />
-            IDENTITY VERIFICATION &bull; NEWTON SCHOOL OF TECHNOLOGY
-          </div>
-          <h1 className="lp-title-responsive">
-            ACCESS<br className="block sm:hidden" /> STUDENT PORTAL
-          </h1>
-        </div>
-
-        {/* Primary Explanation Box */}
-        <div className="p-3.5 sm:p-4 bg-black/[0.02] dark:bg-white/[0.03] border border-black/10 dark:border-white/10 mb-4 sm:mb-6 font-mono text-[11px] sm:text-xs text-[#475467] dark:text-[#a0a4b8] leading-relaxed">
-          <p className="mb-2.5 sm:mb-3 text-[#0A0D14] dark:text-[#d0d4e4]">
-            Sign in with your verified institutional Google account to synchronize event attendance, ticket passes, and club leadership roles.
-          </p>
-          <div suppressHydrationWarning className="flex items-center gap-2 text-[10px] sm:text-[11px] text-[#0057FF] dark:text-[#C8FF00]">
-            <ShieldCheck className="w-4 h-4 text-[#0057FF] dark:text-[#C8FF00] shrink-0" />
-            <span>Authorized: @adypu.edu.in (students) &bull; @newtonschool.co (faculty)</span>
-          </div>
-        </div>
-
-        {/* Auth Error Banner */}
-        {(authError || clientError) && (
-          <div className="p-3.5 sm:p-4 bg-red-950/20 border-2 border-[#FF3B30] mb-4 sm:mb-6 font-mono text-[11px] sm:text-xs text-[#ffb3af] relative">
-            <div className="flex items-center justify-between border-b border-[#FF3B30]/30 pb-2 mb-2.5">
-              <div className="flex items-center gap-2 text-[#FF3B30] font-bold tracking-wider text-[10px] uppercase">
-                <span className="w-2 h-2 rounded-full bg-[#FF3B30] inline-block animate-ping" />
-                {clientError ? 'SIGN-IN ERROR' : authError?.badge}
-              </div>
-              <button
-                type="button"
-                onClick={handleDismissError}
-                aria-label="Dismiss error"
-                className="text-[9px] font-bold text-[#FF3B30] hover:text-white border border-[#FF3B30]/50 hover:bg-[#FF3B30] px-2 py-0.5 transition-colors uppercase cursor-pointer"
-              >
-                DISMISS [×]
-              </button>
-            </div>
-            <div className="font-bold text-[#ff8a84] text-[11px] uppercase tracking-wide mb-1">
-              {clientError ? 'SIGN-IN FAILED' : authError?.title}
-            </div>
-            <p className="font-sans text-xs text-[#ffb3af] mb-1.5 leading-relaxed">
-              {clientError || authError?.message}
-            </p>
-            {!clientError && authError?.detail && (
-              <p className="font-sans text-[11px] text-[#d67a76] leading-relaxed mb-3">
-                {authError.detail}
-              </p>
-            )}
-            {authError?.canSwitchAccount && (
-              <button
-                type="button"
-                onClick={handleLogin}
-                disabled={isLoading}
-                className="w-full py-2.5 px-3 bg-[#FF3B30] text-white border-2 border-black font-mono text-[10px] font-bold tracking-wider uppercase flex items-center justify-center gap-2 shadow-[2px_2px_0px_#000] hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[3px_3px_0px_#000] transition-all cursor-pointer mb-2 disabled:opacity-50"
-              >
-                <GoogleIcon className="w-3.5 h-3.5" />
-                SWITCH GOOGLE ACCOUNT
-              </button>
-            )}
-            {authError?.canContactCoordinator && (
-              <button
-                type="button"
-                onClick={handleContactCoordinator}
-                className="w-full py-2 px-3 bg-transparent text-[#FF3B30] hover:bg-[#FF3B30]/10 border border-[#FF3B30] font-mono text-[10px] font-bold tracking-wider uppercase transition-colors cursor-pointer"
-              >
-                CONTACT ACADEMIC COORDINATOR
-              </button>
-            )}
-            {!clientError && (
-              <div className="text-[9px] text-[#FF3B30]/80 uppercase tracking-wider mt-2.5 pt-2 border-t border-dashed border-[#FF3B30]/30 leading-normal">
-                NOTE: If Google signs you in automatically without prompting, sign out at accounts.google.com or use private browsing.
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Status Telemetry Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 mb-5 sm:mb-7 font-mono text-xs">
-          <div suppressHydrationWarning className="p-2.5 sm:p-3 bg-black/[0.03] dark:bg-black/40 border border-black/10 dark:border-white/10 flex flex-col gap-1">
-            <div suppressHydrationWarning className="text-[10px] text-[#667085] dark:text-[#6b7280] uppercase tracking-wider flex items-center gap-1.5">
-              <Lock className="w-3 h-3 text-[#0057FF] shrink-0" />
-              SESSION ENCRYPTION
-            </div>
-            <div className="text-[11px] font-semibold text-[#0057FF] flex items-center gap-1.5">
-              TLS 1.3 // SEC-02 RBAC
-            </div>
-          </div>
-
-          <div suppressHydrationWarning className="p-2.5 sm:p-3 bg-black/[0.03] dark:bg-black/40 border border-black/10 dark:border-white/10 flex flex-col gap-1">
-            <div suppressHydrationWarning className="text-[10px] text-[#667085] dark:text-[#6b7280] uppercase tracking-wider flex items-center gap-1.5">
-              <ShieldCheck className="w-3 h-3 text-[#0057FF] dark:text-[#C8FF00] shrink-0" />
-              DIRECTORY SSO GATEWAY
-            </div>
-            <div className="text-[11px] font-semibold text-[#0057FF] dark:text-[#C8FF00]">
-              100% OPERATIONAL
-            </div>
-          </div>
-        </div>
-
-        {/* Primary Action Button (Neo-Brutalist CTA) */}
-        <div className="space-y-3">
-          <button
-            id="btn-google-login"
-            suppressHydrationWarning
-            type="button"
-            className="lp-login-btn w-full inline-flex items-center justify-center gap-2.5 sm:gap-3 font-mono uppercase text-xs sm:text-sm font-bold tracking-[0.14em] sm:tracking-[0.16em] px-5 sm:px-8 py-3.5 sm:py-4 active:translate-x-[1px] active:translate-y-[1px] group cursor-pointer text-center"
-            onClick={handleLogin}
-            disabled={isLoading}
-            aria-label="Sign in with Google"
-          >
-            {isLoading ? (
-              <>
-                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                <span className="text-white">AUTHENTICATING...</span>
-              </>
-            ) : (
-              <>
-                <div className="w-5 h-5 bg-white rounded-sm flex items-center justify-center shrink-0 p-0.5">
-                  <GoogleIcon className="w-3.5 h-3.5" />
-                </div>
-                <span className="text-white">CONTINUE WITH GOOGLE</span>
-                <ArrowRight className="w-4 h-4 text-white transition-transform group-hover:translate-x-1" />
-              </>
-            )}
-          </button>
-        </div>
-
-        {/* Card Footer Micro-Metadata */}
-        <div className="mt-6 sm:mt-8 pt-3 sm:pt-4 border-t border-black/10 dark:border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5 sm:gap-2 font-mono text-[9px] sm:text-[10px] text-[#667085] dark:text-[#555a6d]">
-          <span>GATEWAY: TLS 1.3 // REGION: IN-BOM</span>
-          <span>DISPATCH TICK: #{1420 + pulseTick}</span>
-        </div>
-      </div>
-
-      {/* Bottom Sub-Footer with Dev Club Credits */}
-      <div className="relative z-10 mt-4 sm:mt-6 flex flex-col items-center gap-2 font-mono text-[9px] sm:text-[10px] text-[#667085] dark:text-[#424654] tracking-wider sm:tracking-widest uppercase text-center px-4">
-        <button
-          type="button"
-          onClick={() => setIsCreditsOpen(true)}
-          className="text-[#475467] dark:text-[#71768a] hover:text-[#0057FF] transition-colors border-b border-dashed border-[#475467]/40 dark:border-[#71768a]/40 pb-0.5 cursor-pointer uppercase font-mono"
-        >
-          CRAFTED BY NST SOFTWARE DEVELOPERS CLUB
-        </button>
-        <div>NST Student Developer Community © 2026 // ALL SYSTEMS MONITORED</div>
       </div>
 
       <DevClubCreditsModal isOpen={isCreditsOpen} onClose={() => setIsCreditsOpen(false)} />
@@ -543,40 +428,64 @@ export default function LoginPage() {
     <QueryClientProvider client={queryClient}>
       <div
         suppressHydrationWarning
-        className="relative min-h-screen w-full flex flex-col items-center justify-center bg-[#F8F9FA] text-[#0A0D14] dark:bg-[#050505] dark:text-[#F5F5F2] px-3 py-6 sm:p-6 md:p-8 overflow-x-hidden select-none"
+        className="min-h-screen flex flex-col bg-[#fbfbfb] text-[#131313] dark:bg-[#131313] dark:text-[#e2e2e2] font-sans selection:bg-[#0046d1] selection:text-white dark:selection:bg-[#b7c4ff] dark:selection:text-[#002682] relative overflow-x-hidden"
       >
-        {/* Dynamic Background Glow */}
+        {/* Subtle Technical Grid Backdrop */}
         <div
-          suppressHydrationWarning
-          className="lp-bg-glow pointer-events-none fixed inset-0 z-0 opacity-40"
+          aria-hidden="true"
+          className="fixed inset-0 pointer-events-none z-0 opacity-[0.35] dark:opacity-[0.18]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, rgba(67, 70, 86, 0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(67, 70, 86, 0.08) 1px, transparent 1px)',
+            backgroundSize: '48px 48px',
+          }}
         />
 
-        {/* Cyber Grid Texture Overlay */}
-        <div
-          suppressHydrationWarning
-          className="lp-bg-grid pointer-events-none fixed inset-0 z-0 opacity-25"
-        />
+        {/* Top Navigation Bar */}
+        <header className="sticky top-0 z-30 border-b border-[#d1d3df] dark:border-[#434656] bg-[#ffffff]/90 dark:bg-[#0e0e0e]/90 backdrop-blur-xl">
+          <div className="max-w-[1320px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+            <Link
+              href="/"
+              className="flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0046d1] dark:focus-visible:ring-[#b7c4ff]"
+            >
+              <div className="w-8 h-8 bg-[#0046d1] dark:bg-[#b7c4ff] text-white dark:text-[#002682] flex items-center justify-center border border-[#0046d1] dark:border-[#b7c4ff]">
+                <NstLogoMark size={18} color="currentColor" />
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="font-display font-extrabold text-base tracking-tight uppercase text-[#131313] dark:text-[#e2e2e2]">
+                  NST EVENTS
+                </span>
+                <span className="font-mono text-[11px] font-bold tracking-widest text-[#0046d1] dark:text-[#b7c4ff] hidden sm:inline">
+                  {'//'} SDC
+                </span>
+              </div>
+            </Link>
 
-        {/* Huge Background Brutalist Watermark */}
-        <div
-          suppressHydrationWarning
-          className="lp-watermark pointer-events-none absolute z-0 text-[20vw] sm:text-[18vw] font-black uppercase text-black/[0.03] dark:text-white/[0.02] tracking-tighter leading-none select-none"
-        >
-          NST AUTH
-        </div>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-wider border border-[#d1d3df] dark:border-[#434656] bg-[#f7f7f7] dark:bg-[#1b1b1b] text-[#131313] dark:text-[#e2e2e2] hover:border-[#0046d1] dark:hover:border-[#b7c4ff] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0046d1]"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Back to Home
+            </Link>
+          </div>
+        </header>
 
-        <Suspense
-          fallback={
-            <div className="relative z-10 w-full max-w-xl bg-white dark:bg-[#0c0d12]/95 border-2 border-black/20 dark:border-white/20 p-8 shadow-[12px_12px_0px_#0057FF] backdrop-blur-xl flex flex-col items-center justify-center min-h-[360px]">
-              <div className="w-8 h-8 border-3 border-[#0057FF] border-t-transparent rounded-full animate-spin mb-4" />
-              <span className="font-mono text-xs uppercase tracking-widest text-[#667085] dark:text-[#888]">
-                INITIALIZING AUTH GATEWAY...
-              </span>
-            </div>
-          }
-        >
-          <LoginContent />
-        </Suspense>
+        {/* Centered Auth Container */}
+        <main className="relative z-10 flex-1 flex items-center justify-center px-4 sm:px-6 py-4 sm:py-6">
+          <Suspense
+            fallback={
+              <div className="w-full max-w-lg border border-[#d1d3df] dark:border-[#434656] bg-[#ffffff] dark:bg-[#1b1b1b] p-8 flex flex-col items-center justify-center min-h-[340px]">
+                <div className="w-7 h-7 border-2 border-[#0046d1] dark:border-[#b7c4ff] border-t-transparent rounded-full animate-spin mb-4" />
+                <span className="font-mono text-xs uppercase tracking-widest text-[#434656] dark:text-[#c3c5d9]">
+                  LOADING PORTAL...
+                </span>
+              </div>
+            }
+          >
+            <LoginContent />
+          </Suspense>
+        </main>
       </div>
     </QueryClientProvider>
   );

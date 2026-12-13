@@ -59,7 +59,7 @@ export const metadata: Metadata = {
     'Tech Workshops Pune',
   ],
   authors: [{ name: 'NST SDC', url: 'https://events.nstsdc.org' }],
-  creator: 'Newton School of Technology Student Developer Community',
+  creator: 'NST Student Developer Club',
   publisher: 'Newton School of Technology',
   robots: {
     index: true,

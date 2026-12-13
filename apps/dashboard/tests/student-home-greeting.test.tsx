@@ -68,11 +68,11 @@ describe('Student Home Greeting Layout', () => {
     try {
       render(<StudentHomePage />);
 
-      const greetingWord = screen.getByText('AFTERNOON,');
+      const greetingWord = screen.getByText('afternoon,');
       expect(greetingWord).toBeInTheDocument();
       expect(greetingWord).toHaveClass('hero-greeting-word');
 
-      const goodWord = screen.getByText('GOOD');
+      const goodWord = screen.getByText('Good');
       expect(goodWord).toBeInTheDocument();
       expect(goodWord).toHaveClass('hero-good-word');
     } finally {
@@ -90,7 +90,7 @@ describe('Student Home Greeting Layout', () => {
     expect(screen.queryByText(/ALGORITHMIC SPEED RUN/i)).not.toBeInTheDocument();
 
     // Honest empty state must be shown
-    expect(screen.getByText('NO UPCOMING EVENTS SCHEDULED')).toBeInTheDocument();
+    expect(screen.getByText(/No upcoming events scheduled/i)).toBeInTheDocument();
     expect(screen.getByText(/CAMPUS POSTER WALL \/\/ 0 UPCOMING/i)).toBeInTheDocument();
   });
 
@@ -116,7 +116,7 @@ describe('Student Home Greeting Layout', () => {
 
     render(<StudentHomePage />);
 
-    expect(screen.getByText('AUTONOMOUS ROBOTICS WORKSHOP')).toBeInTheDocument();
+    expect(screen.getAllByText('AUTONOMOUS ROBOTICS WORKSHOP').length).toBeGreaterThan(0);
     expect(screen.getByText('Robotics Lab 3')).toBeInTheDocument();
     expect(screen.queryByText('NO UPCOMING EVENTS SCHEDULED')).not.toBeInTheDocument();
     expect(screen.queryByText(/HACKNST 2026/i)).not.toBeInTheDocument();
