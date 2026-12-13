@@ -63,8 +63,9 @@ describe('Google OAuth Login & Destination Preservation Flow', () => {
     it('initiates OAuth redirect to API /auth/google and stores return_to in sessionStorage', async () => {
       // Mock window.location
       const originalLocation = window.location;
+      const assignMock = vi.fn();
       delete (window as any).location;
-      window.location = { ...originalLocation, href: '' } as any;
+      window.location = { ...originalLocation, href: '', assign: assignMock } as any;
 
       render(<LoginPage />);
 
@@ -74,7 +75,7 @@ describe('Google OAuth Login & Destination Preservation Flow', () => {
       fireEvent.click(googleBtn);
 
       expect(window.sessionStorage.getItem('return_to')).toBe('/admin/users');
-      expect(window.location.href).toBe('http://localhost:3001/auth/google');
+      expect(assignMock).toHaveBeenCalledWith('http://localhost:3001/auth/google');
 
       (window as any).location = originalLocation;
     });
@@ -82,8 +83,9 @@ describe('Google OAuth Login & Destination Preservation Flow', () => {
     it('rejects external/malformed return_to destinations and does not store evil targets', async () => {
       mockSearchParams = new URLSearchParams({ return_to: 'https://evil.com/phish' });
       const originalLocation = window.location;
+      const assignMock = vi.fn();
       delete (window as any).location;
-      window.location = { ...originalLocation, href: '' } as any;
+      window.location = { ...originalLocation, href: '', assign: assignMock } as any;
 
       render(<LoginPage />);
 
@@ -91,7 +93,7 @@ describe('Google OAuth Login & Destination Preservation Flow', () => {
       fireEvent.click(googleBtn);
 
       expect(window.sessionStorage.getItem('return_to')).toBeNull();
-      expect(window.location.href).toBe('http://localhost:3001/auth/google');
+      expect(assignMock).toHaveBeenCalledWith('http://localhost:3001/auth/google');
 
       (window as any).location = originalLocation;
     });

@@ -90,14 +90,14 @@ describe('Web Login Page Error Presentation Parity', () => {
     mockSearchParams = new URLSearchParams('error=authentication_failed');
     render(<LoginPage />);
 
-    expect(screen.getByText('AUTH FAILED // SEC-02')).toBeInTheDocument();
+    expect(screen.getByText('AUTH FAILED')).toBeInTheDocument();
     expect(screen.getByText('AUTHENTICATION FAILED')).toBeInTheDocument();
     expect(
       screen.getByText(/NST Events requires an active institutional Google account/i)
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Switch Google Account/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Switch Account/i })).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /Contact Academic Coordinator/i })
+      screen.getByRole('button', { name: /Contact Coordinator/i })
     ).toBeInTheDocument();
   });
 
@@ -110,7 +110,7 @@ describe('Web Login Page Error Presentation Parity', () => {
     expect(
       screen.getByText(/Please sign in with your official @adypu.edu.in/i)
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Switch Google Account/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Switch Account/i })).toBeInTheDocument();
   });
 
   it('renders specific guidance and coordinator action for STUDENT_ACCESS_NOT_AUTHORIZED', () => {
@@ -123,7 +123,7 @@ describe('Web Login Page Error Presentation Parity', () => {
       screen.getByText(/Account recognized, but not enrolled in the active NST Student Directory/i)
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /Contact Academic Coordinator/i })
+      screen.getByRole('button', { name: /Contact Coordinator/i })
     ).toBeInTheDocument();
   });
 
@@ -133,13 +133,13 @@ describe('Web Login Page Error Presentation Parity', () => {
 
     render(<LoginPage />);
 
-    expect(screen.getByText('AUTH FAILED // SEC-02')).toBeInTheDocument();
+    expect(screen.getByText('AUTH FAILED')).toBeInTheDocument();
     expect(screen.getByText('AUTHENTICATION FAILED')).toBeInTheDocument();
 
     const dismissBtn = screen.getByRole('button', { name: /Dismiss error/i });
     fireEvent.click(dismissBtn);
 
-    expect(screen.queryByText('AUTH FAILED // SEC-02')).not.toBeInTheDocument();
+    expect(screen.queryByText('AUTH FAILED')).not.toBeInTheDocument();
     expect(screen.queryByText('AUTHENTICATION FAILED')).not.toBeInTheDocument();
     expect(replaceStateSpy).toHaveBeenCalledWith(null, '', '/login');
     expect(mockRouter.replace).toHaveBeenCalledWith('/login');
