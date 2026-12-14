@@ -13,15 +13,31 @@ export const APP_VERSION = Constants.expoConfig?.version || '1.0.0';
 let isRefreshing = false;
 let refreshPromise: Promise<RefreshResult> | null = null;
 
-const DEFAULT_TIMEOUT_MS = 15000;
+const DEFAULT_TIMEOUT_MS = 30000;
 
-const executeFetch = async (url: string, init: RequestInit): Promise<Response> => {
-  const controller = !init.signal ? new AbortController() : null;
+const isTransientCancelError = (err: unknown): boolean => {
+  if (!err || typeof err !== 'object') return false;
+  const name = 'name' in err ? String((err as { name?: unknown }).name) : '';
+  const message = 'message' in err ? String((err as { message?: unknown }).message) : '';
+  return (
+    name === 'AbortError' ||
+    /fetch request has been canceled|aborted|network request failed/i.test(message)
+  );
+};
+
+const isIdempotentRetryable = (url: string, method?: string): boolean => {
+  const normalizedMethod = (method || 'GET').toUpperCase();
+  if (normalizedMethod === 'GET') return true;
+  return url.includes('/auth/mobile/login-id-token') || url.includes('/users/me');
+};
+
+const fetchWithTimeout = async (url: string, init: RequestInit): Promise<Response> => {
+  const controller = !init.signal && typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timeoutId = controller ? setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS) : null;
   const fetchInit: RequestInit = controller ? { ...init, signal: controller.signal } : init;
   try {
     return await fetch(url, fetchInit);
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (
       Platform.OS === 'android' &&
       (url.includes('localhost') || url.includes('127.0.0.1'))
@@ -39,6 +55,32 @@ const executeFetch = async (url: string, init: RequestInit): Promise<Response> =
     throw err;
   } finally {
     if (timeoutId) clearTimeout(timeoutId);
+  }
+};
+
+const executeFetch = async (url: string, init: RequestInit): Promise<Response> => {
+  try {
+    return await fetchWithTimeout(url, init);
+  } catch (err: unknown) {
+    if (!init.signal && isTransientCancelError(err) && isIdempotentRetryable(url, init.method)) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      try {
+        return await fetchWithTimeout(url, init);
+      } catch (retryErr: unknown) {
+        if (isTransientCancelError(retryErr)) {
+          throw new Error(
+            'Connection timed out or was interrupted. Please check your internet connection and try again.'
+          );
+        }
+        throw retryErr;
+      }
+    }
+    if (!init.signal && isTransientCancelError(err)) {
+      throw new Error(
+        'Connection timed out or was interrupted. Please check your internet connection and try again.'
+      );
+    }
+    throw err;
   }
 };
 
