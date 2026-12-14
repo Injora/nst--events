@@ -243,167 +243,65 @@ export default function LoginGatewayScreen() {
     },
     container: {
       flex: 1,
-      paddingHorizontal: theme.spacing.base,
+      paddingHorizontal: 24,
       justifyContent: 'space-between',
-      paddingVertical: theme.spacing.xs,
+      paddingVertical: 16,
     },
-    header: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingBottom: theme.spacing.md,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.borderHairline,
-    },
-    badgeRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    pingDot: {
-      width: 6,
-      height: 6,
-      borderRadius: 3,
-      backgroundColor: theme.colors.secondary,
-    },
-    headerMonoText: {
-      fontFamily: theme.typography.monoBold,
-      fontSize: 12,
-      letterSpacing: 0.8,
-      color: theme.colors.primary,
-      textTransform: 'uppercase',
-    },
-    statusPill: {
-      backgroundColor: theme.colors.surfaceContainerHigh,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: 0,
-    },
-    statusPillText: {
-      fontFamily: theme.typography.monoBold,
-      fontSize: 12,
-      letterSpacing: 0.8,
-      color: theme.colors.primary,
+    brandHeader: {
+      paddingTop: 8,
     },
     bodySection: {
       marginVertical: 'auto',
       width: '100%',
-      gap: theme.spacing.md,
-    },
-    sectionTagRow: {
-      flexDirection: 'row',
-      gap: 6,
-      alignItems: 'center',
-    },
-    sectionTagText: {
-      fontFamily: theme.typography.monoBold,
-      fontSize: 12,
-      color: theme.colors.secondary,
-      letterSpacing: 0.8,
-    },
-    sectionTagCode: {
-      fontFamily: theme.typography.monoMedium,
-      fontSize: 12,
-      color: theme.colors.onSurfaceVariant,
+      gap: 14,
     },
     headline: {
       fontFamily: theme.typography.syneBold,
-      fontSize: 30,
+      fontSize: 28,
       lineHeight: 34,
       color: theme.colors.primary,
       letterSpacing: -0.5,
     },
     bodyText: {
       fontFamily: theme.typography.interRegular,
-      fontSize: 14,
-      lineHeight: 20,
+      fontSize: 15,
+      lineHeight: 22,
       color: theme.colors.onSurfaceVariant,
     },
-    monoHighlight: {
-      fontFamily: theme.typography.monoMedium,
+    domainHighlight: {
+      fontFamily: theme.typography.interSemiBold,
       color: theme.colors.primary,
-      backgroundColor: theme.colors.surfaceContainerHigh,
-    },
-    matrixCard: {
-      backgroundColor: theme.colors.surface,
-      borderWidth: 1,
-      borderColor: theme.colors.borderHairline,
-      padding: theme.spacing.base,
-      marginTop: 4,
-    },
-    matrixHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.borderHairline,
-      paddingBottom: 6,
-      marginBottom: 10,
-    },
-    matrixHeaderTag: {
-      fontFamily: theme.typography.monoBold,
-      fontSize: 12,
-      color: theme.colors.onSurfaceVariant,
-    },
-    matrixHeaderStatus: {
-      fontFamily: theme.typography.monoBold,
-      fontSize: 12,
-      color: theme.colors.secondary,
-    },
-    matrixGrid: {
-      flexDirection: 'row',
-      gap: 8,
-    },
-    matrixItem: {
-      flex: 1,
-      backgroundColor: theme.colors.surfaceContainerLow,
-      padding: 8,
-      borderWidth: 1,
-      borderColor: theme.colors.outlineVariant,
-    },
-    matrixItemLabel: {
-      fontFamily: theme.typography.monoBold,
-      fontSize: 12,
-      color: theme.colors.onSurfaceVariant,
-    },
-    matrixItemValue: {
-      fontFamily: theme.typography.monoBold,
-      fontSize: 12,
-      color: theme.colors.primary,
-      marginTop: 2,
-    },
-    matrixItemValueActive: {
-      fontFamily: theme.typography.monoBold,
-      fontSize: 12,
-      color: theme.colors.secondary,
-      marginTop: 2,
     },
     errorBox: {
       backgroundColor: theme.colors.errorContainer,
       borderWidth: 1,
       borderColor: theme.colors.error,
-      padding: theme.spacing.md,
-      marginTop: 8,
+      borderRadius: 12,
+      padding: 14,
+      marginTop: 4,
     },
     errorTitle: {
-      fontFamily: theme.typography.monoBold,
-      fontSize: 12,
+      fontFamily: theme.typography.interSemiBold,
+      fontSize: 13,
       color: theme.colors.onErrorContainer,
     },
     errorBody: {
       fontFamily: theme.typography.interRegular,
-      fontSize: 12,
+      fontSize: 13,
+      lineHeight: 18,
       color: theme.colors.onErrorContainer,
       marginTop: 4,
     },
     errorBtn: {
-      marginTop: 8,
+      marginTop: 10,
       backgroundColor: theme.colors.error,
-      paddingVertical: 8,
+      borderRadius: 10,
+      paddingVertical: 10,
       alignItems: 'center',
     },
     errorBtnText: {
       fontFamily: theme.typography.interSemiBold,
-      fontSize: 12,
+      fontSize: 13,
       color: theme.colors.onError,
     },
     stateBActionContainer: {
@@ -421,26 +319,35 @@ export default function LoginGatewayScreen() {
       textDecorationLine: 'underline',
     },
     footer: {
-      gap: theme.spacing.md,
+      gap: 14,
     },
     ctaButton: {
-      height: 56,
+      height: 54,
+      borderRadius: 14,
     },
     noticeBox: {
       alignItems: 'center',
-      gap: 2,
+      gap: 6,
     },
     noticeText: {
-      fontFamily: theme.typography.monoBold,
+      fontFamily: theme.typography.interRegular,
       fontSize: 12,
       color: theme.colors.onSurfaceVariant,
-      textTransform: 'uppercase',
+      textAlign: 'center',
     },
-    noticeSub: {
-      fontFamily: theme.typography.monoMedium,
+    privacyLink: {
+      fontFamily: theme.typography.interMedium,
       fontSize: 12,
-      color: theme.colors.outline,
-      textTransform: 'uppercase',
+      color: theme.colors.primary,
+      textDecorationLine: 'underline',
+    },
+    creditsWrapper: {
+      marginTop: 6,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: theme.colors.borderHairline,
+      alignItems: 'center',
+      width: '100%',
     },
   }), [theme]);
 
@@ -452,51 +359,17 @@ export default function LoginGatewayScreen() {
         translucent={Platform.OS === 'android'}
       />
       <View style={styles.container}>
-        {/* Header Metadata */}
-        <View style={styles.header}>
-          <View style={styles.badgeRow}>
-            <View style={styles.pingDot} />
-            <Text style={styles.headerMonoText}>AUTH GATEWAY // NST-NET</Text>
-          </View>
+        <View style={styles.brandHeader}>
+          <NstLogo size="md" />
         </View>
 
-        {/* Editorial Section */}
         <View style={styles.bodySection}>
-          <NstLogo size="md" style={{ marginBottom: 4 }} />
-
-          <View style={styles.sectionTagRow}>
-            <Text style={styles.sectionTagText}>IDENTITY VERIFICATION</Text>
-            <Text style={styles.sectionTagCode}>// SEC-02</Text>
-          </View>
-
-          <Text style={styles.headline}>Access Attendance Enclave</Text>
+          <Text style={styles.headline}>Sign in to NST Events</Text>
 
           <Text style={styles.bodyText}>
-            Use your institutional <Text style={styles.monoHighlight}>@adypu.edu.in</Text> or <Text style={styles.monoHighlight}>@newtonschool.co</Text> identity to synchronize attendance records, session logs, and dispute claims.
+            Use your <Text style={styles.domainHighlight}>@adypu.edu.in</Text> or{' '}
+            <Text style={styles.domainHighlight}>@newtonschool.co</Text> Google account to discover campus events and mark attendance.
           </Text>
-
-          {/* Ledger Identity Matrix Card */}
-          <View style={styles.matrixCard}>
-            <View style={styles.matrixHeader}>
-              <Text style={styles.matrixHeaderTag}>SESSION HANDSHAKE MATRIX</Text>
-              <Text style={styles.matrixHeaderStatus}>READY FOR SSO</Text>
-            </View>
-
-            <View style={styles.matrixGrid}>
-              <View style={styles.matrixItem}>
-                <Text style={styles.matrixItemLabel}>CLEARANCE</Text>
-                <Text style={styles.matrixItemValue}>LEVEL-03</Text>
-              </View>
-              <View style={styles.matrixItem}>
-                <Text style={styles.matrixItemLabel}>CLUSTER</Text>
-                <Text style={styles.matrixItemValue}>AI-DEV-ENG</Text>
-              </View>
-              <View style={styles.matrixItem}>
-                <Text style={styles.matrixItemLabel}>DEVICE BOUND</Text>
-                <Text style={styles.matrixItemValueActive}>ACTIVE</Text>
-              </View>
-            </View>
-          </View>
 
           {authError && (
             <View style={styles.errorBox}>
@@ -509,7 +382,7 @@ export default function LoginGatewayScreen() {
                   onPress={handleSwitchAccount}
                   activeOpacity={0.8}
                 >
-                  <Text style={styles.errorBtnText}>SWITCH GOOGLE ACCOUNT</Text>
+                  <Text style={styles.errorBtnText}>Switch Google Account</Text>
                 </TouchableOpacity>
               )}
 
@@ -520,7 +393,7 @@ export default function LoginGatewayScreen() {
                     onPress={handleSwitchAccount}
                     activeOpacity={0.8}
                   >
-                    <Text style={styles.errorBtnText}>SWITCH ACCOUNT</Text>
+                    <Text style={styles.errorBtnText}>Switch Account</Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -539,17 +412,16 @@ export default function LoginGatewayScreen() {
                   onPress={() => setAuthError(null)}
                   activeOpacity={0.8}
                 >
-                  <Text style={styles.errorBtnText}>DISMISS</Text>
+                  <Text style={styles.errorBtnText}>Dismiss</Text>
                 </TouchableOpacity>
               )}
             </View>
           )}
         </View>
 
-        {/* Action Enclosure */}
         <View style={styles.footer}>
           <Button
-            title="CONTINUE WITH GOOGLE"
+            title="Continue with Google"
             onPress={handleGoogleLogin}
             loading={loading}
             variant="primary"
@@ -562,26 +434,21 @@ export default function LoginGatewayScreen() {
               onPress={handleDevStudentLogin}
               loading={loading}
               variant="secondary"
-              style={[styles.ctaButton, { marginTop: 8 }]}
+              style={[styles.ctaButton, { marginTop: 4 }]}
             />
           )}
 
-
           <View style={styles.noticeBox}>
-            <Text style={styles.noticeText}>RESTRICTED TO ENROLLED NST STUDENTS & FACULTY</Text>
-            <Text style={styles.noticeSub}>SINGLE DEVICE BOUND // HARDWARE KEY VERIFIED</Text>
+            <Text style={styles.noticeText}>For NST students and faculty</Text>
             <TouchableOpacity
               onPress={() => Linking.openURL(PRIVACY_POLICY_URL)}
               activeOpacity={0.7}
-              style={{ marginTop: 4 }}
               accessibilityRole="link"
               accessibilityLabel="Privacy Policy"
             >
-              <Text style={{ fontFamily: theme.typography.monoMedium, fontSize: 12, color: theme.colors.primary, textDecorationLine: 'underline', letterSpacing: 0.5 }}>
-                [ PRIVACY POLICY ]
-              </Text>
+              <Text style={styles.privacyLink}>Privacy Policy</Text>
             </TouchableOpacity>
-            <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: theme.colors.borderHairline, alignItems: 'center' }}>
+            <View style={styles.creditsWrapper}>
               <DevClubBadge
                 variant="signature"
                 size="sm"
