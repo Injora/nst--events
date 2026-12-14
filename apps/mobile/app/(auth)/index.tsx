@@ -25,6 +25,7 @@ interface AuthError {
   email?: string;
 }
 
+/** Minimal institutional Google Sign-In screen for NST Events mobile. */
 export default function LoginGatewayScreen() {
   const router = useRouter();
   const theme = useAppTheme();
