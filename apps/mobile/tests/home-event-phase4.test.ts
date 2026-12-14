@@ -11,11 +11,13 @@ import { EventResponse } from '../src/hooks/use-events';
 
 describe('Phase 4 — Home & Event Attendance Audit & Implementation Tests', () => {
   const homeTabFile = path.resolve(__dirname, '../app/(app)/(tabs)/index.tsx');
+  const eventFeedRowFile = path.resolve(__dirname, '../src/ui/EventFeedRow.tsx');
   const eventDetailFile = path.resolve(__dirname, '../app/(app)/events/[id]/index.tsx');
   const scanFile = path.resolve(__dirname, '../app/(app)/events/[id]/scan.tsx');
   const tabsLayoutFile = path.resolve(__dirname, '../app/(app)/(tabs)/_layout.tsx');
 
   const homeContent = fs.readFileSync(homeTabFile, 'utf-8');
+  const eventFeedRowContent = fs.readFileSync(eventFeedRowFile, 'utf-8');
   const eventDetailContent = fs.readFileSync(eventDetailFile, 'utf-8');
   const scanContent = fs.readFileSync(scanFile, 'utf-8');
   const tabsLayoutContent = fs.readFileSync(tabsLayoutFile, 'utf-8');
@@ -48,18 +50,18 @@ describe('Phase 4 — Home & Event Attendance Audit & Implementation Tests', () 
       expect(homeContent).toContain('error: eventsError');
       expect(homeContent).toContain('refetch: refetchEvents');
       expect(homeContent).toContain('isEventsError ? (');
-      expect(homeContent).toContain('<StatusBadge status="[FETCH ERROR]" type="error" />');
-      expect(homeContent).toContain('<Display style={styles.errorTitle}>FAILED TO LOAD</Display>');
+      expect(homeContent).toContain('<StatusBadge status="Connection Error" type="error" />');
+      expect(homeContent).toContain('<Display style={styles.errorTitle}>Unable to load events</Display>');
     });
 
     it('provides RETRY FETCH button that calls refetchEvents()', () => {
-      expect(homeContent).toContain('title="[ RETRY FETCH ]"');
+      expect(homeContent).toContain('<Button title="Retry" variant="secondary" onPress={() => refetchEvents()} />');
       expect(homeContent).toContain('onPress={() => refetchEvents()}');
     });
 
     it('preserves genuine empty state (NO SESSIONS) only when not in error state', () => {
-      expect(homeContent).toContain('(ongoingEvents.length === 0 && upcomingEvents.length === 0) ? (');
-      expect(homeContent).toContain('<Display style={styles.emptyTitle}>NO SESSIONS</Display>');
+      expect(homeContent).toContain('ongoingEvents.length === 0 && upcomingEvents.length === 0 ? (');
+      expect(homeContent).toContain('<Display style={styles.emptyTitle}>No upcoming sessions</Display>');
     });
   });
 
@@ -92,9 +94,9 @@ describe('Phase 4 — Home & Event Attendance Audit & Implementation Tests', () 
 
   describe('3. Locked Event Attendance Suppression', () => {
     it('requires !isLocked in Home EventRow canScan check', () => {
-      expect(homeContent).toContain('event.lock_state');
-      expect(homeContent).toContain('event.isLocked');
-      expect(homeContent).toMatch(/canScan\s*=\s*isSessionActive\s*&&\s*isRegistered\s*&&\s*!isPrimaryClubAdmin\s*&&\s*!hasAttendanceForActiveSession\s*&&\s*!isLocked/);
+      expect(eventFeedRowContent).toContain('event.lock_state');
+      expect(eventFeedRowContent).toContain('event.isLocked');
+      expect(eventFeedRowContent).toMatch(/canScan\s*=\s*isSessionActive\s*&&\s*isRegistered\s*&&\s*!isPrimaryClubAdmin\s*&&\s*!hasAttendanceForActiveSession\s*&&\s*!isLocked/);
     });
 
     it('blocks locked event from showing action tray scan button in Event Detail', () => {
@@ -106,7 +108,7 @@ describe('Phase 4 — Home & Event Attendance Audit & Implementation Tests', () 
 
   describe('4. Core Member Organizer Restriction', () => {
     it('treats both CLUB_ADMIN and CORE_MEMBER as organizer in Home Tab', () => {
-      expect(homeContent).toMatch(/cm\.role\s*===\s*'CLUB_ADMIN'\s*\|\|\s*cm\.role\s*===\s*'CORE_MEMBER'/);
+      expect(eventFeedRowContent).toMatch(/cm\.role\s*===\s*'CLUB_ADMIN'\s*\|\|\s*cm\.role\s*===\s*'CORE_MEMBER'/);
     });
 
     it('treats both CLUB_ADMIN and CORE_MEMBER as organizer in Event Detail', () => {

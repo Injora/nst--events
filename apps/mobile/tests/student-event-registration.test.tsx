@@ -83,8 +83,8 @@ describe('Phase UI-27: Student Event Discovery & Registration UX', () => {
         return [];
       });
       render(withProviders(<AppHomeScreen />));
-      expect(await screen.findByText('NO SESSIONS')).toBeTruthy();
-      expect(screen.getByText('Check back later when an event session begins.')).toBeTruthy();
+      expect(await screen.findByText('No upcoming sessions')).toBeTruthy();
+      expect(screen.getByText('Check back soon for newly published campus events.')).toBeTruthy();
     });
   });
 

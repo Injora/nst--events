@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Text } from 'react-native';
 import { useAppTheme } from '../../store/theme-store';
-import { MonoLabel } from './Typography';
 
 interface StatusBadgeProps {
   status: string;
@@ -11,57 +10,64 @@ interface StatusBadgeProps {
 export function StatusBadge({ status, type = 'default' }: StatusBadgeProps) {
   const theme = useAppTheme();
 
-  const styles = useMemo(() => StyleSheet.create({
-    badge: {
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderWidth: 1,
-      alignSelf: 'flex-start',
-    },
-    text: {
-      fontSize: 12, // Slightly smaller than standard MonoLabel
-    },
-    
-    defaultContainer: {
-      backgroundColor: theme.colors.surfaceContainerHighest,
-      borderColor: theme.colors.outlineVariant,
-    },
-    defaultText: {
-      color: theme.colors.onSurfaceVariant,
-    },
+  const styles = useMemo(
+    () =>
+      StyleSheet.create({
+        badge: {
+          paddingHorizontal: 10,
+          paddingVertical: 4,
+          borderRadius: theme.borderRadius.full,
+          borderWidth: 1,
+          alignSelf: 'flex-start',
+        },
+        text: {
+          fontFamily: theme.typography.interSemiBold,
+          fontSize: 11,
+          letterSpacing: 0.3,
+        },
 
-    successContainer: {
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.success,
-    },
-    successText: {
-      color: theme.colors.success,
-    },
+        defaultContainer: {
+          backgroundColor: theme.colors.surfaceContainerHigh,
+          borderColor: theme.colors.outlineVariant,
+        },
+        defaultText: {
+          color: theme.colors.onSurfaceVariant,
+        },
 
-    warningContainer: {
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.warning,
-    },
-    warningText: {
-      color: theme.colors.warning,
-    },
+        successContainer: {
+          backgroundColor: theme.colors.successContainer,
+          borderColor: theme.colors.success,
+        },
+        successText: {
+          color: theme.colors.onSuccessContainer,
+        },
 
-    errorContainer: {
-      backgroundColor: theme.colors.errorContainer,
-      borderColor: theme.colors.error,
-    },
-    errorText: {
-      color: theme.colors.onErrorContainer,
-    },
+        warningContainer: {
+          backgroundColor: theme.colors.warningContainer,
+          borderColor: theme.colors.warning,
+        },
+        warningText: {
+          color: theme.colors.onWarningContainer,
+        },
 
-    infoContainer: {
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.secondary,
-    },
-    infoText: {
-      color: theme.colors.secondary,
-    }
-  }), [theme]);
+        errorContainer: {
+          backgroundColor: theme.colors.errorContainer,
+          borderColor: theme.colors.error,
+        },
+        errorText: {
+          color: theme.colors.onErrorContainer,
+        },
+
+        infoContainer: {
+          backgroundColor: theme.colors.primaryContainer,
+          borderColor: theme.colors.primary,
+        },
+        infoText: {
+          color: theme.colors.onPrimaryContainer,
+        },
+      }),
+    [theme]
+  );
 
   let containerStyle = styles.defaultContainer;
   let textStyle = styles.defaultText;
@@ -85,11 +91,11 @@ export function StatusBadge({ status, type = 'default' }: StatusBadgeProps) {
       break;
   }
 
-  const formattedStatus = status.startsWith('[') && status.endsWith(']') ? status : `[${status}]`;
+  const cleanStatus = status.replace(/^\[|\]$/g, '').trim();
 
   return (
     <View style={[styles.badge, containerStyle]}>
-      <MonoLabel style={[styles.text, textStyle]}>{formattedStatus}</MonoLabel>
+      <Text style={[styles.text, textStyle]}>{cleanStatus}</Text>
     </View>
   );
 }

@@ -104,10 +104,10 @@ describe('Phases 4, 5 & 8 — Event Discovery, My Events Filter & Calendar View'
     expect(screen.getByText('NST Annual Hackathon')).toBeTruthy();
 
     // Verify Scope & View toggles
-    expect(screen.getByText('ALL EVENTS')).toBeTruthy();
-    expect(screen.getByText('MY EVENTS')).toBeTruthy();
-    expect(screen.getByText('LIST')).toBeTruthy();
-    expect(screen.getByText('CALENDAR')).toBeTruthy();
+    expect(screen.getByText('All')).toBeTruthy();
+    expect(screen.getByText('My Events')).toBeTruthy();
+    expect(screen.getByText('List')).toBeTruthy();
+    expect(screen.getByText('Calendar')).toBeTruthy();
   });
 
   it('filters to MY EVENTS and shows only registered passes', async () => {

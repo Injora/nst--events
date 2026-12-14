@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
+import { render, screen, fireEvent } from '@testing-library/react-native';
+import { Text } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { darkColors, lightColors } from '../src/ui/theme';
 import { StatusBadge } from '../src/ui/core/StatusBadge';
 import { Button } from '../src/ui/Button';
+import { PressableScale } from '../src/ui/core/PressableScale';
 import { MobileShell } from '../src/ui/core/MobileShell';
 import { AttendanceSuccessView } from '../src/ui/AttendanceSuccessView';
 import { LocationPermissionView } from '../src/ui/LocationPermissionView';
@@ -89,19 +91,19 @@ describe('Mobile UI Consistency & Design Token Audit Suite', () => {
   });
 
   describe('2. StatusBadge Component', () => {
-    it('automatically wraps unbracketed status strings in monospace brackets [ ... ]', () => {
+    it('renders clean pill text for unbracketed status strings', () => {
       render(<StatusBadge status="ACTIVE" type="default" />);
-      expect(screen.getByText('[ACTIVE]')).toBeTruthy();
+      expect(screen.getByText('ACTIVE')).toBeTruthy();
     });
 
-    it('does not double-bracket already bracketed status strings', () => {
+    it('strips brackets when bracketed status strings are passed', () => {
       render(<StatusBadge status="[LIVE NOW]" type="warning" />);
-      expect(screen.getByText('[LIVE NOW]')).toBeTruthy();
+      expect(screen.getByText('LIVE NOW')).toBeTruthy();
     });
 
-    it('renders with sharp corners and appropriate semantic variants', () => {
+    it('renders with rounded pill styling and appropriate semantic variants', () => {
       render(<StatusBadge status="CONFIRMED" type="success" />);
-      expect(screen.getByText('[CONFIRMED]')).toBeTruthy();
+      expect(screen.getByText('CONFIRMED')).toBeTruthy();
     });
   });
 
@@ -115,27 +117,38 @@ describe('Mobile UI Consistency & Design Token Audit Suite', () => {
       render(<Button title="[ DISABLED ]" onPress={() => {}} disabled />);
       expect(screen.getByText('[ DISABLED ]')).toBeTruthy();
     });
+
+    it('suppresses onPress when PressableScale is disabled', () => {
+      const onPress = vi.fn();
+      render(
+        <PressableScale onPress={onPress} disabled>
+          <Text>Disabled Card</Text>
+        </PressableScale>
+      );
+      fireEvent.press(screen.getByText('Disabled Card'));
+      expect(onPress).not.toHaveBeenCalled();
+    });
   });
 
   describe('4. MobileShell Component', () => {
-    it('renders canonical double-slash header notation (// TITLE)', () => {
+    it('renders clean title-cased header title', () => {
       render(
         <MobileShell title="CAMPUS EVENTS">
           <></>
         </MobileShell>,
         { wrapper }
       );
-      expect(screen.getByText('// CAMPUS EVENTS')).toBeTruthy();
+      expect(screen.getByText('Campus Events')).toBeTruthy();
     });
 
-    it('does not double-prefix if title already starts with //', () => {
+    it('renders formatted directory header title', () => {
       render(
-        <MobileShell title="// DIRECTORY">
+        <MobileShell title="DIRECTORY">
           <></>
         </MobileShell>,
         { wrapper }
       );
-      expect(screen.getByText('// DIRECTORY')).toBeTruthy();
+      expect(screen.getByText('Directory')).toBeTruthy();
     });
   });
 

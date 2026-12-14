@@ -123,6 +123,12 @@ export const screen = {
     if (!currentContainer) return null;
     return (currentContainer.querySelector(`[data-testid="${testId}"], [testid="${testId}"]`) as HTMLElement) || null;
   },
+  getByLabelText: (label: string) => {
+    if (!currentContainer) throw new Error('No component rendered');
+    const el = currentContainer.querySelector(`[aria-label="${label}"]`) as HTMLElement;
+    if (!el) throw new Error(`Unable to find element with label: ${label}`);
+    return el;
+  },
   findByText: async (matcher: string | RegExp | ((text: string) => boolean), _options?: any, waitOptions?: { timeout?: number }) => {
     const timeout = waitOptions?.timeout || 3000;
     const start = Date.now();

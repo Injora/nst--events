@@ -6,9 +6,9 @@ import {
   TextStyle,
   StyleProp,
   Insets,
+  Text,
 } from 'react-native';
 import { useAppTheme } from '../store/theme-store';
-import { Mono } from './core/Typography';
 
 export interface FilterChipProps {
   label: string;
@@ -24,7 +24,6 @@ export interface FilterChipProps {
   hitSlop?: Insets;
 }
 
-// Default hitSlop to ensure all chips meet the minimum 44x44pt (iOS) / 48x48dp (Android) touch target requirement
 const DEFAULT_HIT_SLOP: Insets = {
   top: 12,
   bottom: 12,
@@ -50,124 +49,112 @@ export const FilterChip: React.FC<FilterChipProps> = ({
   const styles = useMemo(
     () =>
       StyleSheet.create({
-        // Base Filter Chip
         filterBase: {
-          paddingVertical: 6,
-          paddingHorizontal: 12,
+          paddingVertical: 8,
+          paddingHorizontal: 14,
           borderWidth: 1,
           borderColor: theme.colors.outlineVariant,
           backgroundColor: theme.colors.surfaceContainerLow,
+          borderRadius: theme.borderRadius.full,
           alignItems: 'center',
           justifyContent: 'center',
+          minHeight: 36,
         },
         filterActive: {
           borderColor: theme.colors.primary,
           backgroundColor: theme.colors.primary,
         },
         filterText: {
-          fontSize: 12,
+          fontSize: 13,
           color: theme.colors.onSurfaceVariant,
-          fontFamily: theme.typography.monoBold,
-          letterSpacing: 0.5,
+          fontFamily: theme.typography.interSemiBold,
         },
         filterTextActive: {
           color: theme.colors.onPrimary,
         },
 
-        // Directory Shortcut Chip
         shortcutBase: {
-          paddingVertical: 6,
-          paddingHorizontal: 10,
+          paddingVertical: 8,
+          paddingHorizontal: 14,
           borderWidth: 1,
           borderColor: theme.colors.borderHairline,
           backgroundColor: theme.colors.surfaceContainerLow,
+          borderRadius: theme.borderRadius.full,
           alignItems: 'center',
           justifyContent: 'center',
+          minHeight: 36,
         },
         shortcutText: {
-          fontSize: 12,
-          fontFamily: theme.typography.monoBold,
-          color: theme.colors.primary,
+          fontSize: 13,
+          fontFamily: theme.typography.interSemiBold,
+          color: theme.colors.primaryFixed,
         },
 
-        // Segment Control Button
         segmentBase: {
-          paddingVertical: 6,
-          paddingHorizontal: 10,
+          paddingVertical: 8,
+          paddingHorizontal: 14,
+          borderRadius: theme.borderRadius.sm,
           alignItems: 'center',
           justifyContent: 'center',
+          minHeight: 36,
         },
         segmentActive: {
-          backgroundColor: theme.colors.surfaceContainerHighest,
+          backgroundColor: theme.colors.primary,
         },
         segmentText: {
-          fontSize: 12,
+          fontSize: 13,
           color: theme.colors.onSurfaceVariant,
-          fontFamily: theme.typography.monoBold,
+          fontFamily: theme.typography.interSemiBold,
         },
         segmentTextActive: {
-          color: theme.colors.primary,
+          color: theme.colors.onPrimary,
         },
 
         disabled: {
-          opacity: 0.5,
+          opacity: 0.4,
         },
       }),
     [theme]
   );
 
-  let containerStyle: StyleProp<ViewStyle> = styles.filterBase;
-  let activeContainerStyle: StyleProp<ViewStyle> = styles.filterActive;
-  let labelStyle: StyleProp<TextStyle> = styles.filterText;
-  let activeLabelStyle: StyleProp<TextStyle> = styles.filterTextActive;
+  const isFilter = variant === 'filter';
+  const isShortcut = variant === 'shortcut';
+  const isSegment = variant === 'segment';
 
-  if (variant === 'shortcut') {
-    containerStyle = styles.shortcutBase;
-    activeContainerStyle = styles.shortcutBase;
-    labelStyle = styles.shortcutText;
-    activeLabelStyle = styles.shortcutText;
-  } else if (variant === 'segment') {
-    containerStyle = styles.segmentBase;
-    activeContainerStyle = styles.segmentActive;
-    labelStyle = styles.segmentText;
-    activeLabelStyle = styles.segmentTextActive;
-  }
+  const containerStyle = [
+    isFilter && styles.filterBase,
+    isFilter && selected && styles.filterActive,
+    isShortcut && styles.shortcutBase,
+    isSegment && styles.segmentBase,
+    isSegment && selected && styles.segmentActive,
+    disabled && styles.disabled,
+    style,
+  ];
 
-  const resolvedAccessibilityLabel =
-    accessibilityLabel ||
-    (variant === 'shortcut'
-      ? label.replace(/[\[\]]/g, '').trim()
-      : label);
+  const labelStyle = [
+    isFilter && styles.filterText,
+    isFilter && selected && styles.filterTextActive,
+    isShortcut && styles.shortcutText,
+    isSegment && styles.segmentText,
+    isSegment && selected && styles.segmentTextActive,
+    textStyle,
+  ];
 
   return (
     <TouchableOpacity
       onPress={onPress}
       disabled={disabled}
-      activeOpacity={0.7}
+      activeOpacity={0.75}
       hitSlop={hitSlop}
       accessibilityRole={accessibilityRole}
-      accessibilityLabel={resolvedAccessibilityLabel}
-      accessibilityState={{
-        selected: selected,
-        disabled: disabled,
-      }}
+      accessibilityLabel={accessibilityLabel || label.replace(/[\[\]]/g, '').trim()}
+      accessibilityState={{ selected, disabled }}
       testID={testID}
-      style={[
-        containerStyle,
-        selected && activeContainerStyle,
-        disabled && styles.disabled,
-        style,
-      ]}
+      style={containerStyle}
     >
-      <Mono
-        style={[
-          labelStyle,
-          selected && activeLabelStyle,
-          textStyle,
-        ]}
-      >
+      <Text style={labelStyle} numberOfLines={1}>
         {label}
-      </Mono>
+      </Text>
     </TouchableOpacity>
   );
 };

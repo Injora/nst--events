@@ -10,48 +10,54 @@ export default function TabsLayout() {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
 
-  const styles = useMemo(() => StyleSheet.create({
-    customTabBar: {
-      flexDirection: 'row',
-      backgroundColor: theme.colors.surfaceContainerLowest,
-      borderTopWidth: 1,
-      borderTopColor: theme.colors.outlineVariant,
-      paddingTop: 8,
-      paddingHorizontal: 8,
-    },
-    customTabItem: {
-      flex: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingVertical: 8,
-      marginHorizontal: 4,
-      borderRadius: 0, // Sharp edge enforcement
-    },
-    customTabItemActive: {
-      backgroundColor: theme.colors.surfaceContainerHigh,
-    },
-    customTabLabel: {
-      fontFamily: theme.typography.monoBold,
-      fontSize: 12,
-      letterSpacing: 0.5,
-      marginTop: 4,
-      color: theme.colors.onSurfaceVariant,
-    },
-    customTabLabelActive: {
-      color: theme.colors.primaryFixed,
-    },
-  }), [theme]);
+  const styles = useMemo(
+    () =>
+      StyleSheet.create({
+        customTabBar: {
+          flexDirection: 'row',
+          backgroundColor: theme.colors.surfaceContainerLowest,
+          borderTopWidth: 1,
+          borderTopColor: theme.colors.outlineVariant,
+          paddingTop: 8,
+          paddingHorizontal: 10,
+        },
+        customTabItem: {
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingVertical: 8,
+          marginHorizontal: 3,
+          borderRadius: theme.borderRadius.md,
+          minHeight: 52,
+        },
+        customTabItemActive: {
+          backgroundColor: theme.colors.primaryContainer,
+        },
+        customTabLabel: {
+          fontFamily: theme.typography.interMedium,
+          fontSize: 11,
+          marginTop: 3,
+          color: theme.colors.onSurfaceVariant,
+        },
+        customTabLabelActive: {
+          fontFamily: theme.typography.interSemiBold,
+          color: theme.colors.primaryFixed,
+        },
+      }),
+    [theme]
+  );
 
   return (
     <Tabs
-      tabBar={({ state, descriptors, navigation }: any) => {
+      tabBar={({ state, navigation }: any) => {
         const allowedRoutes = ['index', 'explore', 'activity', 'profile'];
         const visibleRoutes = state.routes.filter((r: any) => allowedRoutes.includes(r.name));
 
         return (
-          <View style={[styles.customTabBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+          <View style={[styles.customTabBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
             {visibleRoutes.map((route: any) => {
-              const isFocused = state.index === state.routes.findIndex((r: any) => r.key === route.key);
+              const isFocused =
+                state.index === state.routes.findIndex((r: any) => r.key === route.key);
 
               const onPress = () => {
                 const event = navigation.emit({
@@ -66,20 +72,20 @@ export default function TabsLayout() {
                 }
               };
 
-              let iconName: any = 'help';
+              let iconName: keyof typeof MaterialIcons.glyphMap = 'help';
               let label = route.name;
               if (route.name === 'index') {
                 iconName = 'home';
-                label = 'HOME';
+                label = 'Home';
               } else if (route.name === 'explore') {
                 iconName = 'explore';
-                label = 'EXPLORE';
+                label = 'Explore';
               } else if (route.name === 'activity') {
                 iconName = 'confirmation-number';
-                label = 'ACTIVITY';
+                label = 'Activity';
               } else if (route.name === 'profile') {
                 iconName = 'person';
-                label = 'PROFILE';
+                label = 'Profile';
               }
 
               return (
@@ -87,6 +93,8 @@ export default function TabsLayout() {
                   key={route.key}
                   onPress={onPress}
                   activeOpacity={0.8}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: isFocused }}
                   style={[
                     styles.customTabItem,
                     isFocused && styles.customTabItemActive,
@@ -94,7 +102,7 @@ export default function TabsLayout() {
                 >
                   <MaterialIcons
                     name={iconName}
-                    size={20}
+                    size={21}
                     color={isFocused ? theme.colors.primaryFixed : theme.colors.onSurfaceVariant}
                   />
                   <Text

@@ -148,7 +148,7 @@ describe('Phase 4 Mobile UX & Performance Remediation Suite', () => {
     it('segmentTab styles define generous minWidth, touch target height, and active indicator', () => {
       expect(activitySrc).toMatch(/minWidth:\s*92/);
       expect(activitySrc).toMatch(/minHeight:\s*48/);
-      expect(activitySrc).toMatch(/borderBottomWidth:\s*2/);
+      expect(activitySrc).toMatch(/segmentTabActive:\s*\{/);
     });
   });
 
@@ -167,7 +167,7 @@ describe('Phase 4 Mobile UX & Performance Remediation Suite', () => {
     const resultModalSrc = fs.readFileSync(resultModalPath, 'utf8');
 
     it('MobileShell backBtn provides at least 48dp touch dimensions and hitSlop', () => {
-      expect(mobileShellSrc).toMatch(/backBtn:\s*\{[^}]*minHeight:\s*48[^}]*minWidth:\s*48/s);
+      expect(mobileShellSrc).toMatch(/backBtn:\s*\{[^}]*minWidth:\s*48[^}]*minHeight:\s*48/s);
       expect(mobileShellSrc).toContain('hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}');
     });
 
@@ -197,7 +197,7 @@ describe('Phase 4 Mobile UX & Performance Remediation Suite', () => {
           <Text>Content</Text>
         </MobileShell>
       );
-      const backButton = screen.getByText(/← BACK/);
+      const backButton = screen.getByLabelText('Go back');
       expect(backButton).toBeTruthy();
       fireEvent.press(backButton);
       expect(mockBack).toHaveBeenCalled();
@@ -281,8 +281,8 @@ describe('Phase 4 Mobile UX & Performance Remediation Suite', () => {
   // 5. Home Feed Request Fan-Out Prevention
   // ==========================================================================
   describe('5. Home Feed Request Fan-Out Prevention', () => {
-    const homeIndexPath = path.resolve(__dirname, '../app/(app)/(tabs)/index.tsx');
-    const homeSrc = fs.readFileSync(homeIndexPath, 'utf8');
+    const eventFeedRowPath = path.resolve(__dirname, '../src/ui/EventFeedRow.tsx');
+    const homeSrc = fs.readFileSync(eventFeedRowPath, 'utf8');
 
     it('EventRow conditionally disables per-event queries for upcoming events (mode === "upcoming")', () => {
       expect(homeSrc).toMatch(/const\s+shouldFetchDetails\s*=\s*mode\s*===\s*'ongoing'\s*\|\|\s*mode\s*===\s*'all'/);

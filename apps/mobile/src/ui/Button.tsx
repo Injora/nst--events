@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
-import { TouchableOpacity, StyleSheet, ViewStyle, StyleProp } from 'react-native';
+import { StyleSheet, ViewStyle, StyleProp, Text } from 'react-native';
 import { useAppTheme } from '../store/theme-store';
-import { MonoLabel } from './core/Typography';
 import { ActivityIndicator } from './core/ActivityIndicator';
+import { PressableScale } from './core/PressableScale';
 import { haptics } from '../lib/haptics';
 
 export interface ButtonProps {
@@ -17,66 +17,72 @@ export interface ButtonProps {
   testID?: string;
 }
 
-export const Button = ({ 
-  title, 
-  onPress, 
-  disabled, 
-  loading, 
-  variant = 'primary', 
-  accessibilityLabel, 
+export const Button = ({
+  title,
+  onPress,
+  disabled,
+  loading,
+  variant = 'primary',
+  accessibilityLabel,
   accessibilityRole = 'button',
   style,
   testID,
 }: ButtonProps) => {
   const theme = useAppTheme();
 
-  const styles = useMemo(() => StyleSheet.create({
-    base: {
-      minHeight: 52,
-      height: 52,
-      flexDirection: 'row',
-      justifyContent: 'center',
-      alignItems: 'center',
-      paddingHorizontal: theme.spacing.base,
-      paddingVertical: 14,
-      borderWidth: 1,
-      borderRadius: 0,
-    },
-    label: {
-      fontSize: 13,
-      letterSpacing: 1.2,
-      textAlign: 'center',
-    },
-    primary: {
-      backgroundColor: theme.colors.primary,
-      borderColor: theme.colors.primary,
-    },
-    primaryText: {
-      color: theme.colors.onPrimary,
-    },
-    secondary: {
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.outlineVariant,
-    },
-    secondaryText: {
-      color: theme.colors.onSurface,
-    },
-    danger: {
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.error,
-    },
-    dangerText: {
-      color: theme.colors.error,
-    },
-    disabled: {
-      backgroundColor: theme.colors.surfaceContainerHighest,
-      borderColor: theme.colors.outlineVariant,
-      opacity: 0.5,
-    },
-    disabledText: {
-      color: theme.colors.outline,
-    }
-  }), [theme]);
+  const styles = useMemo(
+    () =>
+      StyleSheet.create({
+        base: {
+          minHeight: 50,
+          height: 50,
+          flexDirection: 'row',
+          justifyContent: 'center',
+          alignItems: 'center',
+          paddingHorizontal: theme.spacing.lg,
+          paddingVertical: 12,
+          borderWidth: 1,
+          borderRadius: theme.borderRadius.md,
+          gap: 8,
+        },
+        label: {
+          fontFamily: theme.typography.interSemiBold,
+          fontSize: 15,
+          letterSpacing: 0.1,
+          textAlign: 'center',
+        },
+        primary: {
+          backgroundColor: theme.colors.primary,
+          borderColor: theme.colors.primary,
+        },
+        primaryText: {
+          color: theme.colors.onPrimary,
+        },
+        secondary: {
+          backgroundColor: theme.colors.surfaceContainer,
+          borderColor: theme.colors.outlineVariant,
+        },
+        secondaryText: {
+          color: theme.colors.onSurface,
+        },
+        danger: {
+          backgroundColor: theme.colors.errorContainer,
+          borderColor: theme.colors.error,
+        },
+        dangerText: {
+          color: theme.colors.error,
+        },
+        disabled: {
+          backgroundColor: theme.colors.surfaceContainerHigh,
+          borderColor: theme.colors.outlineVariant,
+          opacity: 0.55,
+        },
+        disabledText: {
+          color: theme.colors.outline,
+        },
+      }),
+    [theme]
+  );
 
   let containerStyle = styles.primary;
   let textStyle = styles.primaryText;
@@ -96,26 +102,30 @@ export const Button = ({
   };
 
   return (
-    <TouchableOpacity
+    <PressableScale
       onPress={handlePress}
       disabled={disabled || loading}
-      accessibilityLabel={accessibilityLabel || title}
       accessibilityRole={accessibilityRole}
-      accessibilityState={{ disabled: disabled || loading, busy: loading }}
+      accessibilityLabel={accessibilityLabel || title}
+      accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
       testID={testID}
       style={[
-        styles.base, 
-        containerStyle, 
-        disabled && styles.disabled,
-        style
+        styles.base,
+        containerStyle,
+        (disabled || loading) && styles.disabled,
+        style,
       ]}
-      activeOpacity={0.8}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'primary' || variant === 'danger' ? theme.colors.surface : theme.colors.primary} />
+        <ActivityIndicator
+          size="small"
+          color={variant === 'primary' ? theme.colors.onPrimary : theme.colors.primaryFixed}
+        />
       ) : (
-        <MonoLabel style={[styles.label, textStyle, disabled && styles.disabledText]}>{title}</MonoLabel>
+        <Text style={[styles.label, textStyle, disabled && styles.disabledText]}>
+          {title}
+        </Text>
       )}
-    </TouchableOpacity>
+    </PressableScale>
   );
 };

@@ -136,10 +136,10 @@ describe('NST-Events Mobile Navigation Remediation & Regression Suite', () => {
 
   describe('BUG-07: Route Path Inconsistencies & Canonical Routes', () => {
     it('(tabs)/index.tsx uses canonical /(app)/events routes for cards and actions', () => {
-      const tabsIndexContent = fs.readFileSync(path.join(appDir, '(tabs)/index.tsx'), 'utf-8');
-      expect(tabsIndexContent).toContain("router.push(`/(app)/events/${event.id}/scan`)");
-      expect(tabsIndexContent).toContain("router.push(`/(app)/events/${event.id}`)");
-      expect(tabsIndexContent).not.toMatch(/router\.push\(`\/events\/\$\{event\.id\}/);
+      const eventFeedRowContent = fs.readFileSync(path.resolve(__dirname, '../src/ui/EventFeedRow.tsx'), 'utf-8');
+      expect(eventFeedRowContent).toContain("router.push(`/(app)/events/${event.id}/scan`)");
+      expect(eventFeedRowContent).toContain("router.push(`/(app)/events/${event.id}`)");
+      expect(eventFeedRowContent).not.toMatch(/router\.push\(`\/events\/\$\{event\.id\}/);
     });
 
     it('(tabs)/profile.tsx uses canonical /(app)/students route for directory menu item', () => {

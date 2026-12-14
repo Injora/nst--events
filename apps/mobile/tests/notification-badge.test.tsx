@@ -72,7 +72,8 @@ describe('Notification Badge Semantics (Aggregate Unread Count)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('[INBOX: 5]')).toBeTruthy();
+      expect(screen.getByText('5')).toBeTruthy();
+      expect(screen.getByLabelText('Notifications inbox, 5 unread')).toBeTruthy();
     });
     expect(apiClientMock).toHaveBeenCalledWith('/v1/notifications/unread-count');
   });
@@ -93,7 +94,7 @@ describe('Notification Badge Semantics (Aggregate Unread Count)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('[INBOX]')).toBeTruthy();
+      expect(screen.getByLabelText('Notifications inbox')).toBeTruthy();
     });
   });
 
@@ -108,7 +109,7 @@ describe('Notification Badge Semantics (Aggregate Unread Count)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('[INBOX]')).toBeTruthy();
+      expect(screen.getByLabelText('Notifications inbox')).toBeTruthy();
     });
   });
 });

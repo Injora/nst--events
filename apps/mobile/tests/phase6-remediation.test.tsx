@@ -328,7 +328,7 @@ describe('Phase 6 Mobile Remediation Test Suite', () => {
     it('Explore screen: [ 🚀 PROJECTS ↗ ] shortcut opens in-app browser', async () => {
       renderWithProviders(<ExploreScreen />);
 
-      const projectsButton = screen.getByText('[ 🚀 PROJECTS ↗ ]');
+      const projectsButton = screen.getByText('Projects ↗');
       fireEvent.press(projectsButton);
 
       expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(NST_PROJECTS_BASE_URL);
@@ -377,7 +377,7 @@ describe('Phase 6 Mobile Remediation Test Suite', () => {
       mockSearchParams = { id: 'evt-1' };
       renderWithProviders(<AttendanceDetailScreen />);
 
-      const backButton = screen.getByText('← BACK');
+      const backButton = screen.getByLabelText('Go back');
       fireEvent.press(backButton);
 
       expect(mockBack).toHaveBeenCalledTimes(1);
@@ -389,7 +389,7 @@ describe('Phase 6 Mobile Remediation Test Suite', () => {
       mockSearchParams = { id: 'evt-1' };
       renderWithProviders(<AttendanceDetailScreen />);
 
-      const backButton = screen.getByText('← BACK');
+      const backButton = screen.getByLabelText('Go back');
       fireEvent.press(backButton);
 
       expect(mockBack).not.toHaveBeenCalled();
@@ -410,7 +410,7 @@ describe('Phase 6 Mobile Remediation Test Suite', () => {
       mockCanGoBack = true;
       renderWithProviders(<DisputesIndexScreen />);
 
-      const backButton = screen.getByText('← BACK');
+      const backButton = screen.getByLabelText('Go back');
       fireEvent.press(backButton);
 
       expect(mockBack).toHaveBeenCalledTimes(1);
@@ -421,7 +421,7 @@ describe('Phase 6 Mobile Remediation Test Suite', () => {
       mockCanGoBack = false;
       renderWithProviders(<DisputesIndexScreen />);
 
-      const backButton = screen.getByText('← BACK');
+      const backButton = screen.getByLabelText('Go back');
       fireEvent.press(backButton);
 
       expect(mockBack).not.toHaveBeenCalled();
@@ -442,7 +442,7 @@ describe('Phase 6 Mobile Remediation Test Suite', () => {
       mockSearchParams = { sessionId: 's-1', title: 'Calculus Session' };
       renderWithProviders(<NewDisputeScreen />);
 
-      const backButton = screen.getByText('← BACK');
+      const backButton = screen.getByLabelText('Go back');
       fireEvent.press(backButton);
 
       expect(mockBack).toHaveBeenCalledTimes(1);
@@ -454,7 +454,7 @@ describe('Phase 6 Mobile Remediation Test Suite', () => {
       mockSearchParams = { sessionId: 's-1', title: 'Calculus Session' };
       renderWithProviders(<NewDisputeScreen />);
 
-      const backButton = screen.getByText('← BACK');
+      const backButton = screen.getByLabelText('Go back');
       fireEvent.press(backButton);
 
       expect(mockBack).not.toHaveBeenCalled();

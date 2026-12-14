@@ -6,166 +6,27 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
+  Text,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { MaterialIcons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../src/store/theme-store';
-import { ActivityIndicator } from '../../../src/ui/core/ActivityIndicator';
 import { useUserProfile } from '../../../src/hooks/use-user-profile';
-import { useEvents, useEventSessions, EventResponse } from '../../../src/hooks/use-events';
-import { useMyRegistrations, MyRegistrationItem } from '../../../src/hooks/use-registration';
+import { useEvents } from '../../../src/hooks/use-events';
+import { useMyRegistrations } from '../../../src/hooks/use-registration';
 import { MobileShell } from '../../../src/ui/core/MobileShell';
-import { EventCard, ActiveAttendanceCard } from '../../../src/ui/core/Cards';
-import { MonoLabel, Display, Body, Mono } from '../../../src/ui/core/Typography';
+import { EventFeedRow, formatCategoryLabel } from '../../../src/ui/EventFeedRow';
+import { EventCardSkeleton } from '../../../src/ui/core/Skeleton';
+import { Display, Body } from '../../../src/ui/core/Typography';
 import { Button } from '../../../src/ui/Button';
 import { StatusBadge } from '../../../src/ui/core/StatusBadge';
 import { StudentCalendarView } from '../../../src/ui/StudentCalendarView';
 import { FilterChip } from '../../../src/ui/FilterChip';
-import { useAttendanceHistory } from '../../../src/hooks/use-attendance-history';
 import { openProjectShowcase } from '../../../src/lib/project-showcase';
-import {
-  classifyAndSortHomeEvents,
-  findActiveAttendanceSession,
-  isSessionAttendancePresent,
-  isEventCurrentlyLive,
-} from '../../../src/lib/home-events';
+import { classifyAndSortHomeEvents } from '../../../src/lib/home-events';
 import { EVENT_TYPES } from '@nst/shared';
 
-const CATEGORIES = [
-  'ALL',
-  ...EVENT_TYPES.map((t) => t.value),
-] as const;
-
-function ExploreEventRow({
-  event,
-  userRegistrations,
-  userClubMemberships,
-  mode = 'all',
-  onLiveStatus,
-}: {
-  event: EventResponse;
-  userRegistrations: MyRegistrationItem[];
-  userClubMemberships: Array<{ club_id: string; role: string }>;
-  mode?: 'all' | 'ongoing' | 'upcoming';
-  onLiveStatus?: (eventId: string, isLive: boolean) => void;
-}) {
-  const router = useRouter();
-  const theme = useAppTheme();
-  const { data: sessions, isLoading: sessionsLoading } = useEventSessions(event.id);
-  const { data: attendanceHistory, isLoading: historyLoading } = useAttendanceHistory(event.id);
-
-  const primaryClubId = event.eventClubs?.find((ec) => ec.isPrimary)?.clubId;
-  const isPrimaryClubAdmin = userClubMemberships.some(
-    (cm) => (cm.role === 'CLUB_ADMIN' || cm.role === 'CORE_MEMBER') && cm.club_id === primaryClubId
-  );
-
-  const userReg = userRegistrations.find((r) => r.eventId === event.id);
-  const regStatus = userReg?.registrationStatus || 'NOT_REGISTERED';
-
-  const now = new Date();
-  const activeSession = findActiveAttendanceSession(
-    sessions,
-    (event as any)?.attendanceSessions,
-    now
-  );
-
-  const hasAttendanceForActiveSession = isSessionAttendancePresent(
-    activeSession?.id,
-    attendanceHistory?.pages,
-    event.id
-  );
-
-  const isSessionActive = !!activeSession;
-  const isRegistered = regStatus === 'REGISTERED';
-  const isWaitlisted = regStatus === 'WAITLISTED';
-  const isLocked = (event.lock_state ?? (event.isLocked ? 'MANUALLY_LOCKED' : 'UNLOCKED')) !== 'UNLOCKED';
-  const canScan = isSessionActive && isRegistered && !isPrimaryClubAdmin && !hasAttendanceForActiveSession && !isLocked;
-
-  const dateStr = new Date(event.startTime).toLocaleDateString([], { month: 'short', day: 'numeric' });
-  const timeStr = new Date(event.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-  const isLive = isSessionActive || isEventCurrentlyLive(event, now);
-  const bannerUrl = event.metadata?.banner_url as string | undefined;
-
-  useEffect(() => {
-    if (onLiveStatus && !sessionsLoading && !historyLoading) {
-      onLiveStatus(event.id, isLive);
-    }
-  }, [event.id, isLive, onLiveStatus, sessionsLoading, historyLoading]);
-
-  if (mode === 'ongoing') {
-    if (canScan || (isSessionActive && isRegistered && hasAttendanceForActiveSession)) {
-      return (
-        <ActiveAttendanceCard
-          key={event.id}
-          title={event.title}
-          location={event.locationName || 'CAMPUS VENUE'}
-          date={dateStr}
-          time={timeStr}
-          status={hasAttendanceForActiveSession ? 'ATTENDANCE_MARKED' : 'SCAN_QR'}
-          bannerUrl={bannerUrl}
-          onPressAction={() => router.push(`/(app)/events/${event.id}/scan`)}
-          onPressCard={() => router.push(`/(app)/events/${event.id}`)}
-        />
-      );
-    }
-
-    let statusText = 'LIVE';
-    let statusColor = theme.colors.error;
-
-    if (isPrimaryClubAdmin) {
-      statusText = 'LIVE · ORGANIZER';
-      statusColor = theme.colors.secondary;
-    } else if (isRegistered) {
-      statusText = 'LIVE · REGISTERED';
-      statusColor = theme.colors.primaryFixed;
-    } else if (isWaitlisted) {
-      statusText = 'LIVE · WAITLISTED';
-      statusColor = theme.colors.warning;
-    }
-
-    return (
-      <EventCard
-        key={event.id}
-        title={event.title}
-        location={event.locationName || 'CAMPUS VENUE'}
-        date={dateStr}
-        time={timeStr}
-        statusText={statusText}
-        statusColor={statusColor}
-        bannerUrl={bannerUrl}
-        onPress={() => router.push(`/(app)/events/${event.id}`)}
-      />
-    );
-  }
-
-  let statusText = 'AVAILABLE';
-  let statusColor = theme.colors.primary;
-
-  if (isPrimaryClubAdmin) {
-    statusText = 'ORGANIZER';
-    statusColor = theme.colors.secondary;
-  } else if (isRegistered) {
-    statusText = 'REGISTERED';
-    statusColor = theme.colors.primaryFixed;
-  } else if (isWaitlisted) {
-    statusText = 'WAITLISTED';
-    statusColor = theme.colors.warning;
-  }
-
-  return (
-    <EventCard
-      key={event.id}
-      title={event.title}
-      location={event.locationName || 'CAMPUS VENUE'}
-      date={dateStr}
-      time={timeStr}
-      statusText={statusText}
-      statusColor={statusColor}
-      bannerUrl={bannerUrl}
-      onPress={() => router.push(`/(app)/events/${event.id}`)}
-    />
-  );
-}
+const CATEGORIES = ['ALL', ...EVENT_TYPES.map((t) => t.value)] as const;
 
 export default function ExploreScreen() {
   const router = useRouter();
@@ -221,10 +82,12 @@ export default function ExploreScreen() {
     setRefreshing(false);
   };
 
-  const now = new Date();
   const allEvents = eventsData?.pages.flatMap((page) => page.data) || [];
   const userClubMemberships = profile?.club_memberships || [];
-  const userClubIds = useMemo(() => new Set(userClubMemberships.map((c) => c.club_id)), [userClubMemberships]);
+  const userClubIds = useMemo(
+    () => new Set(userClubMemberships.map((c) => c.club_id)),
+    [userClubMemberships]
+  );
 
   const publishedEvents = useMemo(() => {
     let list = allEvents.filter((e) => e.state === 'PUBLISHED');
@@ -238,127 +101,80 @@ export default function ExploreScreen() {
   }, [allEvents, scopeFilter, userClubIds]);
 
   const { ongoingEvents, upcomingEvents } = useMemo(() => {
-    return classifyAndSortHomeEvents(publishedEvents, now, liveEventIds);
-  }, [publishedEvents, now, liveEventIds]);
+    return classifyAndSortHomeEvents(publishedEvents, new Date(), liveEventIds);
+  }, [publishedEvents, liveEventIds]);
 
-  const isFilterActive = debouncedQuery.length > 0 || selectedCategory !== 'ALL' || scopeFilter === 'MY_CLUBS';
+  const isFilterActive =
+    debouncedQuery.length > 0 || selectedCategory !== 'ALL' || scopeFilter === 'MY_CLUBS';
 
   const styles = useMemo(
     () =>
       StyleSheet.create({
         filterContainer: {
-          gap: theme.spacing.sm,
-          marginBottom: theme.spacing.md,
+          gap: 10,
         },
         searchRow: {
           flexDirection: 'row',
           alignItems: 'center',
-          backgroundColor: theme.colors.surfaceContainerLowest,
+          backgroundColor: theme.colors.surfaceContainerLow,
           borderWidth: 1,
           borderColor: theme.colors.outlineVariant,
-          paddingHorizontal: theme.spacing.md,
-          minHeight: 44,
+          borderRadius: theme.borderRadius.md,
+          paddingHorizontal: 12,
+          minHeight: 48,
+          gap: 8,
         },
         searchInput: {
           flex: 1,
           color: theme.colors.onSurface,
-          fontSize: 13,
-          fontFamily: theme.typography.monoMedium,
+          fontSize: 14,
+          fontFamily: theme.typography.interRegular,
           paddingVertical: 8,
         },
         clearSearchBtn: {
-          paddingHorizontal: 8,
-          paddingVertical: 4,
+          padding: 6,
         },
         categoryScroll: {
           flexDirection: 'row',
-          gap: 6,
+          gap: 8,
           paddingVertical: 2,
-        },
-        categoryChip: {
-          paddingVertical: 6,
-          paddingHorizontal: 12,
-          borderWidth: 1,
-          borderColor: theme.colors.outlineVariant,
-          backgroundColor: theme.colors.surfaceContainerLow,
-        },
-        categoryChipActive: {
-          borderColor: theme.colors.primary,
-          backgroundColor: theme.colors.primary,
-        },
-        categoryChipText: {
-          fontSize: 12,
-          color: theme.colors.onSurfaceVariant,
-          fontFamily: theme.typography.monoBold,
-          letterSpacing: 0.5,
-        },
-        categoryChipTextActive: {
-          color: theme.colors.onPrimary,
         },
         controlsBar: {
           flexDirection: 'row',
           justifyContent: 'space-between',
           alignItems: 'center',
-          gap: theme.spacing.sm,
-          marginTop: 2,
+          gap: 8,
         },
         segmentGroup: {
           flexDirection: 'row',
           borderWidth: 1,
           borderColor: theme.colors.outlineVariant,
-          backgroundColor: theme.colors.surfaceContainerLowest,
-        },
-        segmentBtn: {
-          paddingVertical: 6,
-          paddingHorizontal: 10,
-        },
-        segmentBtnActive: {
-          backgroundColor: theme.colors.surfaceContainerHighest,
-        },
-        segmentText: {
-          fontSize: 12,
-          color: theme.colors.onSurfaceVariant,
-          fontFamily: theme.typography.monoBold,
-        },
-        segmentTextActive: {
-          color: theme.colors.primary,
+          backgroundColor: theme.colors.surfaceContainerLow,
+          borderRadius: theme.borderRadius.md,
+          padding: 3,
+          gap: 2,
         },
         directoryShortcutsBar: {
           flexDirection: 'row',
           flexWrap: 'wrap',
-          gap: 6,
-          marginBottom: theme.spacing.md,
-        },
-        shortcutChip: {
-          paddingVertical: 6,
-          paddingHorizontal: 10,
-          borderWidth: 1,
-          borderColor: theme.colors.borderHairline,
-          backgroundColor: theme.colors.surfaceContainerLow,
-        },
-        shortcutText: {
-          fontSize: 12,
-          fontFamily: theme.typography.monoBold,
-          color: theme.colors.primary,
+          gap: 8,
         },
         sectionHeader: {
           flexDirection: 'row',
           justifyContent: 'space-between',
           alignItems: 'center',
-          borderBottomWidth: 1,
-          borderBottomColor: theme.colors.borderHairline,
-          paddingBottom: 8,
-          marginBottom: theme.spacing.md,
+          marginTop: 4,
+          marginBottom: 8,
         },
         sectionTitle: {
+          fontFamily: theme.typography.syneBold,
+          fontSize: 16,
+          color: theme.colors.onSurface,
+        },
+        sectionCount: {
+          fontFamily: theme.typography.interMedium,
+          fontSize: 12,
           color: theme.colors.onSurfaceVariant,
-        },
-        sectionSub: {
-          color: theme.colors.outline,
-        },
-        loadingContainer: {
-          padding: theme.spacing.xl,
-          alignItems: 'center',
         },
         errorContainer: {
           backgroundColor: theme.colors.surfaceContainerLow,
@@ -366,11 +182,12 @@ export default function ExploreScreen() {
           alignItems: 'center',
           borderWidth: 1,
           borderColor: theme.colors.error,
+          borderRadius: theme.borderRadius.lg,
           gap: 12,
         },
         errorTitle: {
           color: theme.colors.onSurface,
-          fontSize: 20,
+          fontSize: 18,
         },
         errorSub: {
           textAlign: 'center',
@@ -382,20 +199,30 @@ export default function ExploreScreen() {
           alignItems: 'center',
           borderWidth: 1,
           borderColor: theme.colors.outlineVariant,
-          gap: 8,
+          borderRadius: theme.borderRadius.lg,
+          gap: 10,
+        },
+        emptyIconWrap: {
+          width: 48,
+          height: 48,
+          borderRadius: theme.borderRadius.full,
+          backgroundColor: theme.colors.surfaceContainerHigh,
+          alignItems: 'center',
+          justifyContent: 'center',
         },
         emptyTitle: {
-          color: theme.colors.primary,
-          marginBottom: 4,
-          fontSize: 18,
+          color: theme.colors.onSurface,
+          fontSize: 17,
+          textAlign: 'center',
         },
         emptySub: {
           textAlign: 'center',
           color: theme.colors.onSurfaceVariant,
-          fontSize: 12,
+          fontSize: 13,
+          lineHeight: 19,
         },
         eventsList: {
-          gap: theme.spacing.sm,
+          gap: 4,
         },
       }),
     [theme]
@@ -403,7 +230,7 @@ export default function ExploreScreen() {
 
   return (
     <MobileShell
-      title="EXPLORE"
+      title="Explore"
       scrollable={true}
       refreshControl={
         <RefreshControl
@@ -415,13 +242,13 @@ export default function ExploreScreen() {
         />
       }
     >
-      {/* Search & Filter Controls */}
+      {/* Search and Category Filters */}
       <View style={styles.filterContainer}>
-        {/* Search Input */}
         <View style={styles.searchRow}>
+          <MaterialIcons name="search" size={20} color={theme.colors.onSurfaceVariant} />
           <TextInput
             style={styles.searchInput}
-            placeholder="SEARCH EVENTS..."
+            placeholder="Search events, clubs, venues..."
             placeholderTextColor={theme.colors.onSurfaceVariant}
             value={searchInput}
             onChangeText={setSearchInput}
@@ -439,34 +266,34 @@ export default function ExploreScreen() {
               accessibilityLabel="Clear search text"
               testID="btn-clear-search"
             >
-              <MonoLabel style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}>[CLEAR]</MonoLabel>
+              <MaterialIcons name="close" size={18} color={theme.colors.onSurfaceVariant} />
             </TouchableOpacity>
           )}
         </View>
 
-        {/* Category Filter Chips */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryScroll}>
-          {CATEGORIES.map((cat) => {
-            const isSelected = selectedCategory === cat;
-            return (
-              <FilterChip
-                key={cat}
-                label={cat}
-                selected={isSelected}
-                onPress={() => setSelectedCategory(cat)}
-                accessibilityRole="button"
-                accessibilityLabel={`Filter by ${cat}`}
-                testID={`category-chip-${cat}`}
-              />
-            );
-          })}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.categoryScroll}
+        >
+          {CATEGORIES.map((cat) => (
+            <FilterChip
+              key={cat}
+              label={formatCategoryLabel(cat)}
+              selected={selectedCategory === cat}
+              onPress={() => setSelectedCategory(cat)}
+              accessibilityRole="button"
+              accessibilityLabel={`Filter by ${cat}`}
+              testID={`category-chip-${cat}`}
+            />
+          ))}
         </ScrollView>
 
         {/* Scope and View Mode Controls */}
         <View style={styles.controlsBar}>
           <View style={styles.segmentGroup} accessibilityRole="tablist">
             <FilterChip
-              label="ALL EVENTS"
+              label="All Events"
               variant="segment"
               selected={scopeFilter === 'ALL'}
               onPress={() => setScopeFilter('ALL')}
@@ -474,9 +301,8 @@ export default function ExploreScreen() {
               accessibilityLabel="Show all events"
               testID="tab-all-events"
             />
-
             <FilterChip
-              label="MY CLUBS"
+              label="My Clubs"
               variant="segment"
               selected={scopeFilter === 'MY_CLUBS'}
               onPress={() => setScopeFilter('MY_CLUBS')}
@@ -488,7 +314,7 @@ export default function ExploreScreen() {
 
           <View style={styles.segmentGroup} accessibilityRole="tablist">
             <FilterChip
-              label="LIST"
+              label="List"
               variant="segment"
               selected={viewMode === 'LIST'}
               onPress={() => setViewMode('LIST')}
@@ -496,9 +322,8 @@ export default function ExploreScreen() {
               accessibilityLabel="List view mode"
               testID="view-toggle-list"
             />
-
             <FilterChip
-              label="CALENDAR"
+              label="Calendar"
               variant="segment"
               selected={viewMode === 'CALENDAR'}
               onPress={() => setViewMode('CALENDAR')}
@@ -510,28 +335,26 @@ export default function ExploreScreen() {
         </View>
       </View>
 
-      {/* Campus Directory Shortcuts */}
+      {/* Campus Ecosystem Shortcuts */}
       <View style={styles.directoryShortcutsBar}>
         <FilterChip
-          label="[ 👥 CLUBS ]"
+          label="Clubs"
           variant="shortcut"
           onPress={() => router.push('/(app)/clubs')}
           accessibilityRole="button"
           accessibilityLabel="Campus clubs directory"
           testID="shortcut-clubs"
         />
-
         <FilterChip
-          label="[ 🔍 DIRECTORY ]"
+          label="Students"
           variant="shortcut"
           onPress={() => router.push('/(app)/students')}
           accessibilityRole="button"
           accessibilityLabel="Student directory"
           testID="shortcut-directory"
         />
-
         <FilterChip
-          label="[ 🚀 PROJECTS ↗ ]"
+          label="Projects ↗"
           variant="shortcut"
           onPress={() => openProjectShowcase()}
           accessibilityRole="button"
@@ -542,22 +365,18 @@ export default function ExploreScreen() {
 
       {/* Content Feed */}
       {eventsLoading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-          <MonoLabel style={{ marginTop: 8, color: theme.colors.onSurfaceVariant }}>LOADING EVENTS FEED...</MonoLabel>
+        <View>
+          <EventCardSkeleton />
+          <EventCardSkeleton />
         </View>
       ) : isEventsError ? (
         <View style={styles.errorContainer}>
-          <StatusBadge status="[FETCH ERROR]" type="error" />
-          <Display style={styles.errorTitle}>FAILED TO LOAD</Display>
+          <StatusBadge status="Connection Error" type="error" />
+          <Display style={styles.errorTitle}>Unable to load events</Display>
           <Body style={styles.errorSub}>
-            {(eventsError as any)?.message || 'Unable to load events. Check your network connection.'}
+            {(eventsError as any)?.message || 'Check your internet connection and try again.'}
           </Body>
-          <Button
-            title="[ RETRY FETCH ]"
-            variant="secondary"
-            onPress={() => refetchEvents()}
-          />
+          <Button title="Retry" variant="secondary" onPress={() => refetchEvents()} />
         </View>
       ) : viewMode === 'CALENDAR' ? (
         <StudentCalendarView
@@ -565,57 +384,62 @@ export default function ExploreScreen() {
           registrations={registrations}
           userClubMemberships={userClubMemberships}
         />
-      ) : (ongoingEvents.length === 0 && upcomingEvents.length === 0) ? (
+      ) : ongoingEvents.length === 0 && upcomingEvents.length === 0 ? (
         <View style={styles.emptyContainer}>
+          <View style={styles.emptyIconWrap}>
+            <MaterialIcons name="search-off" size={24} color={theme.colors.onSurfaceVariant} />
+          </View>
           {isFilterActive ? (
             <>
-              <StatusBadge status="[NO MATCHES]" type="warning" />
-              <Display style={styles.emptyTitle}>NO MATCHING EVENTS</Display>
+              <Display style={styles.emptyTitle}>No matching events</Display>
               <Body style={styles.emptySub}>
-                No campus events matched your current search and filter criteria. Try clearing filters.
+                No campus events matched your current search or filters.
               </Body>
               <Button
-                title="[ RESET FILTERS ]"
+                title="Reset Filters"
                 variant="secondary"
                 onPress={() => {
                   setSearchInput('');
                   setSelectedCategory('ALL');
                   setScopeFilter('ALL');
                 }}
-                style={{ marginTop: 8 }}
+                style={{ marginTop: 6 }}
               />
             </>
           ) : (
             <>
-              <Display style={styles.emptyTitle}>NO EVENTS</Display>
-              <Body style={styles.emptySub}>No campus events are currently published.</Body>
+              <Display style={styles.emptyTitle}>No events published</Display>
+              <Body style={styles.emptySub}>Check back soon for upcoming campus events.</Body>
             </>
           )}
         </View>
       ) : (
         <View style={styles.eventsList}>
           {ongoingEvents.length > 0 && (
-            <View style={styles.sectionHeader}>
-              <MonoLabel style={styles.sectionTitle}>LIVE NOW // ONGOING</MonoLabel>
-            </View>
+            <>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>Live Now</Text>
+                <Text style={styles.sectionCount}>{ongoingEvents.length} active</Text>
+              </View>
+              {ongoingEvents.map((event) => (
+                <EventFeedRow
+                  key={`explore-ongoing-${event.id}`}
+                  event={event}
+                  userRegistrations={registrations}
+                  userClubMemberships={userClubMemberships}
+                  mode="ongoing"
+                  onLiveStatus={handleLiveStatus}
+                />
+              ))}
+            </>
           )}
-          {ongoingEvents.map((event) => (
-            <ExploreEventRow
-              key={`explore-ongoing-${event.id}`}
-              event={event}
-              userRegistrations={registrations}
-              userClubMemberships={userClubMemberships}
-              mode="ongoing"
-              onLiveStatus={handleLiveStatus}
-            />
-          ))}
 
           <View style={styles.sectionHeader}>
-            <MonoLabel style={styles.sectionTitle}>UPCOMING EVENTS</MonoLabel>
-            <MonoLabel style={styles.sectionSub}>{upcomingEvents.length} AVAILABLE</MonoLabel>
+            <Text style={styles.sectionTitle}>Upcoming Events</Text>
+            <Text style={styles.sectionCount}>{upcomingEvents.length} available</Text>
           </View>
           {upcomingEvents.map((event) => (
-            <ExploreEventRow
+            <EventFeedRow
               key={`explore-upcoming-${event.id}`}
               event={event}
               userRegistrations={registrations}

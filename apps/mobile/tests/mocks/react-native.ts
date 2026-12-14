@@ -131,6 +131,8 @@ export const Animated = {
   },
   timing: () => ({ start: (cb?: () => void) => cb && cb() }),
   spring: () => ({ start: (cb?: () => void) => cb && cb() }),
+  sequence: () => ({ start: (cb?: () => void) => cb && cb() }),
+  loop: () => ({ start: () => {}, stop: () => {} }),
   View: ({ children, ...props }: any) => React.createElement('div', cleanProps(props), children),
 };
 
@@ -139,6 +141,11 @@ export const PanResponder = {
     panHandlers: {},
     config,
   }),
+};
+
+export const AccessibilityInfo = {
+  isReduceMotionEnabled: async () => false,
+  addEventListener: () => ({ remove: () => {} }),
 };
 
 export const NativeModules: Record<string, any> = {};
@@ -170,4 +177,5 @@ export default {
   Linking,
   Animated,
   PanResponder,
+  AccessibilityInfo,
 };

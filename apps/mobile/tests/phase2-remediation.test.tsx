@@ -89,7 +89,7 @@ describe('Phase 2 Mobile Audit Remediation Suite', () => {
       });
 
       render(withProviders(<AppHomeScreen />));
-      const banner = await screen.findByText(/PENDING SQUAD INVITATION/);
+      const banner = await screen.findByText(/Pending Team Invitation/);
       expect(banner).toBeTruthy();
 
       fireEvent.press(banner);

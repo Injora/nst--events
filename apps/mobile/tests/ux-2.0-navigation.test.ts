@@ -48,44 +48,46 @@ describe('NST Events Mobile UX 2.0 — Navigation & Architecture Verification Su
   });
 
   describe('2. Destination 1 — Home Screen (index.tsx)', () => {
-    it('configures MobileShell title to HOME with top notification inbox', () => {
-      expect(homeTabContent).toContain('MobileShell \n      title="HOME"');
+    it('configures MobileShell title to Home with top notification inbox', () => {
+      expect(homeTabContent).toContain('title="Home"');
     });
 
     it('renders personalized student dashboard header', () => {
-      expect(homeTabContent).toContain('STUDENT DASHBOARD');
-      expect(homeTabContent).toContain('fullName.toUpperCase()');
-      expect(homeTabContent).toContain('[STUDENT]');
+      expect(homeTabContent).toContain('getGreetingPrefix()');
+      expect(homeTabContent).toContain('firstName');
+      expect(homeTabContent).toContain('Student');
     });
 
     it('renders Quick Actions tray with Attendance Scan, Explore, and Activity links', () => {
-      expect(homeTabContent).toContain('[ 📸 SCAN ATTENDANCE ]');
-      expect(homeTabContent).toContain('[ 🔍 EXPLORE CAMPUS ]');
-      expect(homeTabContent).toContain('[ 📋 MY ACTIVITY ]');
+      expect(homeTabContent).toContain('Scan QR');
+      expect(homeTabContent).toContain('Explore');
+      expect(homeTabContent).toContain('My Passes');
       expect(homeTabContent).toContain("router.push('/(app)/(tabs)/explore')");
       expect(homeTabContent).toContain("router.push('/(app)/(tabs)/activity')");
     });
 
     it('includes context-aware pending squad invitations alert banner', () => {
-      expect(homeTabContent).toContain('PENDING SQUAD INVITATION');
+      expect(homeTabContent).toContain('Pending Team Invitation');
       expect(homeTabContent).toContain("router.push('/(app)/(tabs)/activity?tab=invites')");
     });
 
     it('supports live attendance auto-elevation with ActiveAttendanceCard', () => {
-      expect(homeTabContent).toContain('<ActiveAttendanceCard');
-      expect(homeTabContent).toContain("router.push(`/(app)/events/${event.id}/scan`)");
+      const eventFeedRowContent = fs.readFileSync(path.resolve(__dirname, '../src/ui/EventFeedRow.tsx'), 'utf-8');
+      expect(homeTabContent).toContain('<EventFeedRow');
+      expect(eventFeedRowContent).toContain('<ActiveAttendanceCard');
+      expect(eventFeedRowContent).toContain("router.push(`/(app)/events/${event.id}/scan`)");
     });
   });
 
   describe('3. Destination 2 — Explore Screen (explore.tsx)', () => {
-    it('configures MobileShell title to EXPLORE', () => {
-      expect(exploreTabContent).toContain('title="EXPLORE"');
+    it('configures MobileShell title to Explore', () => {
+      expect(exploreTabContent).toContain('title="Explore"');
     });
 
     it('provides search input with debouncing and clear control', () => {
       expect(exploreTabContent).toContain('testID="search-events-input"');
       expect(exploreTabContent).toContain('testID="btn-clear-search"');
-      expect(exploreTabContent).toContain('SEARCH EVENTS...');
+      expect(exploreTabContent).toContain('Search events, clubs, venues...');
     });
 
     it('provides category filter chips and scope filter', () => {
@@ -101,10 +103,10 @@ describe('NST Events Mobile UX 2.0 — Navigation & Architecture Verification Su
     });
 
     it('provides campus shortcuts for Clubs, Student Directory, and Projects', () => {
-      expect(exploreTabContent).toContain('[ 👥 CLUBS ]');
-      expect(exploreTabContent).toContain('[ 🔍 DIRECTORY ]');
+      expect(exploreTabContent).toContain('label="Clubs"');
+      expect(exploreTabContent).toContain('label="Students"');
       expect(exploreTabContent).not.toContain('[ 🏆 LEADERBOARD ]');
-      expect(exploreTabContent).toContain('[ 🚀 PROJECTS ↗ ]');
+      expect(exploreTabContent).toContain('label="Projects ↗"');
       expect(exploreTabContent).toContain("router.push('/(app)/clubs')");
       expect(exploreTabContent).toContain("router.push('/(app)/students')");
       expect(exploreTabContent).not.toContain("router.push('/(app)/leaderboard')");

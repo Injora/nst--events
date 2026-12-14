@@ -92,8 +92,9 @@ export default function ProfileScreen() {
     },
     identitySection: {
       backgroundColor: theme.colors.surfaceContainerLow,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.borderHairline,
+      borderWidth: 1,
+      borderColor: theme.colors.outlineVariant,
+      borderRadius: theme.borderRadius.lg,
       padding: theme.spacing.base,
     },
     identityHeader: {
@@ -102,8 +103,9 @@ export default function ProfileScreen() {
       gap: theme.spacing.md,
     },
     avatarBox: {
-      width: 48,
-      height: 48,
+      width: 56,
+      height: 56,
+      borderRadius: theme.borderRadius.full,
       backgroundColor: theme.colors.primary,
       alignItems: 'center',
       justifyContent: 'center',
@@ -201,10 +203,10 @@ export default function ProfileScreen() {
       padding: 20,
     },
     modalContent: {
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.borderHairline,
+      backgroundColor: theme.colors.surfaceContainerLow,
+      borderColor: theme.colors.outlineVariant,
       borderWidth: 1,
-      borderRadius: theme.borderRadius.sm,
+      borderRadius: theme.borderRadius.lg,
       padding: 20,
       width: '100%',
       gap: 12,
@@ -271,6 +273,7 @@ export default function ProfileScreen() {
               backgroundColor: theme.colors.surfaceContainerLow,
               borderWidth: 1,
               borderColor: theme.colors.primary,
+              borderRadius: theme.borderRadius.lg,
               padding: theme.spacing.base,
               gap: theme.spacing.sm,
             }}>
@@ -292,12 +295,13 @@ export default function ProfileScreen() {
                     style={{
                       flex: 1,
                       backgroundColor: theme.colors.primary,
-                      paddingVertical: 10,
+                      borderRadius: theme.borderRadius.md,
+                      paddingVertical: 11,
                       alignItems: 'center',
                     }}
                   >
-                    <Mono style={{ fontSize: 12, fontFamily: theme.typography.monoBold, color: theme.colors.onPrimary }}>
-                      VIEW DOSSIER ↗
+                    <Mono style={{ fontSize: 12, fontFamily: theme.typography.interSemiBold, color: theme.colors.onPrimary }}>
+                      View Portfolio ↗
                     </Mono>
                   </TouchableOpacity>
                 )}
@@ -305,8 +309,9 @@ export default function ProfileScreen() {
                   onPress={() => setShowVisibilityModal(true)}
                   style={{
                     flex: 1,
-                    backgroundColor: theme.colors.surfaceContainerHighest,
-                    paddingVertical: 10,
+                    backgroundColor: theme.colors.surfaceContainerHigh,
+                    borderRadius: theme.borderRadius.md,
+                    paddingVertical: 11,
                     alignItems: 'center',
                   }}
                 >

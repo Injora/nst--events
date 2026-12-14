@@ -124,12 +124,13 @@ describe('Phase 9 — Full Mobile V1 End-to-End QA Test Suite', () => {
 
   // 4. Home & Attendance Feed
   it('4. Home tab classifies ongoing and upcoming events with status indicators', () => {
-    expect(homeTabContent).toContain('findActiveAttendanceSession');
-    expect(homeTabContent).toContain('isEventCurrentlyLive');
-    expect(homeTabContent).toContain('ActiveAttendanceCard');
-    expect(homeTabContent).toContain('EventCard');
-    expect(homeTabContent).toContain('ONGOING');
-    expect(homeTabContent).toContain('UPCOMING');
+    const eventFeedRowContent = fs.readFileSync(path.resolve(__dirname, '../src/ui/EventFeedRow.tsx'), 'utf-8');
+    expect(eventFeedRowContent).toContain('findActiveAttendanceSession');
+    expect(eventFeedRowContent).toContain('isEventCurrentlyLive');
+    expect(eventFeedRowContent).toContain('ActiveAttendanceCard');
+    expect(eventFeedRowContent).toContain('EventCard');
+    expect(homeTabContent).toContain('Live Now');
+    expect(homeTabContent).toContain('Upcoming Events');
   });
 
   // 5. Event Detail & Back Fallbacks
