@@ -1,0 +1,74 @@
+name: Go Backend CI (Phase A)
+
+on:
+  push:
+    branches: [main, feature/go-backend-migration]
+    paths:
+      - 'services/backend/**'
+      - 'packages/shared/src/generated/**'
+      - '.github/workflows/go-backend-ci.yml'
+  pull_request:
+    branches: [main, feature/go-backend-migration]
+    paths:
+      - 'services/backend/**'
+      - 'packages/shared/src/generated/**'
+      - '.github/workflows/go-backend-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  go-backend-validate:
+    name: Go Build, Vet, Test (-race), Lint & OpenAPI Codegen
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/backend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Go 1.27.5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: services/backend/go.sum
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          version: 9.0.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - name: Verify gofmt formatting
+        run: make fmt-check
+
+      - name: Run go vet
+        run: make vet
+
+      - name: Run go build
+        run: make build
+
+      - name: Run go test -race
+        run: make test-race
+
+      - name: Run golangci-lint (v2.16.0)
+        uses: golangci/golangci-lint-action@9fae48acfc02a90574d7c304a1758ef9895495fa # v7
+        with:
+          version: v2.16.0
+          working-directory: services/backend
+
+      - name: Validate OpenAPI 3.1 contract (@redocly/cli 2.87.0)
+        run: make lint-openapi
+
+      - name: Verify deterministic OpenAPI Go & TypeScript codegen
+        run: |
+          make generate-api
+          git diff --exit-code -- internal/http/openapi/openapi.gen.go ../../packages/shared/src/generated/openapi.ts
+

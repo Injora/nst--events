@@ -1,0 +1,96 @@
+openapi: 3.1.0
+info:
+  title: NST-Events API
+  version: 0.1.0-phase-a
+  license:
+    name: MIT
+    identifier: MIT
+  description: >
+    Initial Phase A migration contract for the NST-Events Go backend.
+    Endpoint coverage is intentionally limited to verified infrastructure probes
+    (/health, /ready) and RFC 7807 ProblemDetails. Domain schemas (users, clubs,
+    events, pagination) are deferred to Phases D-E when their operations are added.
+  x-migration-status: initial-phase-a-contract
+
+servers:
+  - url: https://events.nstsdc.org
+    description: Production Ingress (reference only; Phase A does not deploy)
+
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Liveness probe
+      tags: [Infrastructure]
+      security: []
+      responses:
+        '200':
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /ready:
+    get:
+      operationId: getReady
+      summary: Readiness probe
+      tags: [Infrastructure]
+      security: []
+      responses:
+        '200':
+          description: Service dependencies are ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadyResponse'
+        '503':
+          description: Service dependencies are unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+
+components:
+  schemas:
+    ProblemDetails:
+      type: object
+      description: RFC 7807 Problem Details envelope emitted by apps/api error-handler.ts
+      required:
+        - type
+        - title
+        - status
+        - detail
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        code:
+          type: string
+        instance:
+          type: string
+        request_id:
+          type: string
+
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+
+    ReadyResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ready]

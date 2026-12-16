@@ -1,0 +1,8 @@
+# Redocly CLI configuration for Phase A initial OpenAPI 3.1 contract.
+extends:
+  - recommended
+
+rules:
+  # Phase A only defines /health (200) and /ready (200, 503) infrastructure probes,
+  # which do not return 4XX responses in apps/api/src/app.ts. Re-enable in Phase D/E.
+  operation-4xx-response: off
