@@ -385,6 +385,42 @@
       "enabled": true
     },
     {
+      "id": "go-phase-d-unit",
+      "description": "Run Phase D Go auth, OAuth/OIDC, JWT, cookie, RBAC middleware, and handler unit/race tests",
+      "targets": ["services/backend"],
+      "phase": "D",
+      "category": "unit",
+      "toolchain": ["go"],
+      "env": {},
+      "services": [],
+      "command": "cd services/backend && go test -race -count=1 ./internal/auth/... ./internal/http/middleware/... ./internal/http/handlers/...",
+      "mandatory_pr": true,
+      "profile": "fast",
+      "paths": ["services/backend/internal/auth/**", "services/backend/internal/http/middleware/**", "services/backend/internal/http/handlers/**"],
+      "timeout_seconds": 180,
+      "requires_docker": false,
+      "enabled": true
+    },
+    {
+      "id": "go-phase-d-auth-integration",
+      "description": "Run Phase D Go OAuth/OIDC, refresh-token reuse, securityVersion, and DEC-07 RBAC/RLS PostgreSQL integration matrix",
+      "targets": ["services/backend"],
+      "phase": "D",
+      "category": "integration",
+      "toolchain": ["docker", "go"],
+      "env": {
+        "DB_QUERY_EXEC_MODE": "exec"
+      },
+      "services": ["postgres", "pgbouncer"],
+      "command": "./scripts/ci/services.sh run-pgbouncer-test exec",
+      "mandatory_pr": true,
+      "profile": "pr",
+      "paths": ["services/backend/internal/auth/**", "services/backend/internal/http/middleware/**", "services/backend/internal/http/handlers/**", "services/backend/tests/integration/**"],
+      "timeout_seconds": 240,
+      "requires_docker": true,
+      "enabled": true
+    },
+    {
       "id": "infra-unit-scripts",
       "description": "Run active infrastructure unit tests (ci-schema-drift, deploy-rollout, ensure-dev-roles)",
       "targets": ["tests/unit"],

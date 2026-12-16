@@ -13,7 +13,10 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/nst-sdc/nst--events/services/backend/internal/auth"
 	"github.com/nst-sdc/nst--events/services/backend/internal/config"
+	"github.com/nst-sdc/nst--events/services/backend/internal/database"
+	"github.com/nst-sdc/nst--events/services/backend/internal/http/handlers"
 	"github.com/nst-sdc/nst--events/services/backend/internal/http/middleware"
 	"github.com/nst-sdc/nst--events/services/backend/internal/http/problem"
 	"github.com/nst-sdc/nst--events/services/backend/internal/observability"
@@ -32,6 +35,8 @@ type RouterDeps struct {
 	Metrics     *observability.Metrics
 	Health      ReadinessChecker
 	RateLimiter middleware.RateLimiter
+	Pool        *database.AppPool
+	AuthService *auth.Service
 }
 
 // ValidateRouterDeps enforces production safety invariants before serving traffic.
@@ -75,6 +80,25 @@ func NewRouter(deps RouterDeps) http.Handler {
 	r.Get("/health", handleHealth(deps.Health))
 	r.Get("/ready", handleReady(deps.Health))
 	r.Get("/metrics", handleMetrics(deps.Config, deps.Metrics))
+
+	if deps.AuthService != nil {
+		authHandler := handlers.NewAuthHandler(deps.AuthService, deps.Config, deps.Logger)
+		r.Route("/auth", func(ar chi.Router) {
+			if deps.RateLimiter != nil {
+				ar.Use(deps.RateLimiter.Middleware("auth"))
+			}
+			ar.Mount("/", authHandler.Routes())
+		})
+
+		if deps.Pool != nil {
+			authn := middleware.Authenticate(deps.AuthService, deps.Logger)
+			// DEC-07 approved temporary compatibility aliases (/users/* alongside /v1/users/*)
+			r.With(authn).Get("/users/me", handlers.CurrentUserCompat(deps.Pool))
+			r.With(authn).Get("/v1/users/me", handlers.CurrentUserCompat(deps.Pool))
+			// DEC-07 approved deprecated compatibility stub (returns [] for team leader)
+			r.With(authn).Get("/v1/teams/{id}/invitations", handlers.TeamInvitationsCompat(deps.Pool))
+		}
+	}
 
 	return r
 }

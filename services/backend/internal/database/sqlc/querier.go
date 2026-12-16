@@ -12,12 +12,34 @@ import (
 
 type Querier interface {
 	CheckAttendanceEligibilityRPC(ctx context.Context, arg CheckAttendanceEligibilityRPCParams) error
+	CleanupExpiredMobileAuthCodes(ctx context.Context) error
 	CountVisibleClubs(ctx context.Context) (int64, error)
+	CreateAuthEvent(ctx context.Context, arg CreateAuthEventParams) error
+	CreateMobileAuthCode(ctx context.Context, arg CreateMobileAuthCodeParams) error
+	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) error
+	CreateUserAcademicProfileIgnoreConflict(ctx context.Context, arg CreateUserAcademicProfileIgnoreConflictParams) error
 	CurrentUserID(ctx context.Context) (string, error)
+	GetTeamForInvitationsCheck(ctx context.Context, id uuid.UUID) (GetTeamForInvitationsCheckRow, error)
+	GetUserAcademicProfileByUserID(ctx context.Context, userID uuid.UUID) (GetUserAcademicProfileByUserIDRow, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error)
+	// Phase D Authorization (RBAC) & Compatibility queries.
+	HasClubMembershipRole(ctx context.Context, arg HasClubMembershipRoleParams) (bool, error)
+	HasPrimaryEventClubRole(ctx context.Context, arg HasPrimaryEventClubRoleParams) (bool, error)
+	ListAcademicBatchesByAdmissionYear(ctx context.Context, admissionYear int32) ([]uuid.UUID, error)
+	ListAcademicBatchesByProgramAndYears(ctx context.Context, arg ListAcademicBatchesByProgramAndYearsParams) ([]uuid.UUID, error)
 	// Foundational Phase B queries for connectivity, RLS context verification, and RPC smoke tests.
 	Ping(ctx context.Context) (int32, error)
+	ProvisionStudentProfileRPC(ctx context.Context, dollar_1 uuid.UUID) error
+	RedeemMobileAuthCode(ctx context.Context, code string) (string, error)
 	RegisterEventRPC(ctx context.Context, dollar_1 uuid.UUID) (string, error)
+	// LookupRefreshTokenRPC is invoked via pgx DBTX helper (RETURNS TABLE).
+	RevokeRefreshTokenByID(ctx context.Context, arg RevokeRefreshTokenByIDParams) error
+	RevokeRefreshTokenFamilyDirect(ctx context.Context, arg RevokeRefreshTokenFamilyDirectParams) error
+	RevokeRefreshTokenFamilyRPC(ctx context.Context, dollar_1 uuid.UUID) error
+	// Phase D Authentication, OAuth/OIDC, Refresh Token, Mobile Auth Code, and Telemetry queries.
+	// LookupAuthorizedStudent and LookupRefreshToken are invoked via pgx DBTX helpers
+	// because sqlc v1.31.1 does not expand RETURNS TABLE(...) columns from functions.
+	UpsertOAuthUser(ctx context.Context, arg UpsertOAuthUserParams) (UpsertOAuthUserRow, error)
 }
 
 var _ Querier = (*Queries)(nil)

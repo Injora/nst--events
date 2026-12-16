@@ -9,7 +9,7 @@
 
 ---
 
-## Summary Index (11 `APPROVED`, 2 `PROPOSED`)
+## Summary Index (12 `APPROVED`, 1 `PROPOSED`)
 
 | ID | Decision Topic | Final Status | Gate / Implementation Timing |
 |---|---|---|---|
@@ -19,7 +19,7 @@
 | **DEC-04** | TOTP Attendance Crypto (`30s` vs `ADR-005`) | **PROPOSED** | **Gate before Phase F** attendance implementation |
 | **DEC-05** | Rate Limiting Across 6 API Replicas | **APPROVED** | Fixed-topology V1 approval (`RATE_LIMIT_REPLICAS=6`) |
 | **DEC-06** | Migration Tooling & Prisma History | **APPROVED** | Prisma Migrate retained as sole authority (Phase B/K) |
-| **DEC-07** | `FACULTY_MENTOR` Dual-Tier Semantics & Dead Routes | **PROPOSED** | **Gate before Phase D** authorization is finalized |
+| **DEC-07** | `FACULTY_MENTOR` Dual-Tier Semantics & Dead Routes | **APPROVED** | Approved 2026-12-16 (`GlobalRole` vs `ClubRole` + route cleanup) |
 | **DEC-08** | PostgreSQL RLS & PgBouncer Transaction Pooling | **APPROVED** | `pgx.QueryExecModeExec` default for PgBouncer `AppPool` (Phase B) |
 | **DEC-09** | SSE `LISTEN/NOTIFY` Connection Isolation | **APPROVED** | Separate `DIRECT_DATABASE_URL` (Phase B/H) |
 | **DEC-10** | API Contract Source of Truth | **APPROVED** | OpenAPI 3.1 + generated TS + golden JSON (Phase A/E/I) |
@@ -91,8 +91,12 @@
 - **Required Tests:** `check-schema-drift.sh`, `pgTAP` suite, and `test-backup-restore-e2e.sh`.
 
 ## DEC-07: `FACULTY_MENTOR` Dual-Tier Semantics & Dead Routes
-- **Status:** **PROPOSED** *(Gate: must be approved before Phase D authorization is finalized)*
+- **Status:** **APPROVED** *(Approved: 2026-12-16)*
 - **Technical Rationale:** `schema.prisma:643, 654` defines `FACULTY_MENTOR` in **both** `GlobalRole` (auto-assigned to `@newtonschool.co` in `upsert_oauth_user`) and `ClubRole` (`club_memberships.role`). Express and SQL strictly separate the two tiers.
+- **Approved Scope & Compatibility Conditions:**
+  1. **Dual-tier `FACULTY_MENTOR` authorization:** `GlobalRole.FACULTY_MENTOR` grants no global admin privileges and no implicit club membership or oversight. `ClubRole.FACULTY_MENTOR` grants only club oversight, primary-club event approval/rejection and lock/unlock, attendance read/export, team roster reads, and dispute resolution—never club membership mutations, event editing/cancellation, manual attendance, or admin team mutations.
+  2. **Dead/shadowed route cleanup:** Exclude the 2 shadowed duplicate handlers in `registrations.router.ts:60-86` (`POST/GET /v1/events/:id/teams`) while preserving active handlers from `events.router.ts`, and exclude the 3 dead unversioned `/attendance/*` rate-limiter mounts (`app.ts:199-201`) while preserving all `/v1/attendance/*` endpoints.
+  3. **Temporary deprecation with compatibility:** Retain `/users/*` aliases alongside `/v1/users/*` and retain `GET /v1/teams/:id/invitations` (returning `[]` for authorized team leader) during Phase D until dashboard and mobile consumers are migrated and verified in a separate cleanup task.
 
 #### Verified `FACULTY_MENTOR` Authorization Matrix (Zero Inference)
 

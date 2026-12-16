@@ -28,6 +28,8 @@ type Config struct {
 	AllowedOrigins            []string
 	WebAppURL                 string
 	AllowInsecureCookiesLocal bool
+	EnableStoreReviewerLogin  bool
+	CampusCIDRBlocks          string
 	MinAppVersion             string
 	AuthEventsIPPepper        string
 	MetricsToken              string
@@ -147,6 +149,8 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		AllowedOrigins:            splitCSV(getenv("ALLOWED_ORIGINS"), []string{"http://localhost:3000", "http://localhost:3001"}),
 		WebAppURL:                 webAppURL,
 		AllowInsecureCookiesLocal: parseBool(getenv("ALLOW_INSECURE_COOKIES_LOCAL_DEV"), false),
+		EnableStoreReviewerLogin:  parseBool(getenv("ENABLE_STORE_REVIEWER_LOGIN"), false),
+		CampusCIDRBlocks:          campusCIDRs(getenv),
 		MinAppVersion:             minAppVersion,
 		AuthEventsIPPepper:        ipPepper,
 		MetricsToken:              strings.TrimSpace(getenv("METRICS_TOKEN")),
@@ -228,4 +232,11 @@ func parsePositiveInt(raw string, fallback int) int {
 		return fallback
 	}
 	return v
+}
+
+func campusCIDRs(getenv func(string) string) string {
+	if v := strings.TrimSpace(getenv("CAMPUS_CIDR_BLOCKS")); v != "" {
+		return v
+	}
+	return strings.TrimSpace(getenv("CAMPUS_EGRESS_CIDRS"))
 }

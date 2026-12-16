@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/nst-sdc/nst--events/services/backend/internal/auth"
 	"github.com/nst-sdc/nst--events/services/backend/internal/config"
 	"github.com/nst-sdc/nst--events/services/backend/internal/database"
 	"github.com/nst-sdc/nst--events/services/backend/internal/http/middleware"
@@ -126,6 +127,15 @@ func run(logger *slog.Logger) error {
 	)
 	rateLimiter.StartEvictionLoop(ctx, time.Minute)
 
+	jwtSvc, err := auth.NewJWTService(cfg.JWTSecret)
+	if err != nil {
+		appPool.Close()
+		return fmt.Errorf("init jwt service: %w", err)
+	}
+	googleClient := auth.NewGoogleOIDCClient(cfg.GoogleClientID, cfg.GoogleClientSecret, cfg.GoogleCallbackURL)
+	telemetry := auth.NewTelemetryLogger(appPool, cfg.AuthEventsIPPepper, cfg.CampusCIDRBlocks, logger)
+	authSvc := auth.NewService(cfg, appPool, jwtSvc, googleClient, telemetry, logger)
+
 	health := database.NewHealthChecker(appPool, nil)
 	deps := server.RouterDeps{
 		Config:      cfg,
@@ -133,6 +143,8 @@ func run(logger *slog.Logger) error {
 		Metrics:     metrics,
 		Health:      health,
 		RateLimiter: rateLimiter,
+		Pool:        appPool,
+		AuthService: authSvc,
 	}
 	if err := server.ValidateRouterDeps(deps); err != nil {
 		appPool.Close()
@@ -154,6 +166,7 @@ func run(logger *slog.Logger) error {
 	return server.ServeWithGracefulShutdown(ctx, srv, ln, logger, func(context.Context) {
 		stop()
 		bgWG.Wait()
+		telemetry.Wait()
 		appPool.Close()
 		logger.Info("database AppPool and rate-limit sync loop closed")
 	})
