@@ -1,4 +1,4 @@
-name: Go Backend CI (Phase A)
+name: Go Backend CI (Phase A & B)
 
 on:
   push:
@@ -6,12 +6,16 @@ on:
     paths:
       - 'services/backend/**'
       - 'packages/shared/src/generated/**'
+      - 'packages/database/prisma/migrations/**'
+      - 'packages/database/tests/pgtap/**'
       - '.github/workflows/go-backend-ci.yml'
   pull_request:
     branches: [main, feature/go-backend-migration]
     paths:
       - 'services/backend/**'
       - 'packages/shared/src/generated/**'
+      - 'packages/database/prisma/migrations/**'
+      - 'packages/database/tests/pgtap/**'
       - '.github/workflows/go-backend-ci.yml'
 
 permissions:
@@ -85,3 +89,129 @@ jobs:
         working-directory: .
         run: pnpm --filter @nst/shared typecheck
 
+  go-backend-integration:
+    name: Phase B PostgreSQL 16 + PostGIS + PgBouncer + pgTAP Integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Go 1.27.5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: services/backend/go.sum
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          version: 9.0.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install pnpm workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Start disposable PostgreSQL 16 + PostGIS container
+        run: |
+          docker run -d --name nst-ci-postgres --network host \
+            -e POSTGRES_USER=postgres \
+            -e POSTGRES_PASSWORD=ci_pg_admin_pw \
+            -e POSTGRES_DB=nst_events_test \
+            postgis/postgis:16-3.4
+          for i in $(seq 1 30); do
+            if docker exec nst-ci-postgres pg_isready -U postgres -d nst_events_test >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec nst-ci-postgres psql -U postgres -d postgres -c "CREATE DATABASE nst_events_shadow;"
+
+      - name: Verify Prisma schema drift & apply Prisma migrations (sole authority)
+        env:
+          DATABASE_URL: "postgresql://postgres:ci_pg_admin_pw@127.0.0.1:5432/nst_events_test?schema=public"
+          SHADOW_DATABASE_URL: "postgresql://postgres:ci_pg_admin_pw@127.0.0.1:5432/nst_events_shadow"
+        run: |
+          ./scripts/check-schema-drift.sh "${SHADOW_DATABASE_URL}"
+          pnpm --filter @nst/database db:validate
+          pnpm --filter @nst/database db:generate
+          pnpm --filter @nst/database db:migrate:deploy
+          docker exec nst-ci-postgres psql -U postgres -d nst_events_test -c "ALTER ROLE nst_app WITH PASSWORD 'ci_nst_app_pw'; ALTER ROLE nst_worker WITH PASSWORD 'ci_nst_worker_pw';"
+
+      - name: Test reproducible pg_dump schema extraction & sqlc v1.31.1 generation
+        env:
+          DATABASE_URL: "postgresql://postgres:ci_pg_admin_pw@127.0.0.1:5432/nst_events_test"
+        run: |
+          docker exec nst-ci-postgres pg_dump -U postgres -d nst_events_test --schema-only --no-owner --no-privileges --schema=public --exclude-table="_prisma_migrations" > /tmp/raw_dump.sql
+          python3 -c '
+          import re
+          with open("/tmp/raw_dump.sql") as f: text = f.read()
+          skip = ("SET ", "SELECT pg_catalog.set_config", "CREATE EXTENSION ", "COMMENT ON EXTENSION ", "-- Dumped from database version", "-- Dumped by pg_dump version")
+          lines = [l for l in text.splitlines() if not any(l.startswith(p) for p in skip)]
+          out = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip() + "\n"
+          open("services/backend/db/schema.sql", "w").write(out)
+          '
+          cd services/backend && make sqlc-generate
+
+      - name: Run existing pgTAP test suite unchanged
+        run: |
+          docker exec nst-ci-postgres bash -c "apt-get update -qq && apt-get install -y -qq postgresql-16-pgtap >/dev/null"
+          docker exec nst-ci-postgres psql -U postgres -d nst_events_test -c "CREATE EXTENSION IF NOT EXISTS pgtap;"
+          docker exec nst-ci-postgres psql -U postgres -d nst_events_test -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF; END \$\$;"
+          docker exec nst-ci-postgres psql -U postgres -d nst_events_test -c "GRANT nst_app TO authenticated; GRANT USAGE ON SCHEMA public TO authenticated; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;"
+          for f in packages/database/tests/pgtap/*.sql; do
+            echo "=== Running $f ==="
+            docker exec -i nst-ci-postgres psql -U postgres -d nst_events_test -v ON_ERROR_STOP=1 < "$f"
+          done
+
+      - name: Start PgBouncer v1.23.1-p3 (transaction mode, scram-sha-256, max_prepared_statements unset)
+        run: |
+          docker run -d --name nst-ci-pgbouncer --network host \
+            -e DB_HOST=127.0.0.1 \
+            -e DB_PORT=5432 \
+            -e DB_NAME=nst_events_test \
+            -e DB_USER=nst_app \
+            -e DB_PASSWORD=ci_nst_app_pw \
+            -e POOL_MODE=transaction \
+            -e MAX_CLIENT_CONN=1000 \
+            -e DEFAULT_POOL_SIZE=40 \
+            -e RESERVE_POOL_SIZE=10 \
+            -e SERVER_RESET_QUERY="DISCARD ALL" \
+            -e AUTH_TYPE=scram-sha-256 \
+            -e LISTEN_PORT=6432 \
+            edoburu/pgbouncer:v1.23.1-p3
+          for i in $(seq 1 30); do
+            if docker exec nst-ci-postgres pg_isready -h 127.0.0.1 -p 6432 -U nst_app -d nst_events_test >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+
+      - name: Run DEC-08 PgBouncer integration matrix (QueryExecModeExec)
+        working-directory: services/backend
+        env:
+          DATABASE_URL: "postgresql://nst_app:ci_nst_app_pw@127.0.0.1:6432/nst_events_test?sslmode=disable"
+          DIRECT_DATABASE_URL: "postgresql://nst_app:ci_nst_app_pw@127.0.0.1:5432/nst_events_test?sslmode=disable"
+          ADMIN_DATABASE_URL: "postgresql://postgres:ci_pg_admin_pw@127.0.0.1:5432/nst_events_test?sslmode=disable"
+          DB_QUERY_EXEC_MODE: "exec"
+        run: make test-integration
+
+      - name: Run DEC-08 PgBouncer integration matrix (QueryExecModeSimpleProtocol)
+        working-directory: services/backend
+        env:
+          DATABASE_URL: "postgresql://nst_app:ci_nst_app_pw@127.0.0.1:6432/nst_events_test?sslmode=disable"
+          DIRECT_DATABASE_URL: "postgresql://nst_app:ci_nst_app_pw@127.0.0.1:5432/nst_events_test?sslmode=disable"
+          ADMIN_DATABASE_URL: "postgresql://postgres:ci_pg_admin_pw@127.0.0.1:5432/nst_events_test?sslmode=disable"
+          DB_QUERY_EXEC_MODE: "simple_protocol"
+        run: make test-integration
+
+      - name: Cleanup disposable containers
+        if: always()
+        run: |
+          docker rm -f nst-ci-pgbouncer nst-ci-postgres >/dev/null 2>&1 || true

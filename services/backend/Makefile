@@ -10,8 +10,9 @@ OPENAPI_SPEC := api/openapi/openapi.yaml
 OPENAPI_CFG := api/openapi/codegen.yaml
 REDOCLY_CFG := api/openapi/redocly.yaml
 TS_OUT := ../../packages/shared/src/generated/openapi.ts
+SQLC_VER := v1.31.1
 
-.PHONY: build test test-race lint vet fmt-check generate-api lint-openapi check
+.PHONY: build test test-race test-integration lint vet fmt-check generate-api lint-openapi sqlc-generate check
 
 ## build: Compile all Go packages and binaries
 build:
@@ -24,6 +25,15 @@ test:
 ## test-race: Run Go unit tests with the race detector
 test-race:
 	go test -race -count=1 ./...
+
+## test-integration: Run PostgreSQL + PgBouncer integration tests (requires DATABASE_URL, DIRECT_DATABASE_URL, ADMIN_DATABASE_URL)
+test-integration:
+	go test -tags=integration -race -count=1 -v ./tests/integration/...
+
+## sqlc-generate: Generate type-safe Go database queries from db/schema.sql and db/queries/
+sqlc-generate:
+	cd db && go run github.com/sqlc-dev/sqlc/cmd/sqlc@$(SQLC_VER) generate
+	gofmt -s -w internal/database/sqlc
 
 ## vet: Run go vet across all packages
 vet:
