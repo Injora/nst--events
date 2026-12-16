@@ -43,7 +43,7 @@ lint:
 
 ## lint-openapi: Validate OpenAPI 3.1 contract with @redocly/cli 2.87.0
 lint-openapi:
-	pnpm dlx --package=@redocly/cli@$(REDOCLY_VER) redocly lint --config $(REDOCLY_CFG) $(OPENAPI_SPEC)
+	pnpm --package=@redocly/cli@$(REDOCLY_VER) dlx redocly lint --config $(REDOCLY_CFG) $(OPENAPI_SPEC)
 
 ## generate-api: Generate deterministic Go and TypeScript types from OpenAPI 3.1
 generate-api:
