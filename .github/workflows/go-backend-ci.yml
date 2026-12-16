@@ -163,7 +163,7 @@ jobs:
 
       - name: Run existing pgTAP test suite unchanged
         run: |
-          docker exec nst-ci-postgres bash -c "apt-get update -qq && apt-get install -y -qq postgresql-16-pgtap >/dev/null"
+          docker exec nst-ci-postgres bash -c "sed -i 's|apt.postgresql.org/pub/repos/apt|apt-archive.postgresql.org/pub/repos/apt|g' /etc/apt/sources.list.d/pgdg.list 2>/dev/null || true; apt-get update -qq && apt-get install -y -qq postgresql-16-pgtap >/dev/null"
           docker exec nst-ci-postgres psql -U postgres -d nst_events_test -c "CREATE EXTENSION IF NOT EXISTS pgtap;"
           docker exec nst-ci-postgres psql -U postgres -d nst_events_test -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF; END \$\$;"
           docker exec nst-ci-postgres psql -U postgres -d nst_events_test -c "GRANT nst_app TO authenticated; GRANT USAGE ON SCHEMA public TO authenticated; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;"
