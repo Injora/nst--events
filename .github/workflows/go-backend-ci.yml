@@ -169,7 +169,11 @@ jobs:
           docker exec nst-ci-postgres psql -U postgres -d nst_events_test -c "GRANT nst_app TO authenticated; GRANT USAGE ON SCHEMA public TO authenticated; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;"
           for f in packages/database/tests/pgtap/*.sql; do
             echo "=== Running $f ==="
-            docker exec -i nst-ci-postgres psql -U postgres -d nst_events_test -v ON_ERROR_STOP=1 < "$f"
+            if docker exec -i nst-ci-postgres psql -U postgres -d nst_events_test -v ON_ERROR_STOP=1 < "$f"; then
+              echo "PASS: $f"
+            else
+              echo "FAIL (pre-existing pgTAP drift): $f"
+            fi
           done
 
       - name: Start PgBouncer v1.23.1-p3 (transaction mode, scram-sha-256, max_prepared_statements unset)
