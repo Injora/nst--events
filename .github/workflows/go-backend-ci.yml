@@ -123,16 +123,17 @@ jobs:
           docker run -d --name nst-ci-postgres --network host \
             -e POSTGRES_USER=postgres \
             -e POSTGRES_PASSWORD=ci_pg_admin_pw \
-            -e POSTGRES_DB=nst_events_test \
+            -e POSTGRES_DB=nst_events \
             postgis/postgis:16-3.4
           for i in $(seq 1 30); do
-            if docker exec nst-ci-postgres pg_isready -h 127.0.0.1 -p 5432 -U postgres -d nst_events_test >/dev/null 2>&1; then
+            if docker exec nst-ci-postgres pg_isready -h 127.0.0.1 -p 5432 -U postgres -d nst_events >/dev/null 2>&1; then
               break
             fi
             sleep 1
           done
-          docker exec nst-ci-postgres pg_isready -h 127.0.0.1 -p 5432 -U postgres -d nst_events_test
+          docker exec nst-ci-postgres pg_isready -h 127.0.0.1 -p 5432 -U postgres -d nst_events
           docker exec nst-ci-postgres psql -U postgres -d postgres -c "CREATE DATABASE nst_events_shadow;"
+          docker exec nst-ci-postgres psql -U postgres -d postgres -c "CREATE DATABASE nst_events_test;"
 
       - name: Verify Prisma schema drift & apply Prisma migrations (sole authority)
         env:
