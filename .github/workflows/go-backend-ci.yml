@@ -152,8 +152,8 @@ jobs:
       - name: Run canonical generate-schema.sh & sqlc v1.31.1 generation
         env:
           DATABASE_URL: "postgresql://postgres:ci_pg_admin_pw@127.0.0.1:5432/nst_events_test"
+          PG_DUMP_BIN: "docker exec nst-ci-postgres pg_dump"
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-16 >/dev/null
           ./services/backend/db/generate-schema.sh services/backend/db/schema.sql
           cd services/backend && make sqlc-generate && go build ./...
 

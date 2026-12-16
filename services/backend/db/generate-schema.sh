@@ -14,7 +14,9 @@ DB_URL="${DATABASE_URL:?DATABASE_URL must point to a Prisma-migrated PostgreSQL 
 RAW_DUMP="$(mktemp)"
 trap 'rm -f "${RAW_DUMP}"' EXIT
 
-pg_dump "${DB_URL}" \
+PG_DUMP_BIN="${PG_DUMP_BIN:-pg_dump}"
+
+${PG_DUMP_BIN} "${DB_URL}" \
   --schema-only \
   --no-owner \
   --no-privileges \
