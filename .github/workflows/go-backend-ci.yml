@@ -97,6 +97,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Go 1.27.5
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
@@ -134,6 +136,7 @@ jobs:
           docker exec nst-ci-postgres pg_isready -h 127.0.0.1 -p 5432 -U postgres -d nst_events
           docker exec nst-ci-postgres psql -U postgres -d postgres -c "CREATE DATABASE nst_events_shadow;"
           docker exec nst-ci-postgres psql -U postgres -d postgres -c "CREATE DATABASE nst_events_test;"
+          docker exec nst-ci-postgres psql -U postgres -d postgres -c "CREATE DATABASE nst_events_baseline;"
 
       - name: Verify Prisma schema drift & apply Prisma migrations (sole authority)
         env:
@@ -146,35 +149,22 @@ jobs:
           pnpm --filter @nst/database db:migrate:deploy
           docker exec nst-ci-postgres psql -U postgres -d nst_events_test -c "ALTER ROLE nst_app WITH PASSWORD 'ci_nst_app_pw'; ALTER ROLE nst_worker WITH PASSWORD 'ci_nst_worker_pw';"
 
-      - name: Test reproducible pg_dump schema extraction & sqlc v1.31.1 generation
+      - name: Run canonical generate-schema.sh & sqlc v1.31.1 generation
         env:
           DATABASE_URL: "postgresql://postgres:ci_pg_admin_pw@127.0.0.1:5432/nst_events_test"
         run: |
-          docker exec nst-ci-postgres pg_dump -U postgres -d nst_events_test --schema-only --no-owner --no-privileges --schema=public --exclude-table="_prisma_migrations" > /tmp/raw_dump.sql
-          python3 -c '
-          import re
-          with open("/tmp/raw_dump.sql") as f: text = f.read()
-          skip = ("SET ", "SELECT pg_catalog.set_config", "CREATE EXTENSION ", "COMMENT ON EXTENSION ", "-- Dumped from database version", "-- Dumped by pg_dump version")
-          lines = [l for l in text.splitlines() if not any(l.startswith(p) for p in skip)]
-          out = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip() + "\n"
-          open("services/backend/db/schema.sql", "w").write(out)
-          '
-          cd services/backend && make sqlc-generate
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-16 >/dev/null
+          ./services/backend/db/generate-schema.sh services/backend/db/schema.sql
+          cd services/backend && make sqlc-generate && go build ./...
 
-      - name: Run existing pgTAP test suite unchanged
-        run: |
-          docker exec nst-ci-postgres bash -c "sed -i 's|apt.postgresql.org/pub/repos/apt|apt-archive.postgresql.org/pub/repos/apt|g' /etc/apt/sources.list.d/pgdg.list 2>/dev/null || true; apt-get update -qq && apt-get install -y -qq postgresql-16-pgtap >/dev/null"
-          docker exec nst-ci-postgres psql -U postgres -d nst_events_test -c "CREATE EXTENSION IF NOT EXISTS pgtap;"
-          docker exec nst-ci-postgres psql -U postgres -d nst_events_test -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF; END \$\$;"
-          docker exec nst-ci-postgres psql -U postgres -d nst_events_test -c "GRANT nst_app TO authenticated; GRANT USAGE ON SCHEMA public TO authenticated; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;"
-          for f in packages/database/tests/pgtap/*.sql; do
-            echo "=== Running $f ==="
-            if docker exec -i nst-ci-postgres psql -U postgres -d nst_events_test -v ON_ERROR_STOP=1 < "$f"; then
-              echo "PASS: $f"
-            else
-              echo "FAIL (pre-existing pgTAP drift): $f"
-            fi
-          done
+      - name: Upload canonical normalized schema.sql & sqlc output artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: canonical-sqlc-schema
+          path: |
+            services/backend/db/schema.sql
+            services/backend/internal/database/sqlc/
+          retention-days: 1
 
       - name: Start PgBouncer v1.23.1-p3 (transaction mode, scram-sha-256, max_prepared_statements unset)
         run: |
@@ -216,6 +206,59 @@ jobs:
           ADMIN_DATABASE_URL: "postgresql://postgres:ci_pg_admin_pw@127.0.0.1:5432/nst_events_test?sslmode=disable"
           DB_QUERY_EXEC_MODE: "simple_protocol"
         run: make test-integration
+
+      - name: Run existing pgTAP test suite (baseline e05dbeb vs feature branch)
+        run: |
+          docker exec nst-ci-postgres bash -c "sed -i 's|apt.postgresql.org/pub/repos/apt|apt-archive.postgresql.org/pub/repos/apt|g' /etc/apt/sources.list.d/pgdg.list 2>/dev/null || true; apt-get update -qq && apt-get install -y -qq postgresql-16-pgtap >/dev/null"
+
+          # 1. Run against untouched baseline commit e05dbebcf0c4665fea50b0699a86b16ead085f4c in nst_events_baseline
+          BASELINE_DIR="$(mktemp -d)"
+          git worktree add --detach "${BASELINE_DIR}" e05dbebcf0c4665fea50b0699a86b16ead085f4c
+          DATABASE_URL="postgresql://postgres:ci_pg_admin_pw@127.0.0.1:5432/nst_events_baseline?schema=public" \
+            pnpm --dir "${BASELINE_DIR}/packages/database" exec prisma migrate deploy --schema="${BASELINE_DIR}/packages/database/prisma/schema.prisma"
+          docker exec nst-ci-postgres psql -U postgres -d nst_events_baseline -c "CREATE EXTENSION IF NOT EXISTS pgtap;"
+          docker exec nst-ci-postgres psql -U postgres -d nst_events_baseline -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF; END \$\$;"
+          docker exec nst-ci-postgres psql -U postgres -d nst_events_baseline -c "GRANT nst_app TO authenticated; GRANT USAGE ON SCHEMA public TO authenticated; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;"
+
+          echo "=== Baseline (e05dbeb) pgTAP results ==="
+          for f in "${BASELINE_DIR}"/packages/database/tests/pgtap/*.sql; do
+            set +e
+            docker exec -i nst-ci-postgres psql -U postgres -d nst_events_baseline -v ON_ERROR_STOP=1 < "$f"
+            rc=$?
+            set -e
+            echo "BASELINE $(basename "$f"): exit=$rc"
+          done
+          git worktree remove --force "${BASELINE_DIR}"
+
+          # 2. Run against feature branch database nst_events_test and fail if any test fails
+          docker exec nst-ci-postgres psql -U postgres -d nst_events_test -c "CREATE EXTENSION IF NOT EXISTS pgtap;"
+          docker exec nst-ci-postgres psql -U postgres -d nst_events_test -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF; END \$\$;"
+          docker exec nst-ci-postgres psql -U postgres -d nst_events_test -c "GRANT nst_app TO authenticated; GRANT USAGE ON SCHEMA public TO authenticated; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;"
+
+          passed=()
+          failed=()
+          for f in packages/database/tests/pgtap/*.sql; do
+            echo "=== Running $f ==="
+            set +e
+            docker exec -i nst-ci-postgres psql -U postgres -d nst_events_test -v ON_ERROR_STOP=1 < "$f"
+            rc=$?
+            set -e
+            if [ "$rc" -eq 0 ]; then
+              passed+=("$f")
+            else
+              failed+=("$f (exit=$rc)")
+            fi
+          done
+
+          echo "=== pgTAP Summary ==="
+          echo "Passed (${#passed[@]}):"
+          for p in "${passed[@]}"; do echo "  PASS: $p"; done
+          echo "Failed (${#failed[@]}):"
+          for fl in "${failed[@]}"; do echo "  FAIL: $fl"; done
+
+          if [ "${#failed[@]}" -gt 0 ]; then
+            exit 1
+          fi
 
       - name: Cleanup disposable containers
         if: always()
