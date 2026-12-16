@@ -77,6 +77,10 @@ jobs:
           make generate-api
           git diff --exit-code -- internal/http/openapi/openapi.gen.go ../../packages/shared/src/generated/openapi.ts
 
+      - name: Build @nst/database types for @nst/shared
+        working-directory: .
+        run: pnpm --filter @nst/database build
+
       - name: Typecheck @nst/shared workspace package
         working-directory: .
         run: pnpm --filter @nst/shared typecheck
