@@ -45,6 +45,11 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
+          cache: 'pnpm'
+
+      - name: Install pnpm workspace dependencies
+        working-directory: .
+        run: pnpm install --frozen-lockfile
 
       - name: Verify gofmt formatting
         run: make fmt-check
@@ -71,4 +76,8 @@ jobs:
         run: |
           make generate-api
           git diff --exit-code -- internal/http/openapi/openapi.gen.go ../../packages/shared/src/generated/openapi.ts
+
+      - name: Typecheck @nst/shared workspace package
+        working-directory: .
+        run: pnpm --filter @nst/shared typecheck
 
