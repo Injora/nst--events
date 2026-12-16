@@ -213,7 +213,6 @@ $$;
 SELECT plan(14);
 
 -- Clean up
-DELETE FROM team_invitations;
 DELETE FROM event_audience_batches;
 DELETE FROM club_memberships;
 
@@ -222,6 +221,7 @@ DELETE FROM teams;
 DELETE FROM events;
 DELETE FROM public_profiles;
 DELETE FROM user_academic_profiles;
+DELETE FROM notifications;
 DELETE FROM users;
 DELETE FROM academic_batches;
 DELETE FROM academic_programs;
@@ -241,8 +241,8 @@ INSERT INTO user_academic_profiles (id, user_id, batch_id, assignment_source) VA
 ('33333333-3333-3333-3333-333333333334', '33333333-3333-3333-3333-333333333333', 'cccccccc-cccc-cccc-cccc-cccccccccccc', 'INSTITUTIONAL_EMAIL_INFERENCE'), ('44444444-4444-4444-4444-444444444445', '44444444-4444-4444-4444-444444444444', 'cccccccc-cccc-cccc-cccc-cccccccccccc', 'INSTITUTIONAL_EMAIL_INFERENCE');
 
 -- Test 1: Individual Waitlist FIFO Promotion and Snapshot Capture
-INSERT INTO events (id, title, start_time, end_time, event_type, state, registration_type, max_capacity, registration_count, created_by, audience)
-VALUES ('00000000-0000-0000-0000-000000000001', 'Test Event', now(), now() + interval '1 hour', 'WORKSHOP', 'PUBLISHED', 'INDIVIDUAL', 1, 1, '11111111-1111-1111-1111-111111111111', 'SPECIFIC_BATCHES');
+INSERT INTO events (id, title, start_time, end_time, registration_start_time, registration_end_time, event_type, state, registration_type, max_capacity, registration_count, created_by, audience)
+VALUES ('00000000-0000-0000-0000-000000000001', 'Test Event', now(), now() + interval '1 hour', now() - interval '1 hour', now() + interval '30 minutes', 'WORKSHOP', 'PUBLISHED', 'INDIVIDUAL', 1, 1, '11111111-1111-1111-1111-111111111111', 'SPECIFIC_BATCHES');
 
 -- User 1 is registered
 INSERT INTO event_registrations (id, event_id, user_id, registration_status, registered_at, eligibility_scope_snapshot, academic_batch_id_snapshot)
@@ -306,21 +306,21 @@ SELECT results_eq(
 );
 
 -- Test 2: Team Waitlist Regression
-INSERT INTO events (id, title, start_time, end_time, event_type, state, registration_type, max_capacity, registration_count, created_by, audience)
-VALUES ('00000000-0000-0000-0000-000000000002', 'Test Team Event', now(), now() + interval '1 hour', 'WORKSHOP', 'PUBLISHED', 'TEAM', 1, 1, '11111111-1111-1111-1111-111111111111', 'ALL_STUDENTS');
+INSERT INTO events (id, title, start_time, end_time, registration_start_time, registration_end_time, event_type, state, registration_type, max_capacity, registration_count, created_by, audience)
+VALUES ('00000000-0000-0000-0000-000000000002', 'Test Team Event', now(), now() + interval '1 hour', now() - interval '1 hour', now() + interval '30 minutes', 'WORKSHOP', 'PUBLISHED', 'TEAM', 1, 1, '11111111-1111-1111-1111-111111111111', 'ALL_STUDENTS');
 
 -- Registered team (size 1)
-INSERT INTO teams (id, event_id, name, leader_id, status) VALUES ('11111111-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000002', 'Team 1', '11111111-1111-1111-1111-111111111111', 'REGISTERED');
+INSERT INTO teams (id, event_id, name, normalized_name, leader_id, status) VALUES ('11111111-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000002', 'Team 1', 'team 1', '11111111-1111-1111-1111-111111111111', 'REGISTERED');
 INSERT INTO event_registrations (id, event_id, team_id, user_id, registration_status, registered_at)
 VALUES ('40000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000002', '11111111-0000-0000-0000-000000000000', '11111111-1111-1111-1111-111111111111', 'REGISTERED', now() - interval '3 hours');
 
 -- Waitlisted team (size 1)
-INSERT INTO teams (id, event_id, name, leader_id, status) VALUES ('22222222-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000002', 'Team 2', '22222222-2222-2222-2222-222222222222', 'WAITLISTED');
+INSERT INTO teams (id, event_id, name, normalized_name, leader_id, status) VALUES ('22222222-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000002', 'Team 2', 'team 2', '22222222-2222-2222-2222-222222222222', 'WAITLISTED');
 INSERT INTO event_registrations (id, event_id, team_id, user_id, registration_status, registered_at)
 VALUES ('50000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000002', '22222222-0000-0000-0000-000000000000', '22222222-2222-2222-2222-222222222222', 'WAITLISTED', now() - interval '2 hours');
 
 -- Waitlisted team (size 2, requires 2 capacity to promote)
-INSERT INTO teams (id, event_id, name, leader_id, status) VALUES ('33333333-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000002', 'Team 3', '33333333-3333-3333-3333-333333333333', 'WAITLISTED');
+INSERT INTO teams (id, event_id, name, normalized_name, leader_id, status) VALUES ('33333333-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000002', 'Team 3', 'team 3', '33333333-3333-3333-3333-333333333333', 'WAITLISTED');
 INSERT INTO event_registrations (id, event_id, team_id, user_id, registration_status, registered_at)
 VALUES 
 ('60000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-000000000002', '33333333-0000-0000-0000-000000000000', '33333333-3333-3333-3333-333333333333', 'WAITLISTED', now() - interval '1 hour'),
@@ -363,8 +363,8 @@ SELECT is(
 
 
 -- Cancellation skipping test
-INSERT INTO events (id, title, start_time, end_time, event_type, state, registration_type, max_capacity, registration_count, created_by, audience)
-VALUES ('00000000-0000-0000-0000-000000000003', 'Test Event 3', now(), now() + interval '1 hour', 'WORKSHOP', 'PUBLISHED', 'INDIVIDUAL', 1, 1, '11111111-1111-1111-1111-111111111111', 'ALL_STUDENTS');
+INSERT INTO events (id, title, start_time, end_time, registration_start_time, registration_end_time, event_type, state, registration_type, max_capacity, registration_count, created_by, audience)
+VALUES ('00000000-0000-0000-0000-000000000003', 'Test Event 3', now(), now() + interval '1 hour', now() - interval '1 hour', now() + interval '30 minutes', 'WORKSHOP', 'PUBLISHED', 'INDIVIDUAL', 1, 1, '11111111-1111-1111-1111-111111111111', 'ALL_STUDENTS');
 
 INSERT INTO event_registrations (id, event_id, user_id, registration_status, registered_at)
 VALUES ('80000000-0000-0000-0000-000000000008', '00000000-0000-0000-0000-000000000003', '11111111-1111-1111-1111-111111111111', 'REGISTERED', now() - interval '4 hours');

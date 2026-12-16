@@ -99,6 +99,9 @@ cmd_run_pgbouncer_test() {
     compose_cmd up -d postgres pgbouncer
   fi
   wait_postgres
+  if [ "${CI_EXTERNAL_SERVICES:-0}" != "1" ] && ! pg_exec psql -U postgres -d nst_events_test -tAc "SELECT 1 FROM pg_roles WHERE rolname = 'nst_app';" 2>/dev/null | grep -q 1; then
+    cmd_prepare_db
+  fi
   wait_pgbouncer
   DATABASE_URL="postgresql://nst_app:${CI_NST_APP_PW}@${CI_PGB_HOST}:${CI_PGB_PORT}/nst_events_test?sslmode=disable" \
   DIRECT_DATABASE_URL="postgresql://nst_app:${CI_NST_APP_PW}@${CI_PG_HOST}:${CI_PG_PORT}/nst_events_test?sslmode=disable" \

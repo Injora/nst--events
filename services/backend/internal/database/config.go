@@ -34,12 +34,13 @@ type Config struct {
 	MaxConnIdleTime time.Duration
 	ConnectTimeout  time.Duration
 
-	// QueryExecMode selects pgx's wire-protocol mode. DEC-08 remains PROPOSED:
-	// pgx.QueryExecModeExec is the expected starting candidate pending PgBouncer matrix sign-off.
+	// QueryExecMode selects pgx's wire-protocol mode. DEC-08 (APPROVED):
+	// pgx.QueryExecModeExec is the production default for PgBouncer transaction pooling
+	// with max_prepared_statements disabled; SimpleProtocol is retained as a tested fallback.
 	QueryExecMode pgx.QueryExecMode
 }
 
-// DefaultConfig returns a Config with safe defaults and pgx.QueryExecModeExec as starting candidate.
+// DefaultConfig returns a Config with safe defaults and pgx.QueryExecModeExec (DEC-08).
 func DefaultConfig(databaseURL, directDatabaseURL string) Config {
 	return Config{
 		DatabaseURL:       databaseURL,

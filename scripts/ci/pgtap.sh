@@ -52,21 +52,25 @@ for f in "${REPO_ROOT}"/packages/database/tests/pgtap/*.sql; do
   rel="${f#"${REPO_ROOT}/"}"
   echo "=== Running ${rel} ==="
   set +e
-  docker exec -i "${PG_CONTAINER}" psql -U postgres -d nst_events_test -v ON_ERROR_STOP=1 < "$f"
+  out="$(docker exec -i "${PG_CONTAINER}" psql -U postgres -d nst_events_test -v ON_ERROR_STOP=1 < "$f" 2>&1)"
   rc=$?
   set -e
-  if [ "$rc" -eq 0 ]; then
+  printf '%s\n' "${out}"
+  if [ "$rc" -eq 0 ] && ! printf '%s\n' "${out}" | grep -qE '(^|[[:space:]])not ok [0-9]+|Looks like you failed'; then
     passed+=("${rel}")
   else
+    if [ "$rc" -eq 0 ]; then
+      rc=1
+    fi
     failed+=("${rel} (exit=${rc})")
   fi
 done
 
 echo "=== pgTAP Summary ==="
 echo "Passed (${#passed[@]}):"
-for p in "${passed[@]}"; do echo "  PASS: ${p}"; done
+for p in ${passed[@]+"${passed[@]}"}; do echo "  PASS: ${p}"; done
 echo "Failed (${#failed[@]}):"
-for fl in "${failed[@]}"; do echo "  FAIL: ${fl}"; done
+for fl in ${failed[@]+"${failed[@]}"}; do echo "  FAIL: ${fl}"; done
 
 if [ "${#failed[@]}" -gt 0 ]; then
   exit 1

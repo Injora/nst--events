@@ -78,7 +78,7 @@ func TestPgBouncerAndRLSMatrix(t *testing.T) {
 	if err != nil {
 		t.Fatalf("admin pgxpool.New failed: %v", err)
 	}
-	defer adminPool.Close()
+	t.Cleanup(adminPool.Close)
 
 	// Verify application roles have NOBYPASSRLS and NOSUPERUSER.
 	var bypassRLS, isSuper bool

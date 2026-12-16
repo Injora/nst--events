@@ -9,7 +9,7 @@
 
 ---
 
-## Summary Index (9 `APPROVED`, 4 `PROPOSED`)
+## Summary Index (11 `APPROVED`, 2 `PROPOSED`)
 
 | ID | Decision Topic | Final Status | Gate / Implementation Timing |
 |---|---|---|---|
@@ -20,7 +20,7 @@
 | **DEC-05** | Rate Limiting Across 6 API Replicas | **APPROVED** | Fixed-topology V1 approval (`RATE_LIMIT_REPLICAS=6`) |
 | **DEC-06** | Migration Tooling & Prisma History | **APPROVED** | Prisma Migrate retained as sole authority (Phase B/K) |
 | **DEC-07** | `FACULTY_MENTOR` Dual-Tier Semantics & Dead Routes | **PROPOSED** | **Gate before Phase D** authorization is finalized |
-| **DEC-08** | PostgreSQL RLS & PgBouncer Transaction Pooling | **PROPOSED** | **Gate before Phase B** DB config is finalized |
+| **DEC-08** | PostgreSQL RLS & PgBouncer Transaction Pooling | **APPROVED** | `pgx.QueryExecModeExec` default for PgBouncer `AppPool` (Phase B) |
 | **DEC-09** | SSE `LISTEN/NOTIFY` Connection Isolation | **APPROVED** | Separate `DIRECT_DATABASE_URL` (Phase B/H) |
 | **DEC-10** | API Contract Source of Truth | **APPROVED** | OpenAPI 3.1 + generated TS + golden JSON (Phase A/E/I) |
 | **DEC-11** | Mandatory Transaction-Scoped RLS Context | **APPROVED** | `WithUserContext` required for all user-scoped queries (Phase B) |
@@ -105,11 +105,16 @@
 - **Required Tests:** RBAC matrix tests for `GlobalRole.FACULTY_MENTOR` vs `ClubRole.FACULTY_MENTOR`.
 
 ## DEC-08: PostgreSQL RLS & PgBouncer Transaction Pooling (`pgx` Settings)
-- **Status:** **PROPOSED** *(Gate: must be verified and approved before Phase B database config is finalized)*
-- **Technical Rationale:** `pgbouncer-deployment.yaml` (`L48-74`) runs `edoburu/pgbouncer:v1.23.1-p3` (`POOL_MODE=transaction`, `AUTH_TYPE=scram-sha-256`, `SERVER_RESET_QUERY=DISCARD ALL`, `DEFAULT_POOL_SIZE=40`, `RESERVE_POOL_SIZE=10`). Because `max_prepared_statements` is unset, PgBouncer 1.23.1 has **prepared-statement tracking disabled by default (`0`)**. **`pgx.QueryExecModeExec`** is identified as the **expected starting mode** (avoids prepared-statement tracking errors under `transaction` pooling while preserving binary/typed parameter support), but the final `DefaultQueryExecMode` must still be verified against the actual PgBouncer deployment configuration before approval.
-- **Required Integration Test Matrix (Record All Versions & Settings Before Approval):**
-  - Record: PgBouncer version (`v1.23.1-p3`), `pool_mode` (`transaction`), `max_prepared_statements` (`0`/unset), auth mode (`scram-sha-256`), PostgreSQL version (`16`), `pgx` version, and selected `DefaultQueryExecMode` (starting with `pgx.QueryExecModeExec` vs `SimpleProtocol`).
-  - Compare compatible `pgx` execution modes (including prepared-statement behavior) against: (1) concurrent `WithUserContext` transactions, (2) RLS isolation using `nst_app` (`NOBYPASSRLS`), (3) clearing of transaction-local `app.user_id` on commit/rollback, (4) PostgreSQL RPC calls & SQLSTATE handling, (5) JSONB and PostGIS parameters, (6) connection reuse across different users, (7) pool saturation & rollback, (8) zero reliance on session-scoped state.
+- **Status:** **APPROVED**
+- **Decision:** Approve `pgx.QueryExecModeExec` as the default query execution mode for the Go application's PgBouncer-backed `AppPool`.
+- **Technical Rationale:** `pgbouncer-deployment.yaml` (`L48-74`) runs `edoburu/pgbouncer:v1.23.1-p3` (`POOL_MODE=transaction`, `AUTH_TYPE=scram-sha-256`, `SERVER_RESET_QUERY=DISCARD ALL`, `DEFAULT_POOL_SIZE=40`, `RESERVE_POOL_SIZE=10`). Because `max_prepared_statements` is unset, PgBouncer 1.23.1 has **prepared-statement tracking disabled by default (`0`)**. `pgx.QueryExecModeExec` uses PostgreSQL extended-protocol Parse/Bind/Execute per query without relying on cross-transaction server-side prepared-statement caches, avoiding prepared-statement collisions under PgBouncer transaction pooling while preserving parameterized queries and typed binary parameter encoding.
+- **Implementation & Operational Constraints:**
+  1. Configure `pgx.QueryExecModeExec` explicitly in `AppPool` (`DefaultConfig` and `NewAppPool`).
+  2. Preserve PgBouncer `transaction` pooling with `max_prepared_statements` disabled/unset; do not introduce a prepared-statement cache dependency.
+  3. Keep `DirectConn` (`DIRECT_DATABASE_URL`) separate from `AppPool` for direct PostgreSQL session operations such as `LISTEN/NOTIFY`.
+  4. Preserve JSONB handling using tested `string` or typed representations; do not pass raw `[]byte` for JSONB parameters where pgx encodes `[]byte` as `bytea`.
+  5. Retain both `go-pgbouncer-exec` (`DB_QUERY_EXEC_MODE=exec`) and `go-pgbouncer-simple` (`DB_QUERY_EXEC_MODE=simple_protocol`) integration suites as regression coverage; `pgx.QueryExecModeSimpleProtocol` remains a tested fallback, not the production default.
+- **Verified Integration Matrix Evidence:** Both `exec` and `simple_protocol` modes passed `TestPgBouncerAndRLSMatrix` (concurrent `WithUserContext` transactions, `nst_app` `NOBYPASSRLS` isolation, transaction-local `app.user_id` clearing on commit/rollback, RPC & SQLSTATE handling, JSONB/PostGIS parameters, connection reuse across users, pool saturation/rollback, and zero session state) and `TestRateLimitSettingsDisconnectReconnectReload` with `-race` against `edoburu/pgbouncer:v1.23.1-p3` (`POOL_MODE=transaction`, `AUTH_TYPE=scram-sha-256`, `max_prepared_statements` unset) and PostgreSQL 16.
 
 ## DEC-09: SSE `LISTEN/NOTIFY` Connection Isolation
 - **Status:** **APPROVED**
