@@ -47,8 +47,7 @@ wait_postgres() {
 
 wait_pgbouncer() {
   for _ in $(seq 1 30); do
-    if pg_exec pg_isready -h "${CI_PGB_HOST}" -p "${CI_PGB_PORT}" -U nst_app -d nst_events_test >/dev/null 2>&1 || \
-       pg_exec pg_isready -h 127.0.0.1 -p 6432 -U nst_app -d nst_events_test >/dev/null 2>&1; then
+    if pg_exec pg_isready -h pgbouncer -p 6432 -U nst_app -d nst_events_test >/dev/null 2>&1; then
       return 0
     fi
     sleep 1
@@ -86,7 +85,7 @@ cmd_prepare_db() {
 
 cmd_check_sqlc_drift() {
   cmd_prepare_db
-  DATABASE_URL="postgresql://postgres:${CI_PG_ADMIN_PW}@${CI_PG_HOST}:${CI_PG_PORT}/nst_events_test" \
+  DATABASE_URL="postgresql://postgres:${CI_PG_ADMIN_PW}@127.0.0.1:5432/nst_events_test" \
   PG_DUMP_BIN="docker exec ${PG_CONTAINER} pg_dump" \
     "${REPO_ROOT}/services/backend/db/generate-schema.sh" "${REPO_ROOT}/services/backend/db/schema.sql"
   make -C "${REPO_ROOT}/services/backend" sqlc-generate build

@@ -185,7 +185,9 @@
       "phase": "A",
       "category": "typecheck",
       "toolchain": ["node", "pnpm"],
-      "env": {},
+      "env": {
+        "DATABASE_URL": "postgresql://postgres:postgres@127.0.0.1:5432/nst_events_test?schema=public"
+      },
       "services": [],
       "command": "pnpm --filter @nst/database build && pnpm --filter @nst/shared typecheck && pnpm --filter @nst/shared test",
       "mandatory_pr": true,
