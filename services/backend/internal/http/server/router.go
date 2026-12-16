@@ -19,6 +19,19 @@ import (
 	"github.com/nst-sdc/nst--events/services/backend/internal/http/handlers"
 	"github.com/nst-sdc/nst--events/services/backend/internal/http/middleware"
 	"github.com/nst-sdc/nst--events/services/backend/internal/http/problem"
+	"github.com/nst-sdc/nst--events/services/backend/internal/modules/academics"
+	"github.com/nst-sdc/nst--events/services/backend/internal/modules/admin"
+	"github.com/nst-sdc/nst--events/services/backend/internal/modules/clubs"
+	"github.com/nst-sdc/nst--events/services/backend/internal/modules/dashboard"
+	"github.com/nst-sdc/nst--events/services/backend/internal/modules/eventforms"
+	"github.com/nst-sdc/nst--events/services/backend/internal/modules/eventresults"
+	"github.com/nst-sdc/nst--events/services/backend/internal/modules/events"
+	"github.com/nst-sdc/nst--events/services/backend/internal/modules/fielddefs"
+	"github.com/nst-sdc/nst--events/services/backend/internal/modules/notifications"
+	"github.com/nst-sdc/nst--events/services/backend/internal/modules/policies"
+	"github.com/nst-sdc/nst--events/services/backend/internal/modules/projects"
+	"github.com/nst-sdc/nst--events/services/backend/internal/modules/students"
+	"github.com/nst-sdc/nst--events/services/backend/internal/modules/users"
 	"github.com/nst-sdc/nst--events/services/backend/internal/observability"
 )
 
@@ -92,11 +105,51 @@ func NewRouter(deps RouterDeps) http.Handler {
 
 		if deps.Pool != nil {
 			authn := middleware.Authenticate(deps.AuthService, deps.Logger)
-			// DEC-07 approved temporary compatibility aliases (/users/* alongside /v1/users/*)
-			r.With(authn).Get("/users/me", handlers.CurrentUserCompat(deps.Pool))
-			r.With(authn).Get("/v1/users/me", handlers.CurrentUserCompat(deps.Pool))
-			// DEC-07 approved deprecated compatibility stub (returns [] for team leader)
-			r.With(authn).Get("/v1/teams/{id}/invitations", handlers.TeamInvitationsCompat(deps.Pool))
+			optAuthn := middleware.OptionalAuthenticate(deps.AuthService, deps.Logger)
+			authz := middleware.NewAuthorizer(deps.Pool, deps.Logger)
+
+			// Phase E: Users (DEC-07 retained /users/* compatibility alongside /v1/users/*)
+			usersHandler := users.NewHandler(deps.Pool)
+			r.Mount("/users", usersHandler.Routes(authn))
+			r.Mount("/v1/users", usersHandler.Routes(authn))
+
+			// Phase E: Clubs
+			r.Mount("/clubs", clubs.NewHandler(deps.Pool).Routes(authn, authz))
+
+			// Phase E: Academics, Policies, Field Definitions, Notifications, Dashboard, Students, Projects
+			acadHandler := academics.NewHandler(deps.Pool)
+			polHandler := policies.NewHandler(deps.Pool)
+			projHandler := projects.NewHandler(deps.Pool)
+			evHandler := events.NewHandler(deps.Pool)
+			evFormsHandler := eventforms.NewHandler(deps.Pool)
+			evResultsHandler := eventresults.NewHandler(deps.Pool)
+			adminHandler := admin.NewHandler(deps.Pool)
+
+			r.Route("/v1", func(v1 chi.Router) {
+				v1.With(authn).Get("/academic-batches", acadHandler.ListBatches)
+				v1.With(authn).Get("/academic-programs", acadHandler.ListPrograms)
+				v1.Mount("/policies", polHandler.PublicRoutes())
+				v1.Mount("/field-definitions", fielddefs.NewHandler(deps.Pool).Routes(authn))
+				v1.Mount("/notifications", notifications.NewHandler(deps.Pool).Routes(authn))
+				v1.With(authn).Get("/dashboard/summary", dashboard.NewHandler(deps.Pool).Summary)
+				v1.Mount("/students", students.NewHandler(deps.Pool).Routes(authn))
+				v1.Mount("/projects", projHandler.Routes(authn, optAuthn))
+
+				v1.Route("/events", func(er chi.Router) {
+					evHandler.Mount(er, authn, optAuthn, authz)
+					evFormsHandler.Mount(er, authn, authz)
+					evResultsHandler.Mount(er, authn, optAuthn, authz)
+				})
+
+				v1.Route("/admin", func(ar chi.Router) {
+					ar.Mount("/policies", polHandler.AdminRoutes(authn, authz))
+					ar.Mount("/projects", projHandler.AdminRoutes(authn, authz))
+					adminHandler.Mount(ar, authn, authz)
+				})
+
+				// DEC-07 approved deprecated compatibility stub (returns [] for team leader)
+				v1.With(authn).Get("/teams/{id}/invitations", handlers.TeamInvitationsCompat(deps.Pool))
+			})
 		}
 	}
 
