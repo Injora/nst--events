@@ -156,6 +156,7 @@ jobs:
         run: |
           ./services/backend/db/generate-schema.sh services/backend/db/schema.sql
           cd services/backend && make sqlc-generate && go build ./...
+          git diff --exit-code -- db/schema.sql internal/database/sqlc/
 
       - name: Upload canonical normalized schema.sql & sqlc output artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -215,7 +216,7 @@ jobs:
           BASELINE_DIR="$(mktemp -d)"
           git worktree add --detach "${BASELINE_DIR}" e05dbebcf0c4665fea50b0699a86b16ead085f4c
           DATABASE_URL="postgresql://postgres:ci_pg_admin_pw@127.0.0.1:5432/nst_events_baseline?schema=public" \
-            pnpm --dir "${BASELINE_DIR}/packages/database" exec prisma migrate deploy --schema="${BASELINE_DIR}/packages/database/prisma/schema.prisma"
+            ./node_modules/.bin/prisma migrate deploy --schema="${BASELINE_DIR}/packages/database/prisma/schema.prisma"
           docker exec nst-ci-postgres psql -U postgres -d nst_events_baseline -c "CREATE EXTENSION IF NOT EXISTS pgtap;"
           docker exec nst-ci-postgres psql -U postgres -d nst_events_baseline -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF; END \$\$;"
           docker exec nst-ci-postgres psql -U postgres -d nst_events_baseline -c "GRANT nst_app TO authenticated; GRANT USAGE ON SCHEMA public TO authenticated; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;"

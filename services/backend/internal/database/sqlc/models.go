@@ -13,11 +13,313 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AssignmentSource string
+
+const (
+	AssignmentSourceINSTITUTIONALEMAILINFERENCE AssignmentSource = "INSTITUTIONAL_EMAIL_INFERENCE"
+	AssignmentSourceADMINOVERRIDE               AssignmentSource = "ADMIN_OVERRIDE"
+)
+
+func (e *AssignmentSource) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = AssignmentSource(s)
+	case string:
+		*e = AssignmentSource(s)
+	default:
+		return fmt.Errorf("unsupported scan type for AssignmentSource: %T", src)
+	}
+	return nil
+}
+
+type NullAssignmentSource struct {
+	AssignmentSource AssignmentSource `json:"AssignmentSource"`
+	Valid            bool             `json:"valid"` // Valid is true if AssignmentSource is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullAssignmentSource) Scan(value interface{}) error {
+	if value == nil {
+		ns.AssignmentSource, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.AssignmentSource.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullAssignmentSource) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.AssignmentSource), nil
+}
+
+type AttendanceMethod string
+
+const (
+	AttendanceMethodQR     AttendanceMethod = "QR"
+	AttendanceMethodMANUAL AttendanceMethod = "MANUAL"
+	AttendanceMethodSYSTEM AttendanceMethod = "SYSTEM"
+)
+
+func (e *AttendanceMethod) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = AttendanceMethod(s)
+	case string:
+		*e = AttendanceMethod(s)
+	default:
+		return fmt.Errorf("unsupported scan type for AttendanceMethod: %T", src)
+	}
+	return nil
+}
+
+type NullAttendanceMethod struct {
+	AttendanceMethod AttendanceMethod `json:"AttendanceMethod"`
+	Valid            bool             `json:"valid"` // Valid is true if AttendanceMethod is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullAttendanceMethod) Scan(value interface{}) error {
+	if value == nil {
+		ns.AttendanceMethod, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.AttendanceMethod.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullAttendanceMethod) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.AttendanceMethod), nil
+}
+
+type AttendanceStatus string
+
+const (
+	AttendanceStatusPRESENT AttendanceStatus = "PRESENT"
+	AttendanceStatusABSENT  AttendanceStatus = "ABSENT"
+	AttendanceStatusEXCUSED AttendanceStatus = "EXCUSED"
+)
+
+func (e *AttendanceStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = AttendanceStatus(s)
+	case string:
+		*e = AttendanceStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for AttendanceStatus: %T", src)
+	}
+	return nil
+}
+
+type NullAttendanceStatus struct {
+	AttendanceStatus AttendanceStatus `json:"AttendanceStatus"`
+	Valid            bool             `json:"valid"` // Valid is true if AttendanceStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullAttendanceStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.AttendanceStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.AttendanceStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullAttendanceStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.AttendanceStatus), nil
+}
+
+type AttendanceType string
+
+const (
+	AttendanceTypeSINGLE       AttendanceType = "SINGLE"
+	AttendanceTypeMULTISESSION AttendanceType = "MULTI_SESSION"
+)
+
+func (e *AttendanceType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = AttendanceType(s)
+	case string:
+		*e = AttendanceType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for AttendanceType: %T", src)
+	}
+	return nil
+}
+
+type NullAttendanceType struct {
+	AttendanceType AttendanceType `json:"AttendanceType"`
+	Valid          bool           `json:"valid"` // Valid is true if AttendanceType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullAttendanceType) Scan(value interface{}) error {
+	if value == nil {
+		ns.AttendanceType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.AttendanceType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullAttendanceType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.AttendanceType), nil
+}
+
+type AwardRecipientType string
+
+const (
+	AwardRecipientTypeINDIVIDUAL AwardRecipientType = "INDIVIDUAL"
+	AwardRecipientTypeTEAM       AwardRecipientType = "TEAM"
+	AwardRecipientTypeEXTERNAL   AwardRecipientType = "EXTERNAL"
+)
+
+func (e *AwardRecipientType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = AwardRecipientType(s)
+	case string:
+		*e = AwardRecipientType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for AwardRecipientType: %T", src)
+	}
+	return nil
+}
+
+type NullAwardRecipientType struct {
+	AwardRecipientType AwardRecipientType `json:"AwardRecipientType"`
+	Valid              bool               `json:"valid"` // Valid is true if AwardRecipientType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullAwardRecipientType) Scan(value interface{}) error {
+	if value == nil {
+		ns.AwardRecipientType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.AwardRecipientType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullAwardRecipientType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.AwardRecipientType), nil
+}
+
+type AwardType string
+
+const (
+	AwardTypeRANKEDPLACEMENT  AwardType = "RANKED_PLACEMENT"
+	AwardTypeSPECIALAWARD     AwardType = "SPECIAL_AWARD"
+	AwardTypeHONORABLEMENTION AwardType = "HONORABLE_MENTION"
+	AwardTypeCUSTOM           AwardType = "CUSTOM"
+)
+
+func (e *AwardType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = AwardType(s)
+	case string:
+		*e = AwardType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for AwardType: %T", src)
+	}
+	return nil
+}
+
+type NullAwardType struct {
+	AwardType AwardType `json:"AwardType"`
+	Valid     bool      `json:"valid"` // Valid is true if AwardType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullAwardType) Scan(value interface{}) error {
+	if value == nil {
+		ns.AwardType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.AwardType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullAwardType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.AwardType), nil
+}
+
+type ClubRole string
+
+const (
+	ClubRoleMEMBER        ClubRole = "MEMBER"
+	ClubRoleCOREMEMBER    ClubRole = "CORE_MEMBER"
+	ClubRoleCLUBADMIN     ClubRole = "CLUB_ADMIN"
+	ClubRoleFACULTYMENTOR ClubRole = "FACULTY_MENTOR"
+)
+
+func (e *ClubRole) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ClubRole(s)
+	case string:
+		*e = ClubRole(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ClubRole: %T", src)
+	}
+	return nil
+}
+
+type NullClubRole struct {
+	ClubRole ClubRole `json:"ClubRole"`
+	Valid    bool     `json:"valid"` // Valid is true if ClubRole is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullClubRole) Scan(value interface{}) error {
+	if value == nil {
+		ns.ClubRole, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ClubRole.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullClubRole) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ClubRole), nil
+}
+
 type ClubStatus string
 
 const (
-	ClubStatusACTIVE   ClubStatus = "ACTIVE"
-	ClubStatusARCHIVED ClubStatus = "ARCHIVED"
+	ClubStatusACTIVE    ClubStatus = "ACTIVE"
+	ClubStatusINACTIVE  ClubStatus = "INACTIVE"
+	ClubStatusDISSOLVED ClubStatus = "DISSOLVED"
 )
 
 func (e *ClubStatus) Scan(src interface{}) error {
@@ -55,13 +357,456 @@ func (ns NullClubStatus) Value() (driver.Value, error) {
 	return string(ns.ClubStatus), nil
 }
 
+type CompetitionResult string
+
+const (
+	CompetitionResultWINNER         CompetitionResult = "WINNER"
+	CompetitionResultRUNNERUP       CompetitionResult = "RUNNER_UP"
+	CompetitionResultSECONDRUNNERUP CompetitionResult = "SECOND_RUNNER_UP"
+	CompetitionResultTOP10          CompetitionResult = "TOP_10"
+	CompetitionResultPARTICIPANT    CompetitionResult = "PARTICIPANT"
+)
+
+func (e *CompetitionResult) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = CompetitionResult(s)
+	case string:
+		*e = CompetitionResult(s)
+	default:
+		return fmt.Errorf("unsupported scan type for CompetitionResult: %T", src)
+	}
+	return nil
+}
+
+type NullCompetitionResult struct {
+	CompetitionResult CompetitionResult `json:"CompetitionResult"`
+	Valid             bool              `json:"valid"` // Valid is true if CompetitionResult is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullCompetitionResult) Scan(value interface{}) error {
+	if value == nil {
+		ns.CompetitionResult, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.CompetitionResult.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullCompetitionResult) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.CompetitionResult), nil
+}
+
+type ContributorStatus string
+
+const (
+	ContributorStatusPENDING  ContributorStatus = "PENDING"
+	ContributorStatusACCEPTED ContributorStatus = "ACCEPTED"
+	ContributorStatusDECLINED ContributorStatus = "DECLINED"
+)
+
+func (e *ContributorStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ContributorStatus(s)
+	case string:
+		*e = ContributorStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ContributorStatus: %T", src)
+	}
+	return nil
+}
+
+type NullContributorStatus struct {
+	ContributorStatus ContributorStatus `json:"ContributorStatus"`
+	Valid             bool              `json:"valid"` // Valid is true if ContributorStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullContributorStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.ContributorStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ContributorStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullContributorStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ContributorStatus), nil
+}
+
+type DirectoryStatus string
+
+const (
+	DirectoryStatusACTIVE  DirectoryStatus = "ACTIVE"
+	DirectoryStatusREVOKED DirectoryStatus = "REVOKED"
+)
+
+func (e *DirectoryStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = DirectoryStatus(s)
+	case string:
+		*e = DirectoryStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for DirectoryStatus: %T", src)
+	}
+	return nil
+}
+
+type NullDirectoryStatus struct {
+	DirectoryStatus DirectoryStatus `json:"DirectoryStatus"`
+	Valid           bool            `json:"valid"` // Valid is true if DirectoryStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullDirectoryStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.DirectoryStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.DirectoryStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullDirectoryStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.DirectoryStatus), nil
+}
+
+type DisputeStatus string
+
+const (
+	DisputeStatusPENDING  DisputeStatus = "PENDING"
+	DisputeStatusAPPROVED DisputeStatus = "APPROVED"
+	DisputeStatusREJECTED DisputeStatus = "REJECTED"
+)
+
+func (e *DisputeStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = DisputeStatus(s)
+	case string:
+		*e = DisputeStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for DisputeStatus: %T", src)
+	}
+	return nil
+}
+
+type NullDisputeStatus struct {
+	DisputeStatus DisputeStatus `json:"DisputeStatus"`
+	Valid         bool          `json:"valid"` // Valid is true if DisputeStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullDisputeStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.DisputeStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.DisputeStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullDisputeStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.DisputeStatus), nil
+}
+
+type EventAudience string
+
+const (
+	EventAudienceALLSTUDENTS     EventAudience = "ALL_STUDENTS"
+	EventAudienceSPECIFICBATCHES EventAudience = "SPECIFIC_BATCHES"
+)
+
+func (e *EventAudience) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = EventAudience(s)
+	case string:
+		*e = EventAudience(s)
+	default:
+		return fmt.Errorf("unsupported scan type for EventAudience: %T", src)
+	}
+	return nil
+}
+
+type NullEventAudience struct {
+	EventAudience EventAudience `json:"EventAudience"`
+	Valid         bool          `json:"valid"` // Valid is true if EventAudience is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullEventAudience) Scan(value interface{}) error {
+	if value == nil {
+		ns.EventAudience, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.EventAudience.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullEventAudience) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.EventAudience), nil
+}
+
+type EventState string
+
+const (
+	EventStateDRAFT           EventState = "DRAFT"
+	EventStatePENDINGAPPROVAL EventState = "PENDING_APPROVAL"
+	EventStatePUBLISHED       EventState = "PUBLISHED"
+	EventStateARCHIVED        EventState = "ARCHIVED"
+	EventStateCANCELLED       EventState = "CANCELLED"
+)
+
+func (e *EventState) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = EventState(s)
+	case string:
+		*e = EventState(s)
+	default:
+		return fmt.Errorf("unsupported scan type for EventState: %T", src)
+	}
+	return nil
+}
+
+type NullEventState struct {
+	EventState EventState `json:"EventState"`
+	Valid      bool       `json:"valid"` // Valid is true if EventState is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullEventState) Scan(value interface{}) error {
+	if value == nil {
+		ns.EventState, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.EventState.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullEventState) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.EventState), nil
+}
+
+type EventType string
+
+const (
+	EventTypeWORKSHOP    EventType = "WORKSHOP"
+	EventTypeSEMINAR     EventType = "SEMINAR"
+	EventTypeCOMPETITION EventType = "COMPETITION"
+	EventTypeMEETUP      EventType = "MEETUP"
+	EventTypeHACKATHON   EventType = "HACKATHON"
+	EventTypeOTHER       EventType = "OTHER"
+	EventTypeCULTURAL    EventType = "CULTURAL"
+	EventTypeSPORTS      EventType = "SPORTS"
+)
+
+func (e *EventType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = EventType(s)
+	case string:
+		*e = EventType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for EventType: %T", src)
+	}
+	return nil
+}
+
+type NullEventType struct {
+	EventType EventType `json:"EventType"`
+	Valid     bool      `json:"valid"` // Valid is true if EventType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullEventType) Scan(value interface{}) error {
+	if value == nil {
+		ns.EventType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.EventType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullEventType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.EventType), nil
+}
+
+type EventVisibility string
+
+const (
+	EventVisibilityPUBLIC     EventVisibility = "PUBLIC"
+	EventVisibilityUNLISTED   EventVisibility = "UNLISTED"
+	EventVisibilityRESTRICTED EventVisibility = "RESTRICTED"
+)
+
+func (e *EventVisibility) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = EventVisibility(s)
+	case string:
+		*e = EventVisibility(s)
+	default:
+		return fmt.Errorf("unsupported scan type for EventVisibility: %T", src)
+	}
+	return nil
+}
+
+type NullEventVisibility struct {
+	EventVisibility EventVisibility `json:"EventVisibility"`
+	Valid           bool            `json:"valid"` // Valid is true if EventVisibility is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullEventVisibility) Scan(value interface{}) error {
+	if value == nil {
+		ns.EventVisibility, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.EventVisibility.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullEventVisibility) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.EventVisibility), nil
+}
+
+type FieldType string
+
+const (
+	FieldTypeTEXT        FieldType = "TEXT"
+	FieldTypeURL         FieldType = "URL"
+	FieldTypeEMAIL       FieldType = "EMAIL"
+	FieldTypeNUMBER      FieldType = "NUMBER"
+	FieldTypePHONE       FieldType = "PHONE"
+	FieldTypeSELECT      FieldType = "SELECT"
+	FieldTypeMULTISELECT FieldType = "MULTI_SELECT"
+	FieldTypeRADIO       FieldType = "RADIO"
+)
+
+func (e *FieldType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = FieldType(s)
+	case string:
+		*e = FieldType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for FieldType: %T", src)
+	}
+	return nil
+}
+
+type NullFieldType struct {
+	FieldType FieldType `json:"FieldType"`
+	Valid     bool      `json:"valid"` // Valid is true if FieldType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullFieldType) Scan(value interface{}) error {
+	if value == nil {
+		ns.FieldType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.FieldType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullFieldType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.FieldType), nil
+}
+
+type FormPurpose string
+
+const (
+	FormPurposeREGISTRATION FormPurpose = "REGISTRATION"
+	FormPurposeSUBMISSION   FormPurpose = "SUBMISSION"
+	FormPurposeFEEDBACK     FormPurpose = "FEEDBACK"
+	FormPurposeCUSTOM       FormPurpose = "CUSTOM"
+)
+
+func (e *FormPurpose) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = FormPurpose(s)
+	case string:
+		*e = FormPurpose(s)
+	default:
+		return fmt.Errorf("unsupported scan type for FormPurpose: %T", src)
+	}
+	return nil
+}
+
+type NullFormPurpose struct {
+	FormPurpose FormPurpose `json:"FormPurpose"`
+	Valid       bool        `json:"valid"` // Valid is true if FormPurpose is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullFormPurpose) Scan(value interface{}) error {
+	if value == nil {
+		ns.FormPurpose, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.FormPurpose.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullFormPurpose) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.FormPurpose), nil
+}
+
 type GlobalRole string
 
 const (
 	GlobalRoleSTUDENT       GlobalRole = "STUDENT"
-	GlobalRoleFACULTYMENTOR GlobalRole = "FACULTY_MENTOR"
 	GlobalRoleFACULTYADMIN  GlobalRole = "FACULTY_ADMIN"
 	GlobalRolePLATFORMADMIN GlobalRole = "PLATFORM_ADMIN"
+	GlobalRoleFACULTYMENTOR GlobalRole = "FACULTY_MENTOR"
 )
 
 func (e *GlobalRole) Scan(src interface{}) error {
@@ -99,16 +844,1632 @@ func (ns NullGlobalRole) Value() (driver.Value, error) {
 	return string(ns.GlobalRole), nil
 }
 
+type HandoverStatus string
+
+const (
+	HandoverStatusPENDING  HandoverStatus = "PENDING"
+	HandoverStatusAPPROVED HandoverStatus = "APPROVED"
+	HandoverStatusREJECTED HandoverStatus = "REJECTED"
+)
+
+func (e *HandoverStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = HandoverStatus(s)
+	case string:
+		*e = HandoverStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for HandoverStatus: %T", src)
+	}
+	return nil
+}
+
+type NullHandoverStatus struct {
+	HandoverStatus HandoverStatus `json:"HandoverStatus"`
+	Valid          bool           `json:"valid"` // Valid is true if HandoverStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullHandoverStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.HandoverStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.HandoverStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullHandoverStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.HandoverStatus), nil
+}
+
+type ModerationActionType string
+
+const (
+	ModerationActionTypeHIDE            ModerationActionType = "HIDE"
+	ModerationActionTypeRESTORE         ModerationActionType = "RESTORE"
+	ModerationActionTypeREMOVE          ModerationActionType = "REMOVE"
+	ModerationActionTypeINVALIDATELIKES ModerationActionType = "INVALIDATE_LIKES"
+	ModerationActionTypeUPDATEMETADATA  ModerationActionType = "UPDATE_METADATA"
+)
+
+func (e *ModerationActionType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ModerationActionType(s)
+	case string:
+		*e = ModerationActionType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ModerationActionType: %T", src)
+	}
+	return nil
+}
+
+type NullModerationActionType struct {
+	ModerationActionType ModerationActionType `json:"ModerationActionType"`
+	Valid                bool                 `json:"valid"` // Valid is true if ModerationActionType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullModerationActionType) Scan(value interface{}) error {
+	if value == nil {
+		ns.ModerationActionType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ModerationActionType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullModerationActionType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ModerationActionType), nil
+}
+
+type NotificationJobStatus string
+
+const (
+	NotificationJobStatusPENDING            NotificationJobStatus = "PENDING"
+	NotificationJobStatusPROCESSING         NotificationJobStatus = "PROCESSING"
+	NotificationJobStatusWAITINGFORRECEIPTS NotificationJobStatus = "WAITING_FOR_RECEIPTS"
+	NotificationJobStatusCOMPLETED          NotificationJobStatus = "COMPLETED"
+	NotificationJobStatusRETRYPENDING       NotificationJobStatus = "RETRY_PENDING"
+	NotificationJobStatusFAILED             NotificationJobStatus = "FAILED"
+	NotificationJobStatusDEADLETTER         NotificationJobStatus = "DEAD_LETTER"
+	NotificationJobStatusARCHIVED           NotificationJobStatus = "ARCHIVED"
+)
+
+func (e *NotificationJobStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = NotificationJobStatus(s)
+	case string:
+		*e = NotificationJobStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for NotificationJobStatus: %T", src)
+	}
+	return nil
+}
+
+type NullNotificationJobStatus struct {
+	NotificationJobStatus NotificationJobStatus `json:"NotificationJobStatus"`
+	Valid                 bool                  `json:"valid"` // Valid is true if NotificationJobStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullNotificationJobStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.NotificationJobStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.NotificationJobStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullNotificationJobStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.NotificationJobStatus), nil
+}
+
+type ParticipationRole string
+
+const (
+	ParticipationRoleATTENDEE  ParticipationRole = "ATTENDEE"
+	ParticipationRoleVOLUNTEER ParticipationRole = "VOLUNTEER"
+	ParticipationRoleORGANIZER ParticipationRole = "ORGANIZER"
+	ParticipationRoleSPEAKER   ParticipationRole = "SPEAKER"
+	ParticipationRoleMENTOR    ParticipationRole = "MENTOR"
+)
+
+func (e *ParticipationRole) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ParticipationRole(s)
+	case string:
+		*e = ParticipationRole(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ParticipationRole: %T", src)
+	}
+	return nil
+}
+
+type NullParticipationRole struct {
+	ParticipationRole ParticipationRole `json:"ParticipationRole"`
+	Valid             bool              `json:"valid"` // Valid is true if ParticipationRole is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullParticipationRole) Scan(value interface{}) error {
+	if value == nil {
+		ns.ParticipationRole, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ParticipationRole.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullParticipationRole) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ParticipationRole), nil
+}
+
+type ProfileItemType string
+
+const (
+	ProfileItemTypePROJECT     ProfileItemType = "PROJECT"
+	ProfileItemTypeACHIEVEMENT ProfileItemType = "ACHIEVEMENT"
+	ProfileItemTypeCLUB        ProfileItemType = "CLUB"
+	ProfileItemTypeLINK        ProfileItemType = "LINK"
+)
+
+func (e *ProfileItemType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ProfileItemType(s)
+	case string:
+		*e = ProfileItemType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ProfileItemType: %T", src)
+	}
+	return nil
+}
+
+type NullProfileItemType struct {
+	ProfileItemType ProfileItemType `json:"ProfileItemType"`
+	Valid           bool            `json:"valid"` // Valid is true if ProfileItemType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullProfileItemType) Scan(value interface{}) error {
+	if value == nil {
+		ns.ProfileItemType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ProfileItemType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullProfileItemType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ProfileItemType), nil
+}
+
+type ProjectLinkType string
+
+const (
+	ProjectLinkTypeDEMO          ProjectLinkType = "DEMO"
+	ProjectLinkTypeREPOSITORY    ProjectLinkType = "REPOSITORY"
+	ProjectLinkTypeVIDEO         ProjectLinkType = "VIDEO"
+	ProjectLinkTypeDOCUMENTATION ProjectLinkType = "DOCUMENTATION"
+	ProjectLinkTypeOTHER         ProjectLinkType = "OTHER"
+)
+
+func (e *ProjectLinkType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ProjectLinkType(s)
+	case string:
+		*e = ProjectLinkType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ProjectLinkType: %T", src)
+	}
+	return nil
+}
+
+type NullProjectLinkType struct {
+	ProjectLinkType ProjectLinkType `json:"ProjectLinkType"`
+	Valid           bool            `json:"valid"` // Valid is true if ProjectLinkType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullProjectLinkType) Scan(value interface{}) error {
+	if value == nil {
+		ns.ProjectLinkType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ProjectLinkType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullProjectLinkType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ProjectLinkType), nil
+}
+
+type ProjectStatus string
+
+const (
+	ProjectStatusIDEA       ProjectStatus = "IDEA"
+	ProjectStatusINPROGRESS ProjectStatus = "IN_PROGRESS"
+	ProjectStatusPROTOTYPE  ProjectStatus = "PROTOTYPE"
+	ProjectStatusLIVE       ProjectStatus = "LIVE"
+	ProjectStatusCOMPLETED  ProjectStatus = "COMPLETED"
+	ProjectStatusARCHIVED   ProjectStatus = "ARCHIVED"
+)
+
+func (e *ProjectStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ProjectStatus(s)
+	case string:
+		*e = ProjectStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ProjectStatus: %T", src)
+	}
+	return nil
+}
+
+type NullProjectStatus struct {
+	ProjectStatus ProjectStatus `json:"ProjectStatus"`
+	Valid         bool          `json:"valid"` // Valid is true if ProjectStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullProjectStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.ProjectStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ProjectStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullProjectStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ProjectStatus), nil
+}
+
+type ProjectType string
+
+const (
+	ProjectTypePERSONAL   ProjectType = "PERSONAL"
+	ProjectTypeCOURSEWORK ProjectType = "COURSEWORK"
+	ProjectTypeHACKATHON  ProjectType = "HACKATHON"
+	ProjectTypeOPENSOURCE ProjectType = "OPEN_SOURCE"
+	ProjectTypeRESEARCH   ProjectType = "RESEARCH"
+	ProjectTypeHARDWARE   ProjectType = "HARDWARE"
+	ProjectTypeDESIGN     ProjectType = "DESIGN"
+	ProjectTypeCASESTUDY  ProjectType = "CASE_STUDY"
+)
+
+func (e *ProjectType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ProjectType(s)
+	case string:
+		*e = ProjectType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ProjectType: %T", src)
+	}
+	return nil
+}
+
+type NullProjectType struct {
+	ProjectType ProjectType `json:"ProjectType"`
+	Valid       bool        `json:"valid"` // Valid is true if ProjectType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullProjectType) Scan(value interface{}) error {
+	if value == nil {
+		ns.ProjectType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ProjectType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullProjectType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ProjectType), nil
+}
+
+type ProjectVisibility string
+
+const (
+	ProjectVisibilityDRAFT       ProjectVisibility = "DRAFT"
+	ProjectVisibilityPUBLISHED   ProjectVisibility = "PUBLISHED"
+	ProjectVisibilityUNPUBLISHED ProjectVisibility = "UNPUBLISHED"
+	ProjectVisibilityREMOVED     ProjectVisibility = "REMOVED"
+)
+
+func (e *ProjectVisibility) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ProjectVisibility(s)
+	case string:
+		*e = ProjectVisibility(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ProjectVisibility: %T", src)
+	}
+	return nil
+}
+
+type NullProjectVisibility struct {
+	ProjectVisibility ProjectVisibility `json:"ProjectVisibility"`
+	Valid             bool              `json:"valid"` // Valid is true if ProjectVisibility is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullProjectVisibility) Scan(value interface{}) error {
+	if value == nil {
+		ns.ProjectVisibility, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ProjectVisibility.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullProjectVisibility) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ProjectVisibility), nil
+}
+
+type RegistrationMode string
+
+const (
+	RegistrationModeREQUIRED    RegistrationMode = "REQUIRED"
+	RegistrationModeNOTREQUIRED RegistrationMode = "NOT_REQUIRED"
+)
+
+func (e *RegistrationMode) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = RegistrationMode(s)
+	case string:
+		*e = RegistrationMode(s)
+	default:
+		return fmt.Errorf("unsupported scan type for RegistrationMode: %T", src)
+	}
+	return nil
+}
+
+type NullRegistrationMode struct {
+	RegistrationMode RegistrationMode `json:"RegistrationMode"`
+	Valid            bool             `json:"valid"` // Valid is true if RegistrationMode is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullRegistrationMode) Scan(value interface{}) error {
+	if value == nil {
+		ns.RegistrationMode, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.RegistrationMode.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullRegistrationMode) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.RegistrationMode), nil
+}
+
+type RegistrationStatus string
+
+const (
+	RegistrationStatusREGISTERED RegistrationStatus = "REGISTERED"
+	RegistrationStatusWAITLISTED RegistrationStatus = "WAITLISTED"
+	RegistrationStatusCANCELLED  RegistrationStatus = "CANCELLED"
+)
+
+func (e *RegistrationStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = RegistrationStatus(s)
+	case string:
+		*e = RegistrationStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for RegistrationStatus: %T", src)
+	}
+	return nil
+}
+
+type NullRegistrationStatus struct {
+	RegistrationStatus RegistrationStatus `json:"RegistrationStatus"`
+	Valid              bool               `json:"valid"` // Valid is true if RegistrationStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullRegistrationStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.RegistrationStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.RegistrationStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullRegistrationStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.RegistrationStatus), nil
+}
+
+type RegistrationType string
+
+const (
+	RegistrationTypeINDIVIDUAL RegistrationType = "INDIVIDUAL"
+	RegistrationTypeTEAM       RegistrationType = "TEAM"
+)
+
+func (e *RegistrationType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = RegistrationType(s)
+	case string:
+		*e = RegistrationType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for RegistrationType: %T", src)
+	}
+	return nil
+}
+
+type NullRegistrationType struct {
+	RegistrationType RegistrationType `json:"RegistrationType"`
+	Valid            bool             `json:"valid"` // Valid is true if RegistrationType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullRegistrationType) Scan(value interface{}) error {
+	if value == nil {
+		ns.RegistrationType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.RegistrationType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullRegistrationType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.RegistrationType), nil
+}
+
+type ReportReason string
+
+const (
+	ReportReasonPLAGIARISM       ReportReason = "PLAGIARISM"
+	ReportReasonSPAM             ReportReason = "SPAM"
+	ReportReasonABUSIVE          ReportReason = "ABUSIVE"
+	ReportReasonVOTEMANIPULATION ReportReason = "VOTE_MANIPULATION"
+	ReportReasonMALICIOUSLINKS   ReportReason = "MALICIOUS_LINKS"
+	ReportReasonIPPRIVACY        ReportReason = "IP_PRIVACY"
+	ReportReasonOTHER            ReportReason = "OTHER"
+)
+
+func (e *ReportReason) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ReportReason(s)
+	case string:
+		*e = ReportReason(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ReportReason: %T", src)
+	}
+	return nil
+}
+
+type NullReportReason struct {
+	ReportReason ReportReason `json:"ReportReason"`
+	Valid        bool         `json:"valid"` // Valid is true if ReportReason is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullReportReason) Scan(value interface{}) error {
+	if value == nil {
+		ns.ReportReason, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ReportReason.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullReportReason) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ReportReason), nil
+}
+
+type ReportStatus string
+
+const (
+	ReportStatusPENDING   ReportStatus = "PENDING"
+	ReportStatusREVIEWED  ReportStatus = "REVIEWED"
+	ReportStatusRESOLVED  ReportStatus = "RESOLVED"
+	ReportStatusDISMISSED ReportStatus = "DISMISSED"
+)
+
+func (e *ReportStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ReportStatus(s)
+	case string:
+		*e = ReportStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ReportStatus: %T", src)
+	}
+	return nil
+}
+
+type NullReportStatus struct {
+	ReportStatus ReportStatus `json:"ReportStatus"`
+	Valid        bool         `json:"valid"` // Valid is true if ReportStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullReportStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.ReportStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ReportStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullReportStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ReportStatus), nil
+}
+
+type ResultLifecycleState string
+
+const (
+	ResultLifecycleStateNOTCONFIGURED ResultLifecycleState = "NOT_CONFIGURED"
+	ResultLifecycleStateDRAFT         ResultLifecycleState = "DRAFT"
+	ResultLifecycleStatePUBLISHED     ResultLifecycleState = "PUBLISHED"
+	ResultLifecycleStateWITHDRAWN     ResultLifecycleState = "WITHDRAWN"
+)
+
+func (e *ResultLifecycleState) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ResultLifecycleState(s)
+	case string:
+		*e = ResultLifecycleState(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ResultLifecycleState: %T", src)
+	}
+	return nil
+}
+
+type NullResultLifecycleState struct {
+	ResultLifecycleState ResultLifecycleState `json:"ResultLifecycleState"`
+	Valid                bool                 `json:"valid"` // Valid is true if ResultLifecycleState is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullResultLifecycleState) Scan(value interface{}) error {
+	if value == nil {
+		ns.ResultLifecycleState, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ResultLifecycleState.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullResultLifecycleState) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ResultLifecycleState), nil
+}
+
+type ResultNotificationStatus string
+
+const (
+	ResultNotificationStatusPENDING    ResultNotificationStatus = "PENDING"
+	ResultNotificationStatusDELIVERED  ResultNotificationStatus = "DELIVERED"
+	ResultNotificationStatusFAILED     ResultNotificationStatus = "FAILED"
+	ResultNotificationStatusDEADLETTER ResultNotificationStatus = "DEAD_LETTER"
+)
+
+func (e *ResultNotificationStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ResultNotificationStatus(s)
+	case string:
+		*e = ResultNotificationStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ResultNotificationStatus: %T", src)
+	}
+	return nil
+}
+
+type NullResultNotificationStatus struct {
+	ResultNotificationStatus ResultNotificationStatus `json:"ResultNotificationStatus"`
+	Valid                    bool                     `json:"valid"` // Valid is true if ResultNotificationStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullResultNotificationStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.ResultNotificationStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ResultNotificationStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullResultNotificationStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ResultNotificationStatus), nil
+}
+
+type ResultNotificationType string
+
+const (
+	ResultNotificationTypeWINNERNOTIFICATION     ResultNotificationType = "WINNER_NOTIFICATION"
+	ResultNotificationTypeCORRECTIONNOTIFICATION ResultNotificationType = "CORRECTION_NOTIFICATION"
+	ResultNotificationTypeEVENTANNOUNCEMENT      ResultNotificationType = "EVENT_ANNOUNCEMENT"
+)
+
+func (e *ResultNotificationType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ResultNotificationType(s)
+	case string:
+		*e = ResultNotificationType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ResultNotificationType: %T", src)
+	}
+	return nil
+}
+
+type NullResultNotificationType struct {
+	ResultNotificationType ResultNotificationType `json:"ResultNotificationType"`
+	Valid                  bool                   `json:"valid"` // Valid is true if ResultNotificationType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullResultNotificationType) Scan(value interface{}) error {
+	if value == nil {
+		ns.ResultNotificationType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ResultNotificationType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullResultNotificationType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ResultNotificationType), nil
+}
+
+type ResultReportStatus string
+
+const (
+	ResultReportStatusPENDING   ResultReportStatus = "PENDING"
+	ResultReportStatusREVIEWED  ResultReportStatus = "REVIEWED"
+	ResultReportStatusRESOLVED  ResultReportStatus = "RESOLVED"
+	ResultReportStatusDISMISSED ResultReportStatus = "DISMISSED"
+)
+
+func (e *ResultReportStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ResultReportStatus(s)
+	case string:
+		*e = ResultReportStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ResultReportStatus: %T", src)
+	}
+	return nil
+}
+
+type NullResultReportStatus struct {
+	ResultReportStatus ResultReportStatus `json:"ResultReportStatus"`
+	Valid              bool               `json:"valid"` // Valid is true if ResultReportStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullResultReportStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.ResultReportStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ResultReportStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullResultReportStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ResultReportStatus), nil
+}
+
+type ResultRevisionStatus string
+
+const (
+	ResultRevisionStatusDRAFT      ResultRevisionStatus = "DRAFT"
+	ResultRevisionStatusPUBLISHED  ResultRevisionStatus = "PUBLISHED"
+	ResultRevisionStatusSUPERSEDED ResultRevisionStatus = "SUPERSEDED"
+	ResultRevisionStatusWITHDRAWN  ResultRevisionStatus = "WITHDRAWN"
+)
+
+func (e *ResultRevisionStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ResultRevisionStatus(s)
+	case string:
+		*e = ResultRevisionStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ResultRevisionStatus: %T", src)
+	}
+	return nil
+}
+
+type NullResultRevisionStatus struct {
+	ResultRevisionStatus ResultRevisionStatus `json:"ResultRevisionStatus"`
+	Valid                bool                 `json:"valid"` // Valid is true if ResultRevisionStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullResultRevisionStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.ResultRevisionStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ResultRevisionStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullResultRevisionStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ResultRevisionStatus), nil
+}
+
+type TeamStatus string
+
+const (
+	TeamStatusFORMING    TeamStatus = "FORMING"
+	TeamStatusREGISTERED TeamStatus = "REGISTERED"
+	TeamStatusWAITLISTED TeamStatus = "WAITLISTED"
+	TeamStatusCANCELLED  TeamStatus = "CANCELLED"
+)
+
+func (e *TeamStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = TeamStatus(s)
+	case string:
+		*e = TeamStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for TeamStatus: %T", src)
+	}
+	return nil
+}
+
+type NullTeamStatus struct {
+	TeamStatus TeamStatus `json:"TeamStatus"`
+	Valid      bool       `json:"valid"` // Valid is true if TeamStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullTeamStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.TeamStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.TeamStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullTeamStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.TeamStatus), nil
+}
+
+type TieRankingType string
+
+const (
+	TieRankingTypeCOMPETITION TieRankingType = "COMPETITION"
+	TieRankingTypeDENSE       TieRankingType = "DENSE"
+)
+
+func (e *TieRankingType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = TieRankingType(s)
+	case string:
+		*e = TieRankingType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for TieRankingType: %T", src)
+	}
+	return nil
+}
+
+type NullTieRankingType struct {
+	TieRankingType TieRankingType `json:"TieRankingType"`
+	Valid          bool           `json:"valid"` // Valid is true if TieRankingType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullTieRankingType) Scan(value interface{}) error {
+	if value == nil {
+		ns.TieRankingType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.TieRankingType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullTieRankingType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.TieRankingType), nil
+}
+
+type AcademicBatch struct {
+	ID             uuid.UUID          `json:"id"`
+	ProgramID      uuid.UUID          `json:"program_id"`
+	AdmissionYear  int32              `json:"admission_year"`
+	GraduationYear int32              `json:"graduation_year"`
+	CreatedAt      time.Time          `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type AcademicProgram struct {
+	ID        uuid.UUID          `json:"id"`
+	Name      string             `json:"name"`
+	Code      string             `json:"code"`
+	CreatedAt time.Time          `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+type Announcement struct {
+	ID        uuid.UUID   `json:"id"`
+	ClubID    pgtype.UUID `json:"club_id"`
+	Title     string      `json:"title"`
+	Content   string      `json:"content"`
+	CreatedBy uuid.UUID   `json:"created_by"`
+	CreatedAt time.Time   `json:"created_at"`
+}
+
+type AttendanceAttempt struct {
+	ID             uuid.UUID     `json:"id"`
+	SessionID      uuid.UUID     `json:"session_id"`
+	UserID         uuid.UUID     `json:"user_id"`
+	AttemptedAt    time.Time     `json:"attempted_at"`
+	IsSuccess      bool          `json:"is_success"`
+	FailureReason  pgtype.Text   `json:"failure_reason"`
+	Latitude       pgtype.Float8 `json:"latitude"`
+	Longitude      pgtype.Float8 `json:"longitude"`
+	DistanceMeters pgtype.Float8 `json:"distance_meters"`
+	GpsAccuracy    pgtype.Float8 `json:"gps_accuracy"`
+	DeviceID       pgtype.Text   `json:"device_id"`
+	DeviceOs       pgtype.Text   `json:"device_os"`
+	AppVersion     pgtype.Text   `json:"app_version"`
+	IsOfflineSync  bool          `json:"is_offline_sync"`
+}
+
+type AttendanceDispute struct {
+	ID                     uuid.UUID          `json:"id"`
+	AttendanceRecordID     pgtype.UUID        `json:"attendance_record_id"`
+	SessionID              uuid.UUID          `json:"session_id"`
+	EventID                uuid.UUID          `json:"event_id"`
+	UserID                 uuid.UUID          `json:"user_id"`
+	Reason                 string             `json:"reason"`
+	EvidenceUrls           []string           `json:"evidence_urls"`
+	Status                 DisputeStatus      `json:"status"`
+	DisputeWindowExpiresAt time.Time          `json:"dispute_window_expires_at"`
+	SubmittedAt            time.Time          `json:"submitted_at"`
+	ReviewedAt             pgtype.Timestamptz `json:"reviewed_at"`
+	ReviewedBy             pgtype.UUID        `json:"reviewed_by"`
+	ReviewNotes            pgtype.Text        `json:"review_notes"`
+	CreatedAt              time.Time          `json:"created_at"`
+}
+
+type AttendanceRecord struct {
+	ID            uuid.UUID        `json:"id"`
+	SessionID     uuid.UUID        `json:"session_id"`
+	UserID        uuid.UUID        `json:"user_id"`
+	MarkedBy      pgtype.UUID      `json:"marked_by"`
+	MarkedAt      time.Time        `json:"marked_at"`
+	Method        AttendanceMethod `json:"method"`
+	Status        AttendanceStatus `json:"status"`
+	AuditMetadata []byte           `json:"audit_metadata"`
+}
+
+type AttendanceSession struct {
+	ID               uuid.UUID          `json:"id"`
+	EventID          uuid.UUID          `json:"event_id"`
+	Title            string             `json:"title"`
+	StartTime        time.Time          `json:"start_time"`
+	EndTime          time.Time          `json:"end_time"`
+	OpenAt           time.Time          `json:"open_at"`
+	CloseAt          time.Time          `json:"close_at"`
+	GeofenceRadius   float64            `json:"geofence_radius"`
+	CreatedAt        time.Time          `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt        pgtype.Timestamptz `json:"deleted_at"`
+	QrSecret         string             `json:"qr_secret"`
+	CreatedBy        uuid.UUID          `json:"created_by"`
+	VenueLatitude    pgtype.Float8      `json:"venue_latitude"`
+	VenueLongitude   pgtype.Float8      `json:"venue_longitude"`
+	LocationAccuracy pgtype.Float8      `json:"location_accuracy"`
+}
+
+type AuditLog struct {
+	ID            int64       `json:"id"`
+	ActorID       pgtype.UUID `json:"actor_id"`
+	Action        string      `json:"action"`
+	EntityType    string      `json:"entity_type"`
+	EntityID      pgtype.UUID `json:"entity_id"`
+	PreviousState []byte      `json:"previous_state"`
+	NewState      []byte      `json:"new_state"`
+	IpAddress     pgtype.Text `json:"ip_address"`
+	CreatedAt     time.Time   `json:"created_at"`
+}
+
+type AuthEvent struct {
+	ID              uuid.UUID   `json:"id"`
+	UserID          pgtype.UUID `json:"user_id"`
+	EventType       string      `json:"event_type"`
+	Platform        string      `json:"platform"`
+	AppVersion      pgtype.Text `json:"app_version"`
+	UserAgentFamily pgtype.Text `json:"user_agent_family"`
+	DeviceClass     pgtype.Text `json:"device_class"`
+	IpHash          string      `json:"ip_hash"`
+	RawIp           pgtype.Text `json:"raw_ip"`
+	NetworkClass    string      `json:"network_class"`
+	FailureReason   pgtype.Text `json:"failure_reason"`
+	CreatedAt       time.Time   `json:"created_at"`
+}
+
+type AuthorizedStudent struct {
+	ID              uuid.UUID          `json:"id"`
+	NormalizedEmail string             `json:"normalized_email"`
+	Status          DirectoryStatus    `json:"status"`
+	CreatedAt       time.Time          `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	CreatedBy       pgtype.UUID        `json:"created_by"`
+	UpdatedBy       pgtype.UUID        `json:"updated_by"`
+}
+
+type AwardProjectLink struct {
+	ID                   uuid.UUID   `json:"id"`
+	AwardID              uuid.UUID   `json:"award_id"`
+	ProjectID            pgtype.UUID `json:"project_id"`
+	ExternalProjectUrl   pgtype.Text `json:"external_project_url"`
+	ProjectTitleSnapshot pgtype.Text `json:"project_title_snapshot"`
+	CreatedAt            time.Time   `json:"created_at"`
+}
+
+type AwardRecipient struct {
+	ID                    uuid.UUID          `json:"id"`
+	AwardID               uuid.UUID          `json:"award_id"`
+	RecipientType         AwardRecipientType `json:"recipient_type"`
+	UserID                pgtype.UUID        `json:"user_id"`
+	RegistrationID        pgtype.UUID        `json:"registration_id"`
+	TeamID                pgtype.UUID        `json:"team_id"`
+	ExternalName          pgtype.Text        `json:"external_name"`
+	ExternalDetails       pgtype.Text        `json:"external_details"`
+	IsAuthorizedException bool               `json:"is_authorized_exception"`
+	ExceptionReason       pgtype.Text        `json:"exception_reason"`
+	ExceptionAuthorizedBy pgtype.UUID        `json:"exception_authorized_by"`
+	CreatedAt             time.Time          `json:"created_at"`
+}
+
+type AwardRecipientMember struct {
+	ID                    uuid.UUID   `json:"id"`
+	RecipientID           uuid.UUID   `json:"recipient_id"`
+	UserID                pgtype.UUID `json:"user_id"`
+	RegistrationID        pgtype.UUID `json:"registration_id"`
+	DisplayNameSnapshot   string      `json:"display_name_snapshot"`
+	AvatarUrlSnapshot     pgtype.Text `json:"avatar_url_snapshot"`
+	RollNumberSnapshot    pgtype.Text `json:"roll_number_snapshot"`
+	TeamRoleSnapshot      pgtype.Text `json:"team_role_snapshot"`
+	IsAuthorizedException bool        `json:"is_authorized_exception"`
+	ExceptionReason       pgtype.Text `json:"exception_reason"`
+	CreatedAt             time.Time   `json:"created_at"`
+}
+
 type Club struct {
 	ID          uuid.UUID          `json:"id"`
 	Name        string             `json:"name"`
 	Description pgtype.Text        `json:"description"`
-	LogoUrl     pgtype.Text        `json:"logo_url"`
 	BannerUrl   pgtype.Text        `json:"banner_url"`
 	Status      ClubStatus         `json:"status"`
 	CreatedAt   time.Time          `json:"created_at"`
-	UpdatedAt   time.Time          `json:"updated_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 	DeletedAt   pgtype.Timestamptz `json:"deleted_at"`
+}
+
+type ClubMembership struct {
+	ID        uuid.UUID          `json:"id"`
+	UserID    uuid.UUID          `json:"user_id"`
+	ClubID    uuid.UUID          `json:"club_id"`
+	Role      ClubRole           `json:"role"`
+	JoinedAt  time.Time          `json:"joined_at"`
+	CreatedAt time.Time          `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt pgtype.Timestamptz `json:"deleted_at"`
+}
+
+type Event struct {
+	ID                    uuid.UUID           `json:"id"`
+	Title                 string              `json:"title"`
+	Description           pgtype.Text         `json:"description"`
+	StartTime             time.Time           `json:"start_time"`
+	EndTime               time.Time           `json:"end_time"`
+	LocationName          pgtype.Text         `json:"location_name"`
+	LocationGeofence      interface{}         `json:"location_geofence"`
+	EventType             EventType           `json:"event_type"`
+	State                 EventState          `json:"state"`
+	Visibility            NullEventVisibility `json:"visibility"`
+	RegistrationType      RegistrationType    `json:"registration_type"`
+	AttendanceType        AttendanceType      `json:"attendance_type"`
+	IsLocked              bool                `json:"is_locked"`
+	MaxCapacity           pgtype.Int4         `json:"max_capacity"`
+	RegistrationCount     int32               `json:"registration_count"`
+	Metadata              []byte              `json:"metadata"`
+	CreatedBy             uuid.UUID           `json:"created_by"`
+	CreatedAt             time.Time           `json:"created_at"`
+	UpdatedAt             pgtype.Timestamptz  `json:"updated_at"`
+	DeletedAt             pgtype.Timestamptz  `json:"deleted_at"`
+	SearchVector          interface{}         `json:"search_vector"`
+	Audience              EventAudience       `json:"audience"`
+	RegistrationStartTime pgtype.Timestamptz  `json:"registration_start_time"`
+	RegistrationEndTime   pgtype.Timestamptz  `json:"registration_end_time"`
+	MaxParticipants       pgtype.Int4         `json:"max_participants"`
+	Slug                  pgtype.Text         `json:"slug"`
+	RegistrationMode      RegistrationMode    `json:"registration_mode"`
+}
+
+type EventAudienceBatch struct {
+	ID        uuid.UUID `json:"id"`
+	EventID   uuid.UUID `json:"event_id"`
+	BatchID   uuid.UUID `json:"batch_id"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type EventAward struct {
+	ID             uuid.UUID          `json:"id"`
+	RevisionID     uuid.UUID          `json:"revision_id"`
+	Title          string             `json:"title"`
+	AwardType      AwardType          `json:"award_type"`
+	Placement      pgtype.Int4        `json:"placement"`
+	Description    pgtype.Text        `json:"description"`
+	PrizeDetails   pgtype.Text        `json:"prize_details"`
+	DisplayOrder   int32              `json:"display_order"`
+	IsTied         bool               `json:"is_tied"`
+	TieRankingType NullTieRankingType `json:"tie_ranking_type"`
+	CreatedAt      time.Time          `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type EventClub struct {
+	EventID   uuid.UUID `json:"event_id"`
+	ClubID    uuid.UUID `json:"club_id"`
+	IsPrimary bool      `json:"is_primary"`
+}
+
+type EventForm struct {
+	ID          uuid.UUID          `json:"id"`
+	EventID     uuid.UUID          `json:"event_id"`
+	Purpose     FormPurpose        `json:"purpose"`
+	Title       string             `json:"title"`
+	ReleaseAt   pgtype.Timestamptz `json:"release_at"`
+	CloseAt     pgtype.Timestamptz `json:"close_at"`
+	NotifiedAt  pgtype.Timestamptz `json:"notified_at"`
+	CreatedAt   time.Time          `json:"created_at"`
+	PublishedAt pgtype.Timestamptz `json:"published_at"`
+}
+
+type EventFormField struct {
+	ID                uuid.UUID   `json:"id"`
+	EventID           uuid.UUID   `json:"event_id"`
+	FieldDefinitionID uuid.UUID   `json:"field_definition_id"`
+	IsRequired        bool        `json:"is_required"`
+	Order             int32       `json:"order"`
+	FormID            pgtype.UUID `json:"form_id"`
+}
+
+type EventRegistration struct {
+	ID                       uuid.UUID          `json:"id"`
+	EventID                  uuid.UUID          `json:"event_id"`
+	UserID                   uuid.UUID          `json:"user_id"`
+	TeamID                   pgtype.UUID        `json:"team_id"`
+	RegistrationStatus       RegistrationStatus `json:"registration_status"`
+	ParticipationRole        ParticipationRole  `json:"participation_role"`
+	RegisteredAt             time.Time          `json:"registered_at"`
+	DeletedAt                pgtype.Timestamptz `json:"deleted_at"`
+	EligibilityScopeSnapshot NullEventAudience  `json:"eligibility_scope_snapshot"`
+	AcademicBatchIDSnapshot  pgtype.UUID        `json:"academic_batch_id_snapshot"`
+}
+
+type EventRegistrationResponse struct {
+	ID                  uuid.UUID   `json:"id"`
+	EventRegistrationID uuid.UUID   `json:"event_registration_id"`
+	FieldDefinitionID   uuid.UUID   `json:"field_definition_id"`
+	Value               string      `json:"value"`
+	CreatedAt           time.Time   `json:"created_at"`
+	FormID              pgtype.UUID `json:"form_id"`
+}
+
+type EventResult struct {
+	ID         uuid.UUID         `json:"id"`
+	EventID    uuid.UUID         `json:"event_id"`
+	UserID     uuid.UUID         `json:"user_id"`
+	ResultType CompetitionResult `json:"result_type"`
+	CreatedBy  uuid.UUID         `json:"created_by"`
+	CreatedAt  time.Time         `json:"created_at"`
+}
+
+type EventResultRevision struct {
+	ID               uuid.UUID            `json:"id"`
+	ResultSetID      uuid.UUID            `json:"result_set_id"`
+	RevisionNumber   int32                `json:"revision_number"`
+	Status           ResultRevisionStatus `json:"status"`
+	Version          int32                `json:"version"`
+	CreatedBy        uuid.UUID            `json:"created_by"`
+	PublishedAt      pgtype.Timestamptz   `json:"published_at"`
+	PublishedBy      pgtype.UUID          `json:"published_by"`
+	CorrectionReason pgtype.Text          `json:"correction_reason"`
+	WithdrawnAt      pgtype.Timestamptz   `json:"withdrawn_at"`
+	WithdrawnBy      pgtype.UUID          `json:"withdrawn_by"`
+	WithdrawalReason pgtype.Text          `json:"withdrawal_reason"`
+	RestoredAt       pgtype.Timestamptz   `json:"restored_at"`
+	RestoredBy       pgtype.UUID          `json:"restored_by"`
+	CreatedAt        time.Time            `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz   `json:"updated_at"`
+}
+
+type EventResultSet struct {
+	ID                        uuid.UUID            `json:"id"`
+	EventID                   uuid.UUID            `json:"event_id"`
+	Status                    ResultLifecycleState `json:"status"`
+	CurrentDraftRevisionID    pgtype.UUID          `json:"current_draft_revision_id"`
+	ActivePublishedRevisionID pgtype.UUID          `json:"active_published_revision_id"`
+	CreatedAt                 time.Time            `json:"created_at"`
+	UpdatedAt                 pgtype.Timestamptz   `json:"updated_at"`
+}
+
+type EventSlugHistory struct {
+	ID        uuid.UUID `json:"id"`
+	EventID   uuid.UUID `json:"event_id"`
+	Slug      string    `json:"slug"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type FieldDefinition struct {
+	ID              uuid.UUID   `json:"id"`
+	Key             string      `json:"key"`
+	Label           string      `json:"label"`
+	FieldType       FieldType   `json:"field_type"`
+	Options         []byte      `json:"options"`
+	IsReusable      bool        `json:"is_reusable"`
+	CreatedByClubID pgtype.UUID `json:"created_by_club_id"`
+	CreatedAt       time.Time   `json:"created_at"`
+}
+
+type LeadershipHandoverRequest struct {
+	ID              uuid.UUID          `json:"id"`
+	ClubID          uuid.UUID          `json:"club_id"`
+	InitiatedBy     uuid.UUID          `json:"initiated_by"`
+	SuccessorID     uuid.UUID          `json:"successor_id"`
+	FacultyMentorID pgtype.UUID        `json:"faculty_mentor_id"`
+	Status          HandoverStatus     `json:"status"`
+	InitiatedAt     time.Time          `json:"initiated_at"`
+	ReviewedAt      pgtype.Timestamptz `json:"reviewed_at"`
+	ReviewNotes     pgtype.Text        `json:"review_notes"`
+	CreatedAt       time.Time          `json:"created_at"`
+}
+
+type MobileAuthCode struct {
+	Code      string    `json:"code"`
+	Payload   []byte    `json:"payload"`
+	ExpiresAt time.Time `json:"expires_at"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type Notification struct {
+	ID               uuid.UUID          `json:"id"`
+	UserID           uuid.UUID          `json:"user_id"`
+	Title            string             `json:"title"`
+	Body             string             `json:"body"`
+	Type             string             `json:"type"`
+	ReadAt           pgtype.Timestamptz `json:"read_at"`
+	Metadata         []byte             `json:"metadata"`
+	DeliveredAt      pgtype.Timestamptz `json:"delivered_at"`
+	DeliveryFailedAt pgtype.Timestamptz `json:"delivery_failed_at"`
+	DeliveryError    pgtype.Text        `json:"delivery_error"`
+	CreatedAt        time.Time          `json:"created_at"`
+	IdempotencyKey   pgtype.Text        `json:"idempotency_key"`
+}
+
+type NotificationJob struct {
+	ID             uuid.UUID             `json:"id"`
+	Status         NotificationJobStatus `json:"status"`
+	Payload        []byte                `json:"payload"`
+	Priority       string                `json:"priority"`
+	AttemptCount   int32                 `json:"attempt_count"`
+	MaxAttempts    int32                 `json:"max_attempts"`
+	AvailableAt    time.Time             `json:"available_at"`
+	LockedAt       pgtype.Timestamptz    `json:"locked_at"`
+	WorkerID       pgtype.Text           `json:"worker_id"`
+	IdempotencyKey string                `json:"idempotency_key"`
+	LastError      pgtype.Text           `json:"last_error"`
+	CreatedAt      time.Time             `json:"created_at"`
+	UpdatedAt      time.Time             `json:"updated_at"`
+	TicketIds      []byte                `json:"ticket_ids"`
+}
+
+type NotificationPreference struct {
+	ID                uuid.UUID `json:"id"`
+	UserID            uuid.UUID `json:"user_id"`
+	PushEnabled       bool      `json:"push_enabled"`
+	EventReminders    bool      `json:"event_reminders"`
+	ClubAnnouncements bool      `json:"club_announcements"`
+	AttendanceAlerts  bool      `json:"attendance_alerts"`
+}
+
+type Project struct {
+	ID                    uuid.UUID          `json:"id"`
+	OwnerID               uuid.UUID          `json:"owner_id"`
+	Title                 string             `json:"title"`
+	Slug                  string             `json:"slug"`
+	Tagline               string             `json:"tagline"`
+	Description           string             `json:"description"`
+	ProblemStatement      pgtype.Text        `json:"problem_statement"`
+	Solution              pgtype.Text        `json:"solution"`
+	ImplementationDetails pgtype.Text        `json:"implementation_details"`
+	PersonalContribution  pgtype.Text        `json:"personal_contribution"`
+	WhatsNext             pgtype.Text        `json:"whats_next"`
+	Category              string             `json:"category"`
+	Tags                  []string           `json:"tags"`
+	ProjectType           ProjectType        `json:"project_type"`
+	DevelopmentStatus     ProjectStatus      `json:"development_status"`
+	Visibility            ProjectVisibility  `json:"visibility"`
+	PublishedAt           pgtype.Timestamptz `json:"published_at"`
+	CoverImageUrl         string             `json:"cover_image_url"`
+	GalleryImageUrls      []string           `json:"gallery_image_urls"`
+	LikeCount             int32              `json:"like_count"`
+	ViewCount             int32              `json:"view_count"`
+	CreatedAt             time.Time          `json:"created_at"`
+	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt             pgtype.Timestamptz `json:"deleted_at"`
+}
+
+type ProjectContributor struct {
+	ID           uuid.UUID          `json:"id"`
+	ProjectID    uuid.UUID          `json:"project_id"`
+	UserID       pgtype.UUID        `json:"user_id"`
+	InvitedEmail pgtype.Text        `json:"invited_email"`
+	Role         string             `json:"role"`
+	Status       ContributorStatus  `json:"status"`
+	CreatedAt    time.Time          `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
+type ProjectLike struct {
+	ID        uuid.UUID `json:"id"`
+	ProjectID uuid.UUID `json:"project_id"`
+	UserID    uuid.UUID `json:"user_id"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type ProjectLink struct {
+	ID        uuid.UUID       `json:"id"`
+	ProjectID uuid.UUID       `json:"project_id"`
+	Type      ProjectLinkType `json:"type"`
+	Label     pgtype.Text     `json:"label"`
+	Url       string          `json:"url"`
+	Order     int32           `json:"order"`
+	CreatedAt time.Time       `json:"created_at"`
+}
+
+type ProjectModerationAction struct {
+	ID        uuid.UUID            `json:"id"`
+	ProjectID uuid.UUID            `json:"project_id"`
+	ActorID   uuid.UUID            `json:"actor_id"`
+	Action    ModerationActionType `json:"action"`
+	Reason    string               `json:"reason"`
+	Metadata  []byte               `json:"metadata"`
+	CreatedAt time.Time            `json:"created_at"`
+}
+
+type ProjectReport struct {
+	ID              uuid.UUID          `json:"id"`
+	ProjectID       uuid.UUID          `json:"project_id"`
+	ReporterID      pgtype.UUID        `json:"reporter_id"`
+	Reason          ReportReason       `json:"reason"`
+	Details         pgtype.Text        `json:"details"`
+	Status          ReportStatus       `json:"status"`
+	ResolutionNotes pgtype.Text        `json:"resolution_notes"`
+	ResolvedByID    pgtype.UUID        `json:"resolved_by_id"`
+	ResolvedAt      pgtype.Timestamptz `json:"resolved_at"`
+	CreatedAt       time.Time          `json:"created_at"`
+}
+
+type ProjectSlugHistory struct {
+	ID        uuid.UUID `json:"id"`
+	ProjectID uuid.UUID `json:"project_id"`
+	Slug      string    `json:"slug"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type PublicProfile struct {
+	ID         uuid.UUID          `json:"id"`
+	FullName   string             `json:"full_name"`
+	AvatarUrl  pgtype.Text        `json:"avatar_url"`
+	GlobalRole GlobalRole         `json:"global_role"`
+	CreatedAt  time.Time          `json:"created_at"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+	DeletedAt  pgtype.Timestamptz `json:"deleted_at"`
+}
+
+type PublicStudentProfilesView struct {
+	ProfileID         uuid.UUID   `json:"profile_id"`
+	UserID            uuid.UUID   `json:"user_id"`
+	Slug              string      `json:"slug"`
+	Headline          string      `json:"headline"`
+	Bio               string      `json:"bio"`
+	Skills            []string    `json:"skills"`
+	Interests         []string    `json:"interests"`
+	ExternalLinks     []byte      `json:"external_links"`
+	SectionVisibility []byte      `json:"section_visibility"`
+	DirectoryListed   bool        `json:"directory_listed"`
+	SettingsVersion   int32       `json:"settings_version"`
+	CreatedAt         time.Time   `json:"created_at"`
+	UpdatedAt         time.Time   `json:"updated_at"`
+	FullName          string      `json:"full_name"`
+	AvatarUrl         string      `json:"avatar_url"`
+	GraduationYear    int32       `json:"graduation_year"`
+	BatchID           pgtype.UUID `json:"batch_id"`
+	ProgramName       string      `json:"program_name"`
+	ProgramCode       string      `json:"program_code"`
+	AdmissionYear     int32       `json:"admission_year"`
+}
+
+type PushToken struct {
+	ID         uuid.UUID          `json:"id"`
+	UserID     uuid.UUID          `json:"user_id"`
+	DeviceID   string             `json:"device_id"`
+	ExpoToken  string             `json:"expo_token"`
+	Platform   string             `json:"platform"`
+	LastSeenAt time.Time          `json:"last_seen_at"`
+	CreatedAt  time.Time          `json:"created_at"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+}
+
+type RateLimitOverride struct {
+	ID          uuid.UUID   `json:"id"`
+	SubjectType string      `json:"subject_type"`
+	Subject     string      `json:"subject"`
+	Mode        string      `json:"mode"`
+	CustomMax   pgtype.Int4 `json:"custom_max"`
+	ExpiresAt   time.Time   `json:"expires_at"`
+	Reason      string      `json:"reason"`
+	CreatedBy   pgtype.UUID `json:"created_by"`
+	CreatedAt   time.Time   `json:"created_at"`
+}
+
+type RateLimitSetting struct {
+	Bucket    string      `json:"bucket"`
+	MaxTotal  int32       `json:"max_total"`
+	Enabled   bool        `json:"enabled"`
+	UpdatedBy pgtype.UUID `json:"updated_by"`
+	UpdatedAt time.Time   `json:"updated_at"`
+}
+
+type RefreshToken struct {
+	ID        uuid.UUID          `json:"id"`
+	UserID    uuid.UUID          `json:"user_id"`
+	TokenHash string             `json:"token_hash"`
+	FamilyID  uuid.UUID          `json:"family_id"`
+	ExpiresAt time.Time          `json:"expires_at"`
+	RevokedAt pgtype.Timestamptz `json:"revoked_at"`
+	UserAgent pgtype.Text        `json:"user_agent"`
+	IpAddress pgtype.Text        `json:"ip_address"`
+	CreatedAt time.Time          `json:"created_at"`
+}
+
+type ResultAuditLog struct {
+	ID          uuid.UUID   `json:"id"`
+	ResultSetID uuid.UUID   `json:"result_set_id"`
+	RevisionID  pgtype.UUID `json:"revision_id"`
+	ActorID     uuid.UUID   `json:"actor_id"`
+	Action      string      `json:"action"`
+	Reason      pgtype.Text `json:"reason"`
+	Metadata    []byte      `json:"metadata"`
+	CreatedAt   time.Time   `json:"created_at"`
+}
+
+type ResultNotificationOutbox struct {
+	ID               uuid.UUID                `json:"id"`
+	ResultSetID      uuid.UUID                `json:"result_set_id"`
+	RevisionID       uuid.UUID                `json:"revision_id"`
+	RecipientUserID  uuid.UUID                `json:"recipient_user_id"`
+	NotificationType ResultNotificationType   `json:"notification_type"`
+	IdempotencyKey   string                   `json:"idempotency_key"`
+	DeliveryStatus   ResultNotificationStatus `json:"delivery_status"`
+	AttemptCount     int32                    `json:"attempt_count"`
+	MaxAttempts      int32                    `json:"max_attempts"`
+	LastAttemptAt    pgtype.Timestamptz       `json:"last_attempt_at"`
+	LastError        pgtype.Text              `json:"last_error"`
+	ErrorCategory    pgtype.Text              `json:"error_category"`
+	Payload          []byte                   `json:"payload"`
+	CreatedAt        time.Time                `json:"created_at"`
+	UpdatedAt        time.Time                `json:"updated_at"`
+}
+
+type ResultReport struct {
+	ID              uuid.UUID          `json:"id"`
+	ResultSetID     uuid.UUID          `json:"result_set_id"`
+	RevisionID      uuid.UUID          `json:"revision_id"`
+	ReporterID      pgtype.UUID        `json:"reporter_id"`
+	Reason          string             `json:"reason"`
+	Details         string             `json:"details"`
+	Status          ResultReportStatus `json:"status"`
+	ResolutionNotes pgtype.Text        `json:"resolution_notes"`
+	ResolvedByID    pgtype.UUID        `json:"resolved_by_id"`
+	ResolvedAt      pgtype.Timestamptz `json:"resolved_at"`
+	CreatedAt       time.Time          `json:"created_at"`
+}
+
+type StudentAchievement struct {
+	ID                     uuid.UUID   `json:"id"`
+	UserID                 uuid.UUID   `json:"user_id"`
+	EventID                uuid.UUID   `json:"event_id"`
+	ResultSetID            uuid.UUID   `json:"result_set_id"`
+	RevisionID             uuid.UUID   `json:"revision_id"`
+	AwardID                uuid.UUID   `json:"award_id"`
+	RecipientID            uuid.UUID   `json:"recipient_id"`
+	AwardTitle             string      `json:"award_title"`
+	AwardType              string      `json:"award_type"`
+	Placement              pgtype.Int4 `json:"placement"`
+	IsTeamAward            bool        `json:"is_team_award"`
+	TeamID                 pgtype.UUID `json:"team_id"`
+	TeamNameSnapshot       pgtype.Text `json:"team_name_snapshot"`
+	LinkedProjectID        pgtype.UUID `json:"linked_project_id"`
+	PublishedAt            time.Time   `json:"published_at"`
+	IsActive               bool        `json:"is_active"`
+	SupersededByRevisionID pgtype.UUID `json:"superseded_by_revision_id"`
+	CreatedAt              time.Time   `json:"created_at"`
+	UpdatedAt              time.Time   `json:"updated_at"`
+}
+
+type StudentProfile struct {
+	ID                uuid.UUID   `json:"id"`
+	UserID            uuid.UUID   `json:"user_id"`
+	Slug              string      `json:"slug"`
+	Headline          pgtype.Text `json:"headline"`
+	Bio               pgtype.Text `json:"bio"`
+	Skills            []string    `json:"skills"`
+	Interests         []string    `json:"interests"`
+	ExternalLinks     []byte      `json:"external_links"`
+	SectionVisibility []byte      `json:"section_visibility"`
+	DirectoryListed   bool        `json:"directory_listed"`
+	SettingsVersion   int32       `json:"settings_version"`
+	CreatedAt         time.Time   `json:"created_at"`
+	UpdatedAt         time.Time   `json:"updated_at"`
+}
+
+type StudentProfileCuratedItem struct {
+	ID           uuid.UUID       `json:"id"`
+	UserID       uuid.UUID       `json:"user_id"`
+	ItemType     ProfileItemType `json:"item_type"`
+	SourceID     string          `json:"source_id"`
+	IsVisible    bool            `json:"is_visible"`
+	IsFeatured   bool            `json:"is_featured"`
+	DisplayOrder int32           `json:"display_order"`
+	CreatedAt    time.Time       `json:"created_at"`
+	UpdatedAt    time.Time       `json:"updated_at"`
+}
+
+type StudentProfileValue struct {
+	ID                uuid.UUID `json:"id"`
+	UserID            uuid.UUID `json:"user_id"`
+	FieldDefinitionID uuid.UUID `json:"field_definition_id"`
+	Value             string    `json:"value"`
+	UpdatedAt         time.Time `json:"updated_at"`
+}
+
+type StudentSlugHistory struct {
+	ID        uuid.UUID `json:"id"`
+	UserID    uuid.UUID `json:"user_id"`
+	Slug      string    `json:"slug"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type SystemPolicy struct {
+	Slug                string             `json:"slug"`
+	Title               string             `json:"title"`
+	PublishedContent    string             `json:"published_content"`
+	DraftContent        string             `json:"draft_content"`
+	ConcurrencyRevision int32              `json:"concurrency_revision"`
+	PublishedVersion    int32              `json:"published_version"`
+	PublishedAt         pgtype.Timestamptz `json:"published_at"`
+	PublishedByID       pgtype.UUID        `json:"published_by_id"`
+	UpdatedAt           time.Time          `json:"updated_at"`
+}
+
+type Team struct {
+	ID             uuid.UUID          `json:"id"`
+	EventID        uuid.UUID          `json:"event_id"`
+	Name           string             `json:"name"`
+	LeaderID       uuid.UUID          `json:"leader_id"`
+	CreatedAt      time.Time          `json:"created_at"`
+	DeletedAt      pgtype.Timestamptz `json:"deleted_at"`
+	Status         TeamStatus         `json:"status"`
+	NormalizedName string             `json:"normalized_name"`
 }
 
 type User struct {
@@ -118,8 +2479,19 @@ type User struct {
 	FullName        string             `json:"full_name"`
 	AvatarUrl       pgtype.Text        `json:"avatar_url"`
 	GlobalRole      GlobalRole         `json:"global_role"`
-	SecurityVersion int32              `json:"security_version"`
 	CreatedAt       time.Time          `json:"created_at"`
-	UpdatedAt       time.Time          `json:"updated_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 	DeletedAt       pgtype.Timestamptz `json:"deleted_at"`
+	SecurityVersion int32              `json:"security_version"`
+}
+
+type UserAcademicProfile struct {
+	ID               uuid.UUID          `json:"id"`
+	UserID           uuid.UUID          `json:"user_id"`
+	BatchID          uuid.UUID          `json:"batch_id"`
+	AssignmentSource AssignmentSource   `json:"assignment_source"`
+	AssignedBy       pgtype.UUID        `json:"assigned_by"`
+	AssignedAt       time.Time          `json:"assigned_at"`
+	CreatedAt        time.Time          `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
 }
