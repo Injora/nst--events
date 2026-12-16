@@ -279,20 +279,23 @@ func TestPgBouncerAndRLSMatrix(t *testing.T) {
 			if !within {
 				return errors.New("expected PostGIS ST_DWithin to be true")
 			}
-
-			// SECURITY DEFINER RPC + SQLSTATE error propagation (no user context -> U0001)
-			_, rpcErr := q.RegisterEventRPC(ctx, uuid.New())
-			if rpcErr == nil {
-				return errors.New("expected RegisterEventRPC without user context to fail")
-			}
-			mapped := database.MapError(rpcErr)
-			if mapped.Code != "UNAUTHORIZED" {
-				return fmt.Errorf("expected UNAUTHORIZED (U0001), got %+v", mapped)
-			}
 			return nil
 		})
 		if err != nil {
-			t.Fatalf("jsonb/postgis/rpc failed: %v", err)
+			t.Fatalf("jsonb/postgis failed: %v", err)
+		}
+
+		// SECURITY DEFINER RPC + SQLSTATE error propagation (no user context -> U0001)
+		// Run in its own tx because PostgreSQL aborts the tx on raised SQLSTATE.
+		err = database.WithSystemTx(ctx, appPool, func(_ pgx.Tx, q *sqlc.Queries) error {
+			_, rpcErr := q.RegisterEventRPC(ctx, uuid.New())
+			return rpcErr
+		})
+		if err == nil {
+			t.Fatal("expected RegisterEventRPC without user context to fail")
+		}
+		if mapped := database.MapError(err); mapped.Code != "UNAUTHORIZED" {
+			t.Fatalf("expected UNAUTHORIZED (U0001), got %+v", mapped)
 		}
 
 		// With user context, unknown event ID should propagate U0032 (EVENT_NOT_FOUND).
