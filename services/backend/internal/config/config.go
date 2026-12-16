@@ -1,0 +1,231 @@
+// Package config loads and validates runtime configuration for NST-Events Go services.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+)
+
+const defaultIPPepper = "nst-events-auth-ip-pepper-default-salt"
+
+// Config holds validated API runtime configuration.
+type Config struct {
+	NodeEnv                   string
+	Port                      int
+	DatabaseURL               string
+	DirectDatabaseURL         string
+	JWTSecret                 string
+	CookieSecret              string
+	GoogleClientID            string
+	GoogleClientSecret        string
+	GoogleCallbackURL         string
+	AllowedEmailDomains       []string
+	AllowedOrigins            []string
+	WebAppURL                 string
+	AllowInsecureCookiesLocal bool
+	MinAppVersion             string
+	AuthEventsIPPepper        string
+	MetricsToken              string
+	RateLimitReplicas         int
+	RateLimitWindowSeconds    int
+	RateLimitUserMax          int
+	RateLimitUnauthMax        int
+}
+
+// LogValue redacts all sensitive credentials and tokens when Config is logged.
+func (c Config) LogValue() slog.Value {
+	return slog.GroupValue(
+		slog.String("node_env", c.NodeEnv),
+		slog.Int("port", c.Port),
+		slog.String("database_url", "[REDACTED]"),
+		slog.String("direct_database_url", "[REDACTED]"),
+		slog.String("jwt_secret", "[REDACTED]"),
+		slog.String("cookie_secret", "[REDACTED]"),
+		slog.String("google_client_secret", "[REDACTED]"),
+		slog.String("auth_events_ip_pepper", "[REDACTED]"),
+		slog.String("metrics_token", "[REDACTED]"),
+		slog.String("min_app_version", c.MinAppVersion),
+		slog.Int("rate_limit_replicas", c.RateLimitReplicas),
+	)
+}
+
+// Load loads configuration from os.Getenv and enforces production invariants.
+func Load() (Config, error) {
+	return LoadFromEnv(os.Getenv)
+}
+
+// LoadFromEnv loads configuration from the supplied environment lookup function.
+func LoadFromEnv(getenv func(string) string) (Config, error) {
+	nodeEnv := strings.TrimSpace(getenv("NODE_ENV"))
+	if nodeEnv == "" {
+		nodeEnv = "development"
+	}
+	switch nodeEnv {
+	case "development", "production", "test":
+	default:
+		return Config{}, fmt.Errorf("config: invalid NODE_ENV %q (must be development, production, or test)", nodeEnv)
+	}
+
+	port := 3001
+	if raw := strings.TrimSpace(getenv("PORT")); raw != "" {
+		p, err := strconv.Atoi(raw)
+		if err != nil || p <= 0 || p > 65535 {
+			return Config{}, fmt.Errorf("config: invalid PORT %q", raw)
+		}
+		port = p
+	}
+
+	dbURL := strings.TrimSpace(getenv("DATABASE_URL"))
+	if err := validateURL("DATABASE_URL", dbURL); err != nil {
+		return Config{}, err
+	}
+
+	directDBURL := strings.TrimSpace(getenv("DIRECT_DATABASE_URL"))
+	if directDBURL != "" {
+		if err := validateURL("DIRECT_DATABASE_URL", directDBURL); err != nil {
+			return Config{}, err
+		}
+	}
+
+	jwtSecret := getenv("JWT_SECRET")
+	if len(jwtSecret) < 32 {
+		return Config{}, errors.New("config: JWT_SECRET must be at least 32 characters long")
+	}
+
+	cookieSecret := getenv("COOKIE_SECRET")
+	if len(cookieSecret) < 32 {
+		return Config{}, errors.New("config: COOKIE_SECRET must be at least 32 characters long")
+	}
+
+	googleClientID := strings.TrimSpace(getenv("GOOGLE_CLIENT_ID"))
+	if googleClientID == "" {
+		return Config{}, errors.New("config: GOOGLE_CLIENT_ID is required")
+	}
+	googleClientSecret := strings.TrimSpace(getenv("GOOGLE_CLIENT_SECRET"))
+	if googleClientSecret == "" {
+		return Config{}, errors.New("config: GOOGLE_CLIENT_SECRET is required")
+	}
+	googleCallbackURL := strings.TrimSpace(getenv("GOOGLE_CALLBACK_URL"))
+	if err := validateURL("GOOGLE_CALLBACK_URL", googleCallbackURL); err != nil {
+		return Config{}, err
+	}
+
+	webAppURL := strings.TrimSpace(getenv("WEB_APP_URL"))
+	if webAppURL == "" {
+		webAppURL = "http://localhost:3000"
+	}
+	if err := validateURL("WEB_APP_URL", webAppURL); err != nil {
+		return Config{}, err
+	}
+
+	minAppVersion := strings.TrimSpace(getenv("MIN_APP_VERSION"))
+	if minAppVersion == "" {
+		minAppVersion = "1.0.0"
+	}
+
+	ipPepper := getenv("AUTH_EVENTS_IP_PEPPER")
+	if strings.TrimSpace(ipPepper) == "" {
+		return Config{}, errors.New("config: AUTH_EVENTS_IP_PEPPER is required")
+	}
+
+	cfg := Config{
+		NodeEnv:                   nodeEnv,
+		Port:                      port,
+		DatabaseURL:               dbURL,
+		DirectDatabaseURL:         directDBURL,
+		JWTSecret:                 jwtSecret,
+		CookieSecret:              cookieSecret,
+		GoogleClientID:            googleClientID,
+		GoogleClientSecret:        googleClientSecret,
+		GoogleCallbackURL:         googleCallbackURL,
+		AllowedEmailDomains:       splitCSV(getenv("ALLOWED_EMAIL_DOMAINS"), []string{"adypu.edu.in", "newtonschool.co"}),
+		AllowedOrigins:            splitCSV(getenv("ALLOWED_ORIGINS"), []string{"http://localhost:3000", "http://localhost:3001"}),
+		WebAppURL:                 webAppURL,
+		AllowInsecureCookiesLocal: parseBool(getenv("ALLOW_INSECURE_COOKIES_LOCAL_DEV"), false),
+		MinAppVersion:             minAppVersion,
+		AuthEventsIPPepper:        ipPepper,
+		MetricsToken:              strings.TrimSpace(getenv("METRICS_TOKEN")),
+		RateLimitReplicas:         parsePositiveInt(getenv("RATE_LIMIT_REPLICAS"), 2),
+		RateLimitWindowSeconds:    parsePositiveInt(getenv("RATE_LIMIT_WINDOW_MS"), 15*60*1000) / 1000,
+		RateLimitUserMax:          parsePositiveInt(getenv("RATE_LIMIT_USER_MAX"), 2000),
+		RateLimitUnauthMax:        parsePositiveInt(getenv("RATE_LIMIT_UNAUTH_MAX"), 2000),
+	}
+
+	if err := AssertProductionConfig(cfg); err != nil {
+		return Config{}, err
+	}
+	return cfg, nil
+}
+
+// AssertProductionConfig halts startup when production security invariants are violated.
+func AssertProductionConfig(cfg Config) error {
+	if cfg.NodeEnv != "production" {
+		return nil
+	}
+	if strings.TrimSpace(cfg.AuthEventsIPPepper) == "" || cfg.AuthEventsIPPepper == defaultIPPepper {
+		return errors.New("config: [STARTUP_VALIDATION_FAILED] AUTH_EVENTS_IP_PEPPER must be set and must not equal the committed default in production")
+	}
+	if strings.TrimSpace(cfg.MetricsToken) == "" {
+		return errors.New("config: [STARTUP_VALIDATION_FAILED] METRICS_TOKEN must be set in production")
+	}
+	if cfg.AllowInsecureCookiesLocal {
+		return errors.New("config: [STARTUP_VALIDATION_FAILED] ALLOW_INSECURE_COOKIES_LOCAL_DEV must not be true in production")
+	}
+	return nil
+}
+
+func validateURL(name, raw string) error {
+	if raw == "" {
+		return fmt.Errorf("config: %s is required", name)
+	}
+	u, err := url.ParseRequestURI(raw)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return fmt.Errorf("config: %s must be a valid URL", name)
+	}
+	return nil
+}
+
+func splitCSV(raw string, fallback []string) []string {
+	if strings.TrimSpace(raw) == "" {
+		out := make([]string, len(fallback))
+		copy(out, fallback)
+		return out
+	}
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		trimmed := strings.TrimSpace(p)
+		if trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	if len(out) == 0 {
+		out = make([]string, len(fallback))
+		copy(out, fallback)
+	}
+	return out
+}
+
+func parseBool(raw string, fallback bool) bool {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "true", "1", "yes":
+		return true
+	case "false", "0", "no":
+		return false
+	default:
+		return fallback
+	}
+}
+
+func parsePositiveInt(raw string, fallback int) int {
+	v, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil || v <= 0 {
+		return fallback
+	}
+	return v
+}

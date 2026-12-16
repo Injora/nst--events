@@ -1,0 +1,14 @@
+# NST-Events CI PostgreSQL 16 + PostGIS 3.4 + pgTAP 1.3.3 image
+# Base images pinned by immutable SHA256 digests.
+FROM golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS pgtap-fetch
+ARG PGTAP_VERSION=1.3.3
+RUN mkdir -p /pgtap-ext \
+    && curl -fsSL "https://github.com/theory/pgtap/archive/refs/tags/v${PGTAP_VERSION}.tar.gz" \
+       | tar -xz -C /tmp \
+    && cd "/tmp/pgtap-${PGTAP_VERSION}" \
+    && sed -e "s,TAPVERSION,${PGTAP_VERSION},g" pgtap.control > /pgtap-ext/pgtap.control \
+    && sed -e "s,TAPVERSION,${PGTAP_VERSION},g" -e "s,__OS__,linux,g" -e "s,__VERSION__,${PGTAP_VERSION},g" \
+       sql/pgtap.sql.in > "/pgtap-ext/pgtap--${PGTAP_VERSION}.sql"
+
+FROM postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
+COPY --from=pgtap-fetch /pgtap-ext/* /usr/share/postgresql/16/extension/

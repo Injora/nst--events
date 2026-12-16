@@ -1,0 +1,122 @@
+package config
+
+import (
+	"bytes"
+	"log/slog"
+	"strings"
+	"testing"
+)
+
+func baseTestEnv() map[string]string {
+	return map[string]string{
+		"NODE_ENV":              "test",
+		"PORT":                  "3001",
+		"DATABASE_URL":          "postgresql://nst_app:pw@127.0.0.1:6432/nst_events_test",
+		"JWT_SECRET":            "01234567890123456789012345678901",
+		"COOKIE_SECRET":         "abcdefghijklmnopqrstuvwxyz012345",
+		"GOOGLE_CLIENT_ID":      "test-client-id",
+		"GOOGLE_CLIENT_SECRET":  "test-client-secret",
+		"GOOGLE_CALLBACK_URL":   "http://localhost:3001/auth/google/callback",
+		"AUTH_EVENTS_IP_PEPPER": "test-pepper-value-at-least-32-chars",
+	}
+}
+
+func mapGetenv(m map[string]string) func(string) string {
+	return func(k string) string {
+		return m[k]
+	}
+}
+
+func TestLoadFromEnvValid(t *testing.T) {
+	t.Parallel()
+	cfg, err := LoadFromEnv(mapGetenv(baseTestEnv()))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.Port != 3001 {
+		t.Fatalf("expected port 3001, got %d", cfg.Port)
+	}
+	if cfg.MinAppVersion != "1.0.0" {
+		t.Fatalf("expected MinAppVersion 1.0.0, got %q", cfg.MinAppVersion)
+	}
+}
+
+func TestAssertProductionConfig(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name    string
+		mutate  func(map[string]string)
+		wantErr bool
+	}{
+		{
+			name: "production valid",
+			mutate: func(m map[string]string) {
+				m["NODE_ENV"] = "production"
+				m["METRICS_TOKEN"] = "prod-metrics-token-32-characters-long"
+			},
+			wantErr: false,
+		},
+		{
+			name: "production missing metrics token",
+			mutate: func(m map[string]string) {
+				m["NODE_ENV"] = "production"
+			},
+			wantErr: true,
+		},
+		{
+			name: "production default pepper rejected",
+			mutate: func(m map[string]string) {
+				m["NODE_ENV"] = "production"
+				m["METRICS_TOKEN"] = "prod-metrics-token-32-characters-long"
+				m["AUTH_EVENTS_IP_PEPPER"] = defaultIPPepper
+			},
+			wantErr: true,
+		},
+		{
+			name: "production insecure cookies rejected",
+			mutate: func(m map[string]string) {
+				m["NODE_ENV"] = "production"
+				m["METRICS_TOKEN"] = "prod-metrics-token-32-characters-long"
+				m["ALLOW_INSECURE_COOKIES_LOCAL_DEV"] = "true"
+			},
+			wantErr: true,
+		},
+		{
+			name: "short jwt secret rejected",
+			mutate: func(m map[string]string) {
+				m["JWT_SECRET"] = "too-short"
+			},
+			wantErr: true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			env := baseTestEnv()
+			tc.mutate(env)
+			_, err := LoadFromEnv(mapGetenv(env))
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("wantErr=%v, got err=%v", tc.wantErr, err)
+			}
+		})
+	}
+}
+
+func TestConfigLogValueRedactsSecrets(t *testing.T) {
+	t.Parallel()
+	cfg, err := LoadFromEnv(mapGetenv(baseTestEnv()))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	var buf bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&buf, nil))
+	logger.Info("config loaded", slog.Any("cfg", cfg))
+	out := buf.String()
+	for _, secret := range []string{cfg.JWTSecret, cfg.CookieSecret, cfg.GoogleClientSecret, cfg.AuthEventsIPPepper, cfg.DatabaseURL} {
+		if strings.Contains(out, secret) {
+			t.Fatalf("secret leaked in config log output: %s", out)
+		}
+	}
+}
