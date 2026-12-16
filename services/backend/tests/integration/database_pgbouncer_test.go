@@ -256,11 +256,11 @@ func TestPgBouncerAndRLSMatrix(t *testing.T) {
 
 	t.Run("jsonb_postgis_rpc_and_sqlstate", func(t *testing.T) {
 		err := database.WithSystemTx(ctx, appPool, func(tx pgx.Tx, q *sqlc.Queries) error {
-			// JSONB parameter + decode
+			// JSONB parameter + decode (pass string so QueryExecModeExec does not encode []byte as bytea)
 			payload := map[string]any{"device_id": "dev-1", "accuracy": 12.5}
 			rawIn, _ := json.Marshal(payload)
 			var rawOut []byte
-			if err := tx.QueryRow(ctx, "SELECT $1::jsonb", rawIn).Scan(&rawOut); err != nil {
+			if err := tx.QueryRow(ctx, "SELECT $1::jsonb", string(rawIn)).Scan(&rawOut); err != nil {
 				return fmt.Errorf("jsonb roundtrip: %w", err)
 			}
 			var decoded map[string]any
