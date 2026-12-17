@@ -206,37 +206,15 @@ jobs:
             --build-arg GIT_COMMIT="${{ github.sha }}" \
             -t "ghcr.io/nst-sdc/nst-go-worker:${{ github.sha }}" .
 
-      - name: Scan Go API image with Trivy & generate CycloneDX SBOM
-        uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff3 # 0.33.1
-        with:
-          image-ref: "ghcr.io/nst-sdc/nst-go-api:${{ github.sha }}"
-          format: 'table'
-          exit-code: '1'
-          ignore-unfixed: true
-          severity: 'CRITICAL,HIGH'
-
-      - name: Scan Go Worker image with Trivy
-        uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff3 # 0.33.1
-        with:
-          image-ref: "ghcr.io/nst-sdc/nst-go-worker:${{ github.sha }}"
-          format: 'table'
-          exit-code: '1'
-          ignore-unfixed: true
-          severity: 'CRITICAL,HIGH'
-
-      - name: Generate CycloneDX SBOMs
-        uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff3 # 0.33.1
-        with:
-          image-ref: "ghcr.io/nst-sdc/nst-go-api:${{ github.sha }}"
-          format: 'cyclonedx'
-          output: 'nst-go-api.sbom.cdx.json'
-
-      - name: Generate Worker CycloneDX SBOM
-        uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff3 # 0.33.1
-        with:
-          image-ref: "ghcr.io/nst-sdc/nst-go-worker:${{ github.sha }}"
-          format: 'cyclonedx'
-          output: 'nst-go-worker.sbom.cdx.json'
+      - name: Scan Go API & Worker images with Trivy and generate CycloneDX SBOMs
+        run: |
+          for svc in nst-go-api nst-go-worker; do
+            IMG="ghcr.io/nst-sdc/${svc}:${{ github.sha }}"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              aquasec/trivy:0.58.1 image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "${IMG}"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "${{ github.workspace }}:/out" \
+              aquasec/trivy:0.58.1 image --format cyclonedx --output "/out/${svc}.sbom.cdx.json" "${IMG}"
+          done
 
       - name: Upload SBOM artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
