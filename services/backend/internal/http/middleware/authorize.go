@@ -94,7 +94,11 @@ func (a *Authorizer) clubGuard(
 				return
 			}
 			clubID, err := getClubID(r)
-			if err != nil || clubID == uuid.Nil {
+			if err != nil {
+				writeExtractorError(w, err, "Invalid club ID")
+				return
+			}
+			if clubID == uuid.Nil {
 				writeProblem(w, http.StatusForbidden, "FORBIDDEN", "Club ID is required for this operation")
 				return
 			}
@@ -139,7 +143,11 @@ func (a *Authorizer) primaryEventClubGuard(
 				return
 			}
 			eventID, err := getEventID(r)
-			if err != nil || eventID == uuid.Nil {
+			if err != nil {
+				writeExtractorError(w, err, "Invalid event ID")
+				return
+			}
+			if eventID == uuid.Nil {
 				writeProblem(w, http.StatusForbidden, "FORBIDDEN", "Event ID is required")
 				return
 			}
@@ -212,4 +220,26 @@ func (a *Authorizer) enforce(
 	}
 
 	next.ServeHTTP(w, r)
+}
+
+type httpProblemError interface {
+	error
+	HTTPProblem() (status int, code, detail string)
+}
+
+func writeExtractorError(w http.ResponseWriter, err error, fallbackDetail string) {
+	var probErr httpProblemError
+	if errors.As(err, &probErr) {
+		status, code, detail := probErr.HTTPProblem()
+		if detail == "" {
+			detail = fallbackDetail
+		}
+		writeProblem(w, status, code, detail)
+		return
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeProblem(w, http.StatusNotFound, "NOT_FOUND", "Resource not found")
+		return
+	}
+	writeProblem(w, http.StatusBadRequest, "BAD_REQUEST", fallbackDetail)
 }

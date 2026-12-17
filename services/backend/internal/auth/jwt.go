@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -21,6 +22,10 @@ const (
 	AccessTokenTTLSeconds = 900
 	// RefreshTokenTTL matches Node's 30-day refresh token TTL.
 	RefreshTokenTTL = 30 * 24 * time.Hour
+	// DefaultJWTIssuer is the canonical iss claim for NST-Events access tokens.
+	DefaultJWTIssuer = "nst-events-api"
+	// DefaultJWTAudience is the canonical aud claim for NST-Events access tokens.
+	DefaultJWTAudience = "nst-events-clients"
 )
 
 var (
@@ -41,11 +46,21 @@ type accessTokenClaims struct {
 	jwt.RegisteredClaims
 }
 
+// JWTConfig configures issuer/audience enforcement on JWTService.
+type JWTConfig struct {
+	Issuer                string
+	Audience              string
+	AllowLegacyIssuerless bool
+}
+
 // JWTService signs and verifies HS256 access tokens.
 type JWTService struct {
-	secret      []byte
-	now         func() time.Time
-	verifyCount atomic.Int64
+	secret                []byte
+	issuer                string
+	audience              string
+	allowLegacyIssuerless bool
+	now                   func() time.Time
+	verifyCount           atomic.Int64
 }
 
 type verifiedClaimsContextKey struct{}
@@ -83,14 +98,35 @@ func (s *JWTService) VerifyCalls() int64 {
 	return s.verifyCount.Load()
 }
 
-// NewJWTService creates a JWTService with the provided HMAC secret.
+// NewJWTService creates a JWTService with the provided HMAC secret and default iss/aud policy
+// (transition-compatible: signs iss/aud and accepts legacy issuerless tokens until disabled).
 func NewJWTService(secret string) (*JWTService, error) {
+	return NewJWTServiceWithConfig(secret, JWTConfig{
+		Issuer:                DefaultJWTIssuer,
+		Audience:              DefaultJWTAudience,
+		AllowLegacyIssuerless: true,
+	})
+}
+
+// NewJWTServiceWithConfig creates a JWTService with explicit iss/aud policy.
+func NewJWTServiceWithConfig(secret string, cfg JWTConfig) (*JWTService, error) {
 	if len(secret) < 32 {
 		return nil, errors.New("auth: JWT secret must be at least 32 characters")
 	}
+	issuer := cfg.Issuer
+	if issuer == "" {
+		issuer = DefaultJWTIssuer
+	}
+	audience := cfg.Audience
+	if audience == "" {
+		audience = DefaultJWTAudience
+	}
 	return &JWTService{
-		secret: []byte(secret),
-		now:    time.Now,
+		secret:                []byte(secret),
+		issuer:                issuer,
+		audience:              audience,
+		allowLegacyIssuerless: cfg.AllowLegacyIssuerless,
+		now:                   time.Now,
 	}, nil
 }
 
@@ -103,6 +139,8 @@ func (s *JWTService) Sign(userID uuid.UUID, secVer int32) (string, error) {
 	claims := accessTokenClaims{
 		SecVer: secVer,
 		RegisteredClaims: jwt.RegisteredClaims{
+			Issuer:    s.issuer,
+			Audience:  jwt.ClaimStrings{s.audience},
 			Subject:   userID.String(),
 			IssuedAt:  jwt.NewNumericDate(now),
 			ExpiresAt: jwt.NewNumericDate(now.Add(AccessTokenTTLSeconds * time.Second)),
@@ -138,6 +176,12 @@ func (s *JWTService) Verify(tokenString string) (Claims, error) {
 	)
 	if err != nil || !tok.Valid {
 		return Claims{}, ErrInvalidToken
+	}
+	isLegacyIssuerless := parsed.Issuer == "" && len(parsed.Audience) == 0
+	if !s.allowLegacyIssuerless || !isLegacyIssuerless {
+		if parsed.Issuer != s.issuer || !slices.Contains(parsed.Audience, s.audience) {
+			return Claims{}, ErrInvalidToken
+		}
 	}
 	uid, err := uuid.Parse(parsed.Subject)
 	if err != nil || uid == uuid.Nil {

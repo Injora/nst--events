@@ -27,9 +27,10 @@ type ticketContextKey int
 
 const ticketScopeKey ticketContextKey = 1
 
-// TicketClaims binds a short-lived SSE ticket to a single user and stream scope.
+// TicketClaims binds a short-lived SSE ticket to a single user, security_version, and stream scope.
 type TicketClaims struct {
 	Sub     string `json:"sub"`
+	SecVer  int32  `json:"sec_ver"`
 	Stream  string `json:"stream"`
 	EventID string `json:"event_id,omitempty"`
 	Exp     int64  `json:"exp"`
@@ -51,9 +52,10 @@ func NewTicketSigner(secret string) *TicketSigner {
 }
 
 // Mint creates a short-lived (60s) scope-bound SSE ticket.
-func (s *TicketSigner) Mint(userID uuid.UUID, stream string, eventID *uuid.UUID) (string, error) {
+func (s *TicketSigner) Mint(userID uuid.UUID, secVer int32, stream string, eventID *uuid.UUID) (string, error) {
 	claims := TicketClaims{
 		Sub:    userID.String(),
+		SecVer: secVer,
 		Stream: stream,
 		Exp:    s.now().Add(sseTicketTTL).Unix(),
 	}
@@ -119,9 +121,10 @@ func TicketScopeFromContext(ctx context.Context) (TicketClaims, bool) {
 	return c, ok
 }
 
-// AuthenticateSSEOrTicket wraps authn to accept ?ticket=<sse_v1...> in addition to Bearer/?token=.
+// AuthenticateSSEOrTicket wraps authn to accept ?ticket=<sse_v1...> or Authorization: Bearer <jwt>.
+// Legacy ?token=<jwt> query strings are rejected (P3-02).
 func AuthenticateSSEOrTicket(authn middleware.Authenticator, signer *TicketSigner, next http.Handler) http.Handler {
-	bearerOrQuery := middleware.AuthenticateSSE(authn, nil)(next)
+	bearerOnly := middleware.Authenticate(authn, nil)(next)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if rawTicket := strings.TrimSpace(r.URL.Query().Get("ticket")); rawTicket != "" && signer != nil {
 			claims, err := signer.Verify(rawTicket)
@@ -135,7 +138,7 @@ func AuthenticateSSEOrTicket(authn middleware.Authenticator, signer *TicketSigne
 			next.ServeHTTP(w, r.WithContext(ctx))
 			return
 		}
-		bearerOrQuery.ServeHTTP(w, r)
+		bearerOnly.ServeHTTP(w, r)
 	})
 }
 
@@ -185,7 +188,17 @@ func (h *Handler) IssueTicket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ticket, err := h.signer.Mint(userID, req.Stream, eventIDPtr)
+	secVer, err := h.store.CheckUserActiveForSSE(r.Context(), userID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeProblem(w, http.StatusUnauthorized, "UNAUTHORIZED", "Account deactivated or not found")
+			return
+		}
+		writeProblem(w, http.StatusInternalServerError, "INTERNAL_SERVER_ERROR", "Failed to verify user status")
+		return
+	}
+
+	ticket, err := h.signer.Mint(userID, secVer, req.Stream, eventIDPtr)
 	if err != nil {
 		writeProblem(w, http.StatusInternalServerError, "INTERNAL_SERVER_ERROR", "Failed to issue SSE ticket")
 		return

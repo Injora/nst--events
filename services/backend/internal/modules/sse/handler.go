@@ -25,6 +25,7 @@ import (
 
 // Store defines the database operations required by the SSE handler.
 type Store interface {
+	CheckUserActiveForSSE(ctx context.Context, userID uuid.UUID) (int32, error)
 	CheckEventReadForSSE(ctx context.Context, userID, eventID uuid.UUID) (int32, error)
 	GetNotificationCursorForSSE(ctx context.Context, userID, notificationID uuid.UUID) (time.Time, error)
 	ListMissedNotificationsForSSE(ctx context.Context, userID uuid.UUID, afterCreatedAt time.Time, afterID uuid.UUID) ([]MissedNotification, error)
@@ -56,6 +57,23 @@ type AppPoolStore struct {
 // NewAppPoolStore wraps *database.AppPool for RLS-enforced SSE queries.
 func NewAppPoolStore(pool *database.AppPool) *AppPoolStore {
 	return &AppPoolStore{pool: pool}
+}
+
+// CheckUserActiveForSSE verifies the user exists, is not soft-deleted, and returns security_version.
+func (s *AppPoolStore) CheckUserActiveForSSE(ctx context.Context, userID uuid.UUID) (int32, error) {
+	var secVer int32
+	err := database.WithUserContext(ctx, s.pool, userID, func(q *sqlc.Queries) error {
+		user, qErr := q.GetUserByID(ctx, userID)
+		if qErr != nil {
+			return qErr
+		}
+		if user.DeletedAt.Valid {
+			return pgx.ErrNoRows
+		}
+		secVer = user.SecurityVersion
+		return nil
+	})
+	return secVer, err
 }
 
 // CheckEventReadForSSE verifies event read access under RLS and returns registration_count.
@@ -191,11 +209,26 @@ func (h *Handler) EventsLive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if scope, hasTicket := TicketScopeFromContext(r.Context()); hasTicket {
+	scope, hasTicket := TicketScopeFromContext(r.Context())
+	if hasTicket {
 		if scope.Stream != realtime.StreamTypeEventLive || !strings.EqualFold(scope.EventID, eventID.String()) {
 			writeProblem(w, http.StatusForbidden, "FORBIDDEN", "SSE ticket is not scoped to this event stream")
 			return
 		}
+	}
+
+	secVer, uErr := h.store.CheckUserActiveForSSE(r.Context(), userID)
+	if uErr != nil {
+		if errors.Is(uErr, pgx.ErrNoRows) {
+			writeProblem(w, http.StatusUnauthorized, "UNAUTHORIZED", "Account deactivated or not found")
+			return
+		}
+		writeProblem(w, http.StatusInternalServerError, "INTERNAL_SERVER_ERROR", "Failed to verify user status")
+		return
+	}
+	if hasTicket && scope.SecVer != secVer {
+		writeProblem(w, http.StatusUnauthorized, "UNAUTHORIZED", "Session revoked")
+		return
 	}
 
 	regCount, err := h.store.CheckEventReadForSSE(r.Context(), userID, eventID)
@@ -232,10 +265,15 @@ func (h *Handler) EventsLive(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	token := middleware.TokenFromRequest(r, true)
+	token := middleware.TokenFromRequest(r, false)
 	revalidate := func(ctx context.Context) bool {
 		if h.authn != nil && token != "" {
 			if _, authErr := h.authn.Authenticate(ctx, token); authErr != nil {
+				return false
+			}
+		} else {
+			curVer, curErr := h.store.CheckUserActiveForSSE(ctx, userID)
+			if curErr != nil || (hasTicket && scope.SecVer != curVer) {
 				return false
 			}
 		}
@@ -256,11 +294,26 @@ func (h *Handler) NotificationsLive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if scope, hasTicket := TicketScopeFromContext(r.Context()); hasTicket {
+	scope, hasTicket := TicketScopeFromContext(r.Context())
+	if hasTicket {
 		if scope.Stream != realtime.StreamTypeNotificationsLive {
 			writeProblem(w, http.StatusForbidden, "FORBIDDEN", "SSE ticket is not scoped to notifications stream")
 			return
 		}
+	}
+
+	secVer, uErr := h.store.CheckUserActiveForSSE(r.Context(), userID)
+	if uErr != nil {
+		if errors.Is(uErr, pgx.ErrNoRows) {
+			writeProblem(w, http.StatusUnauthorized, "UNAUTHORIZED", "Account deactivated or not found")
+			return
+		}
+		writeProblem(w, http.StatusInternalServerError, "INTERNAL_SERVER_ERROR", "Failed to verify user status")
+		return
+	}
+	if hasTicket && scope.SecVer != secVer {
+		writeProblem(w, http.StatusUnauthorized, "UNAUTHORIZED", "Session revoked")
+		return
 	}
 
 	channel := realtime.BuildUserNotificationChannel(userID)
@@ -273,12 +326,17 @@ func (h *Handler) NotificationsLive(w http.ResponseWriter, r *http.Request) {
 
 	initialFrames := h.buildNotificationCatchUp(r.Context(), userID, lastEventIDFromRequest(r))
 
-	token := middleware.TokenFromRequest(r, true)
+	token := middleware.TokenFromRequest(r, false)
 	revalidate := func(ctx context.Context) bool {
 		if h.authn != nil && token != "" {
 			if _, authErr := h.authn.Authenticate(ctx, token); authErr != nil {
 				return false
 			}
+			return true
+		}
+		curVer, curErr := h.store.CheckUserActiveForSSE(ctx, userID)
+		if curErr != nil || (hasTicket && scope.SecVer != curVer) {
+			return false
 		}
 		return true
 	}

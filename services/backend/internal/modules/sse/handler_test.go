@@ -35,10 +35,23 @@ func (m *mockAuth) Authenticate(_ context.Context, rawToken string) (uuid.UUID, 
 
 type mockStore struct {
 	eventAllowed atomic.Bool
+	userDeleted  atomic.Bool
+	userDBErr    atomic.Bool
+	secVer       atomic.Int32
 	regCount     int32
 	cursorTime   time.Time
 	cursorErr    error
 	missed       []MissedNotification
+}
+
+func (m *mockStore) CheckUserActiveForSSE(_ context.Context, _ uuid.UUID) (int32, error) {
+	if m.userDBErr.Load() {
+		return 0, errors.New("db unavailable")
+	}
+	if m.userDeleted.Load() {
+		return 0, pgx.ErrNoRows
+	}
+	return m.secVer.Load(), nil
 }
 
 func (m *mockStore) CheckEventReadForSSE(_ context.Context, _, _ uuid.UUID) (int32, error) {
@@ -350,7 +363,7 @@ func TestSSETicketMintingScopeAndExpiry(t *testing.T) {
 
 	// 5. Expired ticket is rejected (401)
 	signer.now = func() time.Time { return time.Now().Add(-2 * time.Minute) }
-	expiredTicket, _ := signer.Mint(userID, realtime.StreamTypeNotificationsLive, nil)
+	expiredTicket, _ := signer.Mint(userID, 0, realtime.StreamTypeNotificationsLive, nil)
 	signer.now = time.Now
 	reqExp, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/v1/notifications/live?ticket="+expiredTicket, nil)
 	expResp, err := http.DefaultClient.Do(reqExp)
@@ -360,5 +373,81 @@ func TestSSETicketMintingScopeAndExpiry(t *testing.T) {
 	_ = expResp.Body.Close()
 	if expResp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("expected 401 for expired ticket, got %d", expResp.StatusCode)
+	}
+
+	// 6. Legacy ?token= query JWT fallback is rejected (P3-02)
+	reqQueryTok, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/v1/notifications/live?token=valid-token", nil)
+	qResp, err := http.DefaultClient.Do(reqQueryTok)
+	if err != nil {
+		t.Fatalf("legacy query token: %v", err)
+	}
+	_ = qResp.Body.Close()
+	if qResp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for legacy ?token= query param, got %d", qResp.StatusCode)
+	}
+}
+
+func TestSSETicketRevalidationDisconnectsRevokedDeletedAndDBError(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		mutate func(s *mockStore)
+	}{
+		{name: "soft-deleted user", mutate: func(s *mockStore) { s.userDeleted.Store(true) }},
+		{name: "security_version incremented", mutate: func(s *mockStore) { s.secVer.Store(2) }},
+		{name: "db error fails closed", mutate: func(s *mockStore) { s.userDBErr.Store(true) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			userID := uuid.New()
+			authn := &mockAuth{uid: userID}
+			authn.allow.Store(true)
+			store := &mockStore{}
+			store.secVer.Store(1)
+			signer := NewTicketSigner("test-sse-ticket-secret-32-chars-minimum")
+			hub := realtime.NewHub(nil, 8, 100, nil)
+			h := NewHandler(hub, store, authn, Config{
+				HeartbeatInterval:    20 * time.Millisecond,
+				RevalidationInterval: 40 * time.Millisecond,
+				TicketSigner:         signer,
+			}, nil, nil)
+
+			r := chi.NewRouter()
+			r.Method(http.MethodGet, "/v1/notifications/live", AuthenticateSSEOrTicket(authn, signer, http.HandlerFunc(h.NotificationsLive)))
+			srv := httptest.NewServer(r)
+			defer func() {
+				hub.Shutdown()
+				srv.Close()
+			}()
+
+			ticket, err := signer.Mint(userID, 1, realtime.StreamTypeNotificationsLive, nil)
+			if err != nil {
+				t.Fatalf("Mint: %v", err)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/v1/notifications/live?ticket="+ticket, nil)
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatalf("connect SSE: %v", err)
+			}
+			defer func() { _ = resp.Body.Close() }()
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("expected 200, got %d", resp.StatusCode)
+			}
+
+			// Mutate user state while stream is active; next 40ms revalidation tick must close stream.
+			tc.mutate(store)
+			buf := make([]byte, 512)
+			closed := false
+			for range 40 {
+				_, rErr := resp.Body.Read(buf)
+				if rErr != nil {
+					closed = true
+					break
+				}
+			}
+			if !closed {
+				t.Fatalf("expected SSE stream to terminate on %s", tc.name)
+			}
+		})
 	}
 }

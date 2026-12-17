@@ -109,7 +109,7 @@ func TestPhaseJ_JWTAndTOTPAndSSETicketSecurityNegatives(t *testing.T) {
 
 	// SSE ticket tampering & scope binding.
 	signer := sse.NewTicketSigner("0123456789abcdef0123456789abcdef")
-	ticket, err := signer.Mint(uid, realtime.StreamTypeNotificationsLive, nil)
+	ticket, err := signer.Mint(uid, 1, realtime.StreamTypeNotificationsLive, nil)
 	if err != nil {
 		t.Fatalf("Mint: %v", err)
 	}

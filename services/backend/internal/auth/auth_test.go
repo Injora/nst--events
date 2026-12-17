@@ -209,3 +209,145 @@ func BenchmarkJWTVerify(b *testing.B) {
 		}
 	}
 }
+
+func signCustomClaimsToken(t *testing.T, secret string, iss string, aud jwt.ClaimStrings, uid uuid.UUID) string {
+	t.Helper()
+	now := time.Now().UTC()
+	claims := accessTokenClaims{
+		SecVer: 1,
+		RegisteredClaims: jwt.RegisteredClaims{
+			Issuer:    iss,
+			Audience:  aud,
+			Subject:   uid.String(),
+			IssuedAt:  jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(now.Add(15 * time.Minute)),
+		},
+	}
+	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
+	if err != nil {
+		t.Fatalf("SignedString: %v", err)
+	}
+	return tok
+}
+
+func TestJWTIssuerAudiencePolicy(t *testing.T) {
+	t.Parallel()
+	const secret = "0123456789abcdef0123456789abcdef"
+	uid := uuid.MustParse("44444444-4444-4444-8444-444444444444")
+
+	strictSvc, err := NewJWTServiceWithConfig(secret, JWTConfig{
+		Issuer:                DefaultJWTIssuer,
+		Audience:              DefaultJWTAudience,
+		AllowLegacyIssuerless: false,
+	})
+	if err != nil {
+		t.Fatalf("NewJWTServiceWithConfig strict: %v", err)
+	}
+
+	transitionSvc, err := NewJWTServiceWithConfig(secret, JWTConfig{
+		Issuer:                DefaultJWTIssuer,
+		Audience:              DefaultJWTAudience,
+		AllowLegacyIssuerless: true,
+	})
+	if err != nil {
+		t.Fatalf("NewJWTServiceWithConfig transition: %v", err)
+	}
+
+	signedTok, err := strictSvc.Sign(uid, 3)
+	if err != nil {
+		t.Fatalf("Sign: %v", err)
+	}
+
+	t.Run("signed token includes default iss and aud", func(t *testing.T) {
+		var parsed accessTokenClaims
+		_, parseErr := jwt.ParseWithClaims(signedTok, &parsed, func(_ *jwt.Token) (any, error) {
+			return []byte(secret), nil
+		})
+		if parseErr != nil {
+			t.Fatalf("ParseWithClaims: %v", parseErr)
+		}
+		if parsed.Issuer != DefaultJWTIssuer {
+			t.Fatalf("got iss %q, want %q", parsed.Issuer, DefaultJWTIssuer)
+		}
+		if len(parsed.Audience) != 1 || parsed.Audience[0] != DefaultJWTAudience {
+			t.Fatalf("got aud %v, want [%q]", parsed.Audience, DefaultJWTAudience)
+		}
+	})
+
+	t.Run("valid iss and aud accepted in strict mode", func(t *testing.T) {
+		if _, err := strictSvc.Verify(signedTok); err != nil {
+			t.Fatalf("expected strict Verify to pass, got %v", err)
+		}
+	})
+
+	t.Run("valid iss and aud accepted in transition mode", func(t *testing.T) {
+		if _, err := transitionSvc.Verify(signedTok); err != nil {
+			t.Fatalf("expected transition Verify to pass, got %v", err)
+		}
+	})
+
+	t.Run("wrong iss rejected in both modes", func(t *testing.T) {
+		tok := signCustomClaimsToken(t, secret, "evil-issuer", jwt.ClaimStrings{DefaultJWTAudience}, uid)
+		if _, err := strictSvc.Verify(tok); err == nil {
+			t.Fatal("expected strict mode to reject wrong iss")
+		}
+		if _, err := transitionSvc.Verify(tok); err == nil {
+			t.Fatal("expected transition mode to reject wrong iss")
+		}
+	})
+
+	t.Run("wrong aud rejected in both modes", func(t *testing.T) {
+		tok := signCustomClaimsToken(t, secret, DefaultJWTIssuer, jwt.ClaimStrings{"wrong-audience"}, uid)
+		if _, err := strictSvc.Verify(tok); err == nil {
+			t.Fatal("expected strict mode to reject wrong aud")
+		}
+		if _, err := transitionSvc.Verify(tok); err == nil {
+			t.Fatal("expected transition mode to reject wrong aud")
+		}
+	})
+
+	t.Run("legacy issuerless token accepted in transition mode", func(t *testing.T) {
+		tok := signCustomClaimsToken(t, secret, "", nil, uid)
+		if _, err := transitionSvc.Verify(tok); err != nil {
+			t.Fatalf("expected transition mode to accept legacy issuerless token, got %v", err)
+		}
+	})
+
+	t.Run("legacy issuerless token rejected in strict mode", func(t *testing.T) {
+		tok := signCustomClaimsToken(t, secret, "", nil, uid)
+		if _, err := strictSvc.Verify(tok); err == nil {
+			t.Fatal("expected strict mode to reject legacy issuerless token")
+		}
+	})
+
+	t.Run("partial iss without aud rejected in both modes", func(t *testing.T) {
+		tok := signCustomClaimsToken(t, secret, DefaultJWTIssuer, nil, uid)
+		if _, err := strictSvc.Verify(tok); err == nil {
+			t.Fatal("expected strict mode to reject missing aud")
+		}
+		if _, err := transitionSvc.Verify(tok); err == nil {
+			t.Fatal("expected transition mode to reject partial iss without aud")
+		}
+	})
+
+	t.Run("custom issuer and audience honored", func(t *testing.T) {
+		customSvc, err := NewJWTServiceWithConfig(secret, JWTConfig{
+			Issuer:                "custom-issuer",
+			Audience:              "custom-aud",
+			AllowLegacyIssuerless: false,
+		})
+		if err != nil {
+			t.Fatalf("NewJWTServiceWithConfig custom: %v", err)
+		}
+		tok, err := customSvc.Sign(uid, 1)
+		if err != nil {
+			t.Fatalf("Sign custom: %v", err)
+		}
+		if _, err := customSvc.Verify(tok); err != nil {
+			t.Fatalf("Verify custom: %v", err)
+		}
+		if _, err := strictSvc.Verify(tok); err == nil {
+			t.Fatal("expected default strict service to reject custom iss/aud token")
+		}
+	})
+}

@@ -21,6 +21,9 @@ type Config struct {
 	DatabaseURL                  string
 	DirectDatabaseURL            string
 	JWTSecret                    string
+	JWTIssuer                    string
+	JWTAudience                  string
+	JWTAllowLegacyIssuerless     bool
 	CookieSecret                 string
 	GoogleClientID               string
 	GoogleClientSecret           string
@@ -145,12 +148,24 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		return Config{}, errors.New("config: AUTH_EVENTS_IP_PEPPER is required")
 	}
 
+	jwtIssuer := strings.TrimSpace(getenv("JWT_ISSUER"))
+	if jwtIssuer == "" {
+		jwtIssuer = "nst-events-api"
+	}
+	jwtAudience := strings.TrimSpace(getenv("JWT_AUDIENCE"))
+	if jwtAudience == "" {
+		jwtAudience = "nst-events-clients"
+	}
+
 	cfg := Config{
 		NodeEnv:                      nodeEnv,
 		Port:                         port,
 		DatabaseURL:                  dbURL,
 		DirectDatabaseURL:            directDBURL,
 		JWTSecret:                    jwtSecret,
+		JWTIssuer:                    jwtIssuer,
+		JWTAudience:                  jwtAudience,
+		JWTAllowLegacyIssuerless:     parseBool(getenv("JWT_ALLOW_LEGACY_ISSUERLESS"), true),
 		CookieSecret:                 cookieSecret,
 		GoogleClientID:               googleClientID,
 		GoogleClientSecret:           googleClientSecret,

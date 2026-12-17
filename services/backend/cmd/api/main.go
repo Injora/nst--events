@@ -136,7 +136,11 @@ func run(logger *slog.Logger) error {
 		sseHub.Shutdown()
 	}()
 
-	jwtSvc, err := auth.NewJWTService(cfg.JWTSecret)
+	jwtSvc, err := auth.NewJWTServiceWithConfig(cfg.JWTSecret, auth.JWTConfig{
+		Issuer:                cfg.JWTIssuer,
+		Audience:              cfg.JWTAudience,
+		AllowLegacyIssuerless: cfg.JWTAllowLegacyIssuerless,
+	})
 	if err != nil {
 		appPool.Close()
 		return fmt.Errorf("init jwt service: %w", err)

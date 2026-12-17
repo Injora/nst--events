@@ -36,6 +36,11 @@ func (e *DomainError) Error() string {
 
 func (e *DomainError) Unwrap() error { return e.Err }
 
+// HTTPProblem returns the HTTP status, error code, and detail for RFC 7807 error mapping.
+func (e *DomainError) HTTPProblem() (int, string, string) {
+	return e.Status, e.Code, e.Detail
+}
+
 // BadRequest constructs a 400 DomainError.
 func BadRequest(detail string) *DomainError {
 	return &DomainError{Status: http.StatusBadRequest, Code: "BAD_REQUEST", Detail: detail}
