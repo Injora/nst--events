@@ -167,7 +167,9 @@ func (h *Handler) getBySlug(w http.ResponseWriter, r *http.Request) {
 	var resp map[string]any
 	err := database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		if uid, ok := middleware.UserIDFromContext(ctx); ok {
-			_, _ = tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String())
+			if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
+				return sErr
+			}
 		}
 		row := tx.QueryRow(ctx, `
 			SELECT id, owner_id, title, slug, tagline, category, tags, visibility::text AS status, like_count, created_at
@@ -511,7 +513,9 @@ func (h *Handler) listContributors(w http.ResponseWriter, r *http.Request) {
 	var items []map[string]any
 	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		if uid, ok := middleware.UserIDFromContext(ctx); ok {
-			_, _ = tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String())
+			if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
+				return sErr
+			}
 		}
 		rows, qErr := tx.Query(ctx, `SELECT id, user_id, invited_email, role, status::text FROM project_contributors WHERE project_id = $1`, pid)
 		if qErr != nil {

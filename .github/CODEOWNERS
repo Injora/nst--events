@@ -4,8 +4,7 @@
 # Core Package Ownership
 /packages/database/ @sohamdhande @nst-events-backend
 /packages/shared/ @sohamdhande @nst-events-core
-/apps/api/ @nst-events-backend
-/apps/worker/ @nst-events-backend
+/services/backend/ @sohamdhande @nst-events-backend
 /apps/dashboard/ @nst-events-frontend
 /apps/mobile/ @nst-events-mobile
 
