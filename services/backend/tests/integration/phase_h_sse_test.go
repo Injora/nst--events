@@ -231,7 +231,20 @@ func TestPhaseHSSEMultiReplicaDirectConnAuthAndRecovery(t *testing.T) {
 		t.Fatalf("expected 401 for unauthenticated SSE, got %d", unauthResp.StatusCode)
 	}
 
-	reqDraft, _ := http.NewRequestWithContext(ctx, http.MethodGet, srvA.URL+"/v1/events/"+draftEventID.String()+"/live?token="+tokenA, nil)
+	// Legacy ?token= query fallback must be rejected (P3-02).
+	reqLegacyToken, _ := http.NewRequestWithContext(ctx, http.MethodGet, srvA.URL+"/v1/events/"+publicEventID.String()+"/live?token="+tokenA, nil)
+	reqLegacyToken.Header.Set("X-App-Version", "1.0.0")
+	legacyResp, err := http.DefaultClient.Do(reqLegacyToken)
+	if err != nil {
+		t.Fatalf("legacy token req: %v", err)
+	}
+	_ = legacyResp.Body.Close()
+	if legacyResp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for legacy ?token= query param, got %d", legacyResp.StatusCode)
+	}
+
+	reqDraft, _ := http.NewRequestWithContext(ctx, http.MethodGet, srvA.URL+"/v1/events/"+draftEventID.String()+"/live", nil)
+	reqDraft.Header.Set("Authorization", "Bearer "+tokenA)
 	reqDraft.Header.Set("X-App-Version", "1.0.0")
 	draftResp, err := http.DefaultClient.Do(reqDraft)
 	if err != nil {
@@ -246,12 +259,12 @@ func TestPhaseHSSEMultiReplicaDirectConnAuthAndRecovery(t *testing.T) {
 	sCtx, sCancel := context.WithTimeout(ctx, 15*time.Second)
 	defer sCancel()
 
-	evRespA, evLinesA, evClosedA := openSSEClient(t, sCtx, srvA.URL+"/v1/events/"+publicEventID.String()+"/live?token="+tokenA, "", nil)
+	evRespA, evLinesA, evClosedA := openSSEClient(t, sCtx, srvA.URL+"/v1/events/"+publicEventID.String()+"/live", tokenA, nil)
 	defer func() { _ = evRespA.Body.Close() }()
 	evRespB, evLinesB, _ := openSSEClient(t, sCtx, srvB.URL+"/v1/events/"+publicEventID.String()+"/live", tokenB, nil)
 	defer func() { _ = evRespB.Body.Close() }()
 
-	notifRespA, notifLinesA, _ := openSSEClient(t, sCtx, srvA.URL+"/v1/notifications/live?token="+tokenA, "", map[string]string{
+	notifRespA, notifLinesA, _ := openSSEClient(t, sCtx, srvA.URL+"/v1/notifications/live", tokenA, map[string]string{
 		"Last-Event-ID": notif1ID.String(),
 	})
 	defer func() { _ = notifRespA.Body.Close() }()
@@ -353,7 +366,7 @@ func TestPhaseHSSEMultiReplicaDirectConnAuthAndRecovery(t *testing.T) {
 	}, "listenerA should reconnect after DirectConn termination")
 
 	// Reconnect to Replica A with Last-Event-ID and confirm authoritative snapshot + live pg_notify.
-	reconnResp, reconnLines, _ := openSSEClient(t, sCtx, srvA.URL+"/v1/events/"+publicEventID.String()+"/live?token="+tokenA, "", map[string]string{
+	reconnResp, reconnLines, _ := openSSEClient(t, sCtx, srvA.URL+"/v1/events/"+publicEventID.String()+"/live", tokenA, map[string]string{
 		"Last-Event-ID": "1",
 	})
 	defer func() { _ = reconnResp.Body.Close() }()
@@ -370,7 +383,8 @@ func TestPhaseHSSEMultiReplicaDirectConnAuthAndRecovery(t *testing.T) {
 
 	// 4. Graceful Hub Shutdown closes active stream and rejects new subscriptions with 503.
 	hubA.Shutdown()
-	reqPostShutdown, _ := http.NewRequestWithContext(ctx, http.MethodGet, srvA.URL+"/v1/notifications/live?token="+tokenA, nil)
+	reqPostShutdown, _ := http.NewRequestWithContext(ctx, http.MethodGet, srvA.URL+"/v1/notifications/live", nil)
+	reqPostShutdown.Header.Set("Authorization", "Bearer "+tokenA)
 	reqPostShutdown.Header.Set("X-App-Version", "1.0.0")
 	postResp, err := http.DefaultClient.Do(reqPostShutdown)
 	if err != nil {
