@@ -8,3 +8,5 @@ rules:
   operation-4xx-response: off
   # DEC-04: POST /v1/attendance/sync-offline is intentionally disabled in V1 and always returns 403 OFFLINE_SYNC_DISABLED.
   operation-2xx-response: off
+  # Chi prioritizes literal segments (e.g., /v1/events/public/{slug}, /v1/attendance/disputes/{id}) over parameterized siblings.
+  no-ambiguous-paths: off
