@@ -68,9 +68,9 @@ cmd_up() {
 
 cmd_prepare_db() {
   cmd_up
-  pg_exec psql -U postgres -d postgres -c "DROP DATABASE IF EXISTS nst_events_shadow;" >/dev/null
+  pg_exec psql -U postgres -d postgres -c "DROP DATABASE IF EXISTS nst_events_shadow WITH (FORCE);" >/dev/null
   pg_exec psql -U postgres -d postgres -c "CREATE DATABASE nst_events_shadow;" >/dev/null
-  pg_exec psql -U postgres -d postgres -c "DROP DATABASE IF EXISTS nst_events_test;" >/dev/null
+  pg_exec psql -U postgres -d postgres -c "DROP DATABASE IF EXISTS nst_events_test WITH (FORCE);" >/dev/null
   pg_exec psql -U postgres -d postgres -c "CREATE DATABASE nst_events_test;" >/dev/null
 
   export DATABASE_URL="postgresql://postgres:${CI_PG_ADMIN_PW}@${CI_PG_HOST}:${CI_PG_PORT}/nst_events_test?schema=public"
