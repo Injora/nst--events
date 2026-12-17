@@ -249,7 +249,8 @@ func (h *Handler) markAttendance(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	attemptLogged := false
+	attemptSuccess := false
+	attemptReason := ""
 	var resp struct {
 		AttendanceID  string `json:"attendance_id"`
 		Status        string `json:"status"`
@@ -264,8 +265,7 @@ func (h *Handler) markAttendance(w http.ResponseWriter, r *http.Request) {
 		qErr := tx.QueryRow(ctx, `SELECT qr_secret, open_at, close_at, event_id FROM get_session_qr_context($1::uuid)`, sessionID).
 			Scan(&qrSecret, &openAt, &closeAt, &evID)
 		if errors.Is(qErr, pgx.ErrNoRows) {
-			attemptLogged = true
-			h.logAttendanceAttempt(ctx, sessionID, uid, body, false, "SESSION_CLOSED")
+			attemptReason = "SESSION_CLOSED"
 			return httputil.UnprocessableEntity("SESSION_CLOSED")
 		}
 		if qErr != nil {
@@ -275,14 +275,12 @@ func (h *Handler) markAttendance(w http.ResponseWriter, r *http.Request) {
 
 		now := h.clock().UTC()
 		if now.Before(openAt) || now.After(closeAt) {
-			attemptLogged = true
-			h.logAttendanceAttempt(ctx, sessionID, uid, body, false, "SESSION_CLOSED")
+			attemptReason = "SESSION_CLOSED"
 			return httputil.UnprocessableEntity("SESSION_CLOSED")
 		}
 
 		if !VerifyQRPayload(sessionID, body.TOTPToken, qrSecret, now, h.totpWindowSeconds) {
-			attemptLogged = true
-			h.logAttendanceAttempt(ctx, sessionID, uid, body, false, "QR_EXPIRED")
+			attemptReason = "QR_EXPIRED"
 			return httputil.UnprocessableEntity("QR_EXPIRED")
 		}
 
@@ -305,8 +303,7 @@ func (h *Handler) markAttendance(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if !isNewStr.Valid || isNewStr.String != "true" {
-			attemptLogged = true
-			h.logAttendanceAttempt(ctx, sessionID, uid, body, false, "ALREADY_RECORDED")
+			attemptReason = "ALREADY_RECORDED"
 			return httputil.Conflict("ALREADY_RECORDED", "ALREADY_RECORDED")
 		}
 
@@ -315,8 +312,7 @@ func (h *Handler) markAttendance(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = json.Unmarshal(auditMetaRaw, &meta)
 
-		attemptLogged = true
-		h.logAttendanceAttempt(ctx, sessionID, uid, body, true, "")
+		attemptSuccess = true
 		resp.AttendanceID = attID.String()
 		resp.Status = status
 		resp.PointsAwarded = attendancePointsAwarded
@@ -324,13 +320,14 @@ func (h *Handler) markAttendance(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	if err != nil {
-		if !attemptLogged {
-			reason := extractSemanticReason(err)
-			h.logAttendanceAttempt(ctx, sessionID, uid, body, false, reason)
+		if attemptReason == "" {
+			attemptReason = extractSemanticReason(err)
 		}
+		h.logAttendanceAttempt(ctx, sessionID, uid, body, false, attemptReason)
 		httputil.HandleError(w, maskLocationVerificationError(ctx, h.logger, err))
 		return
 	}
+	h.logAttendanceAttempt(ctx, sessionID, uid, body, attemptSuccess, "")
 	httputil.WriteJSON(w, http.StatusCreated, resp)
 }
 

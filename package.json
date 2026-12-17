@@ -21,7 +21,7 @@
     "prettier": "3.9.6",
     "sinon": "^22.1.0",
     "turbo": "2.10.11",
-    "vite": "8.3.5"
+    "vite": "8.3.8"
   },
   "packageManager": "pnpm@9.0.0",
   "pnpm": {
@@ -41,7 +41,8 @@
       "decode-uri-component": ">=0.5.1",
       "compression": ">=1.8.2",
       "source-map-js": ">=1.2.2",
-      "vite": "8.3.5",
+      "vite": "8.3.8",
+      "semver": ">=7.8.6",
       "@nst/worker>zod": "4.6.7",
       "body-parser@1": "1.20.9",
       "body-parser@2": "2.4.0",
