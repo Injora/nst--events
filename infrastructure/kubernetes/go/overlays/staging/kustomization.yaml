@@ -1,0 +1,58 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: nst-events-staging
+
+resources:
+  - ../../base
+
+patches:
+  - patch: |-
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        name: nst-events-ingress
+      spec:
+        rules:
+          - host: staging-events.nstsdc.org
+            http:
+              paths:
+                - path: /health
+                  pathType: Prefix
+                  backend:
+                    service:
+                      name: nst-api-service
+                      port:
+                        number: 80
+                - path: /ready
+                  pathType: Prefix
+                  backend:
+                    service:
+                      name: nst-api-service
+                      port:
+                        number: 80
+                - path: /auth
+                  pathType: Prefix
+                  backend:
+                    service:
+                      name: nst-api-service
+                      port:
+                        number: 80
+                - path: /v1
+                  pathType: Prefix
+                  backend:
+                    service:
+                      name: nst-api-service
+                      port:
+                        number: 80
+                - path: /
+                  pathType: Prefix
+                  backend:
+                    service:
+                      name: nst-dashboard-service
+                      port:
+                        number: 80
+    target:
+      kind: Ingress
+      name: nst-events-ingress
+

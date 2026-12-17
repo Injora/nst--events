@@ -686,6 +686,23 @@
       "timeout_seconds": 180,
       "requires_docker": false,
       "enabled": true
+    },
+    {
+      "id": "k8s-kustomize-validate",
+      "description": "Validate Go Kubernetes Kustomize base and dev/staging/production overlays",
+      "targets": ["infrastructure/kubernetes/go"],
+      "phase": "K",
+      "category": "docker-k8s",
+      "toolchain": ["bash"],
+      "env": {},
+      "services": [],
+      "command": "bash -c 'set -euo pipefail; for dir in base overlays/dev overlays/staging overlays/production; do kubectl kustomize \"infrastructure/kubernetes/go/$dir\" >/dev/null; done'",
+      "mandatory_pr": true,
+      "profile": "fast",
+      "paths": ["infrastructure/kubernetes/go/**"],
+      "timeout_seconds": 60,
+      "requires_docker": false,
+      "enabled": true
     }
   ]
 }

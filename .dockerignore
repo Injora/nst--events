@@ -1,3 +1,16 @@
+# Version control & local secrets/keys
+.git/
+.gitignore
+*.pem
+*.key
+*.crt
+*.p12
+*.sqlite*
+scripts/ci/__pycache__/
+docs/
+tests/
+infrastructure/kubernetes/secrets.yaml
+
 # Node
 node_modules/
 **/node_modules/

@@ -1,0 +1,41 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: nst-events-dev
+
+resources:
+  - ../../base
+
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: nst-api
+      spec:
+        replicas: 1
+    target:
+      kind: Deployment
+      name: nst-api
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: nst-go-config
+      data:
+        NODE_ENV: "development"
+        RATE_LIMIT_REPLICAS: "1"
+    target:
+      kind: ConfigMap
+      name: nst-go-config
+  - patch: |-
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: nst-api-pdb
+      spec:
+        minAvailable: 0
+    target:
+      kind: PodDisruptionBudget
+      name: nst-api-pdb
+

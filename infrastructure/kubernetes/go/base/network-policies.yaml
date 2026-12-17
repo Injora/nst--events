@@ -1,0 +1,73 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app: nst-postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: nst-api
+        - podSelector:
+            matchLabels:
+              app: nst-worker
+        - podSelector:
+            matchLabels:
+              app: nst-migration
+        - podSelector:
+            matchLabels:
+              app: nst-postgres-backup
+        - podSelector:
+            matchLabels:
+              app: nst-pgbouncer
+      ports:
+        - protocol: TCP
+          port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pgbouncer-network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app: nst-pgbouncer
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: nst-api
+        - podSelector:
+            matchLabels:
+              app: nst-worker
+      ports:
+        - protocol: TCP
+          port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: worker-network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app: nst-worker
+  policyTypes:
+    - Ingress
+  ingress:
+    # Restrict worker /health, /ready, and /metrics to internal monitoring/kubelet traffic only
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 3002
+

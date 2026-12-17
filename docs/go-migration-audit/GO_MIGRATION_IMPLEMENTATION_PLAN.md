@@ -118,11 +118,11 @@ Phase E (Standard Domains) ─▶ [Gate: DEC-04] ─▶ Phase F (Reg/Attendance)
 - **Dependencies**: Phase I.
 - **Exit Criteria**: Verified in [PHASE-J-VALIDATION-REPORT.md](./PHASE-J-VALIDATION-REPORT.md). All 5 k6 scenarios, Go hot-path benchmarks, `-race` unit/integration suites, and `govulncheck` passed cleanly.
 
-## Phase K — Docker & Kubernetes Migration (`Effort: M`)
+## Phase K — Docker & Kubernetes Migration (`Effort: M`) — COMPLETE (MANIFESTS, IMAGES & CI)
 - **Objective**: Containerize Go `1.27.5` binaries and update K3s manifests & CI/CD safely.
-- **Tasks**: Multi-stage `golang:1.27.5-alpine@sha256:<placeholder-digest>` -> `gcr.io/distroless/static-debian12:nonroot@sha256:<placeholder-digest>` *(resolve real immutable digests during Phase K)* Dockerfiles for `api` and `worker`, update `.github/workflows/ci.yml` (pinning `go-version: '1.27.5'`) & `deploy.yml` (retaining `scripts/deploy-migration.sh` + Prisma Migrate per `DEC-06`), set `RATE_LIMIT_REPLICAS=6`, route `DATABASE_URL` via `nst-pgbouncer-service:5432`, add `DIRECT_DATABASE_URL` (`DEC-09`), align `API_INTERNAL_URL` in `dashboard-deployment.yaml` (`DEC-13`), add `containerPort: http` + `NetworkPolicy` gaps, tune K8s requests/limits from Phase J benchmarks, and verify backup/restore in staging.
+- **Tasks**: Multi-stage `golang:1.27.5-alpine@sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d` -> `gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab` Dockerfiles (`Dockerfile.go-api`, `Dockerfile.go-worker`, `Dockerfile.migrate`), Kustomize base + `dev`/`staging`/`production` overlays under `infrastructure/kubernetes/go/`, `RATE_LIMIT_REPLICAS=6`, `PGX_EXEC_MODE=exec`, `DIRECT_DATABASE_URL`, `ATTENDANCE_OFFLINE_SYNC_ENABLED=false`, Trivy + CycloneDX SBOM CI job in `.github/workflows/go-backend-ci.yml`, and hardened container smoke tests.
 - **Dependencies**: Phase J.
-- **Exit Criteria**: CI passes, K3s **staging** rollout, `deploy-rollout.sh`, and backup/restore drills pass.
+- **Exit Criteria**: Documented in [PHASE-K-IMPLEMENTATION-PLAN.md](./PHASE-K-IMPLEMENTATION-PLAN.md). Local container smoke tests, Kustomize rendering, and CI checks pass; live cluster rollout & `deploy.yml` cutover deferred to Phase L.
 
 ## Phase L — Final Verification & Launch Readiness (`Effort: S`)
 - **Objective**: Pre-launch sign-off across security, database, API parity, and cluster operations before production cutover.

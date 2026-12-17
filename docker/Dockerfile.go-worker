@@ -1,0 +1,48 @@
+# syntax=docker/dockerfile:1
+# Hardened multi-stage Dockerfile for NST-Events Go Background Worker (services/backend/cmd/worker)
+
+FROM golang:1.27.5-alpine@sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d AS builder
+
+ARG TARGETOS=linux
+ARG TARGETARCH=amd64
+ARG GIT_COMMIT=unknown
+ARG BUILD_DATE=unknown
+
+WORKDIR /src/services/backend
+
+RUN apk add --no-cache ca-certificates tzdata
+
+COPY services/backend/go.mod services/backend/go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod \
+    go mod download
+
+COPY services/backend/ ./
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
+    go build -trimpath \
+      -ldflags="-s -w -X main.commit=${GIT_COMMIT} -X main.buildDate=${BUILD_DATE}" \
+      -o /out/nst-worker ./cmd/worker
+
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab AS runner
+
+ARG GIT_COMMIT=unknown
+
+LABEL org.opencontainers.image.title="nst-worker" \
+      org.opencontainers.image.description="NST-Events Go background notification and maintenance worker" \
+      org.opencontainers.image.source="https://github.com/nst-sdc/nst--events" \
+      org.opencontainers.image.revision="${GIT_COMMIT}"
+
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=builder /usr/share/zoneinfo /usr/share/zoneinfo
+COPY --from=builder /out/nst-worker /usr/local/bin/nst-worker
+
+ENV NODE_ENV=production \
+    WORKER_PORT=3002 \
+    TZ=Asia/Kolkata
+
+USER nonroot:nonroot
+EXPOSE 3002
+
+ENTRYPOINT ["/usr/local/bin/nst-worker"]
+
