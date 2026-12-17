@@ -1447,6 +1447,24 @@ END;
 $$;
 
 --
+-- Name: event_has_released_form(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.event_has_released_form(p_event_id uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.event_forms ef
+    WHERE ef.event_id = p_event_id
+      AND ef.published_at IS NOT NULL
+      AND ef.release_at IS NOT NULL
+      AND ef.release_at <= now()
+  );
+$$;
+
+--
 -- Name: find_user_by_institutional_email(text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -7595,7 +7613,7 @@ CREATE POLICY "Allow PLATFORM_ADMIN INSERT on rate_limit_settings" ON public.rat
 -- Name: auth_events Allow PLATFORM_ADMIN SELECT on auth_events; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "Allow PLATFORM_ADMIN SELECT on auth_events" ON public.auth_events FOR SELECT USING (((public.current_user_id() IS NOT NULL) AND (EXISTS ( SELECT 1
+CREATE POLICY "Allow PLATFORM_ADMIN SELECT on auth_events" ON public.auth_events FOR SELECT TO nst_app USING (((public.current_user_id() IS NOT NULL) AND (EXISTS ( SELECT 1
    FROM public.users u
   WHERE ((u.id = public.current_user_id()) AND (u.global_role = 'PLATFORM_ADMIN'::public."GlobalRole"))))));
 
@@ -7738,7 +7756,7 @@ CREATE POLICY "Allow SELECT on event_form_fields" ON public.event_form_fields FO
 -- Name: event_forms Allow SELECT on event_forms; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "Allow SELECT on event_forms" ON public.event_forms FOR SELECT USING (((EXISTS ( SELECT 1
+CREATE POLICY "Allow SELECT on event_forms" ON public.event_forms FOR SELECT TO nst_app USING (((EXISTS ( SELECT 1
    FROM public.users u
   WHERE ((u.id = public.current_user_id()) AND (u.global_role = ANY (ARRAY['PLATFORM_ADMIN'::public."GlobalRole", 'FACULTY_ADMIN'::public."GlobalRole"]))))) OR (EXISTS ( SELECT 1
    FROM public.event_clubs ec
@@ -7763,7 +7781,7 @@ CREATE POLICY "Allow SELECT on event_registration_responses" ON public.event_reg
 -- Name: event_registrations Allow SELECT on event_registrations; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "Allow SELECT on event_registrations" ON public.event_registrations FOR SELECT USING (((user_id = public.current_user_id()) OR (EXISTS ( SELECT 1
+CREATE POLICY "Allow SELECT on event_registrations" ON public.event_registrations FOR SELECT TO nst_app USING (((user_id = public.current_user_id()) OR (EXISTS ( SELECT 1
    FROM public.event_clubs ec
   WHERE ((ec.event_id = event_registrations.event_id) AND public.has_club_role(ec.club_id, public.current_user_id(), ARRAY['CLUB_ADMIN'::text, 'CORE_MEMBER'::text, 'FACULTY_MENTOR'::text])))) OR (EXISTS ( SELECT 1
    FROM public.users u
@@ -8104,6 +8122,12 @@ CREATE POLICY "Allow nst_app INSERT on auth_events" ON public.auth_events FOR IN
 CREATE POLICY "Allow nst_worker DELETE on auth_events" ON public.auth_events FOR DELETE TO nst_worker USING (true);
 
 --
+-- Name: auth_events Allow nst_worker SELECT on auth_events; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Allow nst_worker SELECT on auth_events" ON public.auth_events FOR SELECT TO nst_worker USING (true);
+
+--
 -- Name: event_form_fields Allow organizers to DELETE event_form_fields; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -8165,7 +8189,7 @@ CREATE POLICY "Allow organizers to UPDATE event_form_fields" ON public.event_for
 -- Name: event_forms Allow organizers to UPDATE event_forms; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "Allow organizers to UPDATE event_forms" ON public.event_forms FOR UPDATE USING (((EXISTS ( SELECT 1
+CREATE POLICY "Allow organizers to UPDATE event_forms" ON public.event_forms FOR UPDATE TO nst_app USING (((EXISTS ( SELECT 1
    FROM public.users u
   WHERE ((u.id = public.current_user_id()) AND (u.global_role = ANY (ARRAY['PLATFORM_ADMIN'::public."GlobalRole", 'FACULTY_ADMIN'::public."GlobalRole"]))))) OR (EXISTS ( SELECT 1
    FROM public.event_clubs ec
@@ -8512,9 +8536,7 @@ CREATE POLICY "Worker system access to event_forms" ON public.event_forms TO nst
 -- Name: event_registrations Worker system access to event_registrations; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "Worker system access to event_registrations" ON public.event_registrations FOR SELECT TO nst_worker USING ((EXISTS ( SELECT 1
-   FROM public.event_forms ef
-  WHERE ((ef.event_id = event_registrations.event_id) AND (ef.release_at <= now()) AND (ef.notified_at IS NULL)))));
+CREATE POLICY "Worker system access to event_registrations" ON public.event_registrations FOR SELECT TO nst_worker USING (public.event_has_released_form(event_id));
 
 --
 -- Name: notification_jobs Worker system access to notification_jobs; Type: POLICY; Schema: public; Owner: -

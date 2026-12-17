@@ -105,6 +105,7 @@ cmd_run_pgbouncer_test() {
   DATABASE_URL="postgresql://nst_app:${CI_NST_APP_PW}@${CI_PGB_HOST}:${CI_PGB_PORT}/nst_events_test?sslmode=disable" \
   DIRECT_DATABASE_URL="postgresql://nst_app:${CI_NST_APP_PW}@${CI_PG_HOST}:${CI_PG_PORT}/nst_events_test?sslmode=disable" \
   ADMIN_DATABASE_URL="postgresql://postgres:${CI_PG_ADMIN_PW}@${CI_PG_HOST}:${CI_PG_PORT}/nst_events_test?sslmode=disable" \
+  WORKER_DATABASE_URL="postgresql://nst_worker:${CI_NST_WORKER_PW}@${CI_PG_HOST}:${CI_PG_PORT}/nst_events_test?sslmode=disable" \
   DB_QUERY_EXEC_MODE="${mode}" \
     make -C "${REPO_ROOT}/services/backend" test-integration
 }
