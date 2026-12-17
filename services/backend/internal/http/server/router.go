@@ -32,10 +32,12 @@ import (
 	"github.com/nst-sdc/nst--events/services/backend/internal/modules/policies"
 	"github.com/nst-sdc/nst--events/services/backend/internal/modules/projects"
 	"github.com/nst-sdc/nst--events/services/backend/internal/modules/registrations"
+	"github.com/nst-sdc/nst--events/services/backend/internal/modules/sse"
 	"github.com/nst-sdc/nst--events/services/backend/internal/modules/students"
 	"github.com/nst-sdc/nst--events/services/backend/internal/modules/teams"
 	"github.com/nst-sdc/nst--events/services/backend/internal/modules/users"
 	"github.com/nst-sdc/nst--events/services/backend/internal/observability"
+	"github.com/nst-sdc/nst--events/services/backend/internal/realtime"
 )
 
 // ReadinessChecker abstracts database readiness checks for /ready.
@@ -53,6 +55,7 @@ type RouterDeps struct {
 	RateLimiter middleware.RateLimiter
 	Pool        *database.AppPool
 	AuthService *auth.Service
+	SSEHub      *realtime.Hub
 }
 
 // ValidateRouterDeps enforces production safety invariants before serving traffic.
@@ -143,6 +146,22 @@ func NewRouter(deps RouterDeps) http.Handler {
 				v1.Mount("/policies", polHandler.PublicRoutes())
 				v1.Mount("/field-definitions", fielddefs.NewHandler(deps.Pool).Routes(authn))
 				v1.Mount("/notifications", notifications.NewHandler(deps.Pool).Routes(authn))
+				if deps.SSEHub != nil {
+					sseAuthn := middleware.AuthenticateSSE(deps.AuthService, deps.Logger)
+					sseHandler := sse.NewHandler(
+						deps.SSEHub,
+						sse.NewAppPoolStore(deps.Pool),
+						deps.AuthService,
+						sse.Config{
+							HeartbeatInterval:    deps.Config.SSEHeartbeatInterval,
+							RevalidationInterval: deps.Config.SSERevalidationInterval,
+						},
+						deps.Logger,
+						deps.Metrics,
+					)
+					v1.With(sseAuthn).Get("/notifications/live", sseHandler.NotificationsLive)
+					v1.With(sseAuthn).Get("/events/{id}/live", sseHandler.EventsLive)
+				}
 				v1.With(authn).Get("/dashboard/summary", dashboard.NewHandler(deps.Pool).Summary)
 				v1.Mount("/students", students.NewHandler(deps.Pool).Routes(authn))
 				v1.Mount("/projects", projHandler.Routes(authn, optAuthn))

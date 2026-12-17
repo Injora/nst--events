@@ -15,6 +15,8 @@ type Querier interface {
 	AddClubMembership(ctx context.Context, arg AddClubMembershipParams) (AddClubMembershipRow, error)
 	ArchiveNotificationJob(ctx context.Context, arg ArchiveNotificationJobParams) error
 	CheckAttendanceEligibilityRPC(ctx context.Context, arg CheckAttendanceEligibilityRPCParams) error
+	// Phase H: SSE & Real-Time Features (authorization + Last-Event-ID catch-up)
+	CheckEventReadForSSE(ctx context.Context, eventID uuid.UUID) (CheckEventReadForSSERow, error)
 	// Phase G: Go Background Worker Queries (DEC-03, DEC-12)
 	ClaimNotificationJobs(ctx context.Context, limit int32) ([]ClaimNotificationJobsRow, error)
 	ClaimReleasedEventForms(ctx context.Context) ([]ClaimReleasedEventFormsRow, error)
@@ -44,6 +46,7 @@ type Querier interface {
 	GetClubByID(ctx context.Context, id uuid.UUID) (GetClubByIDRow, error)
 	GetEventForTeams(ctx context.Context, id uuid.UUID) (GetEventForTeamsRow, error)
 	GetLastPolicyAuditActor(ctx context.Context) (GetLastPolicyAuditActorRow, error)
+	GetNotificationCursorForSSE(ctx context.Context, arg GetNotificationCursorForSSEParams) (GetNotificationCursorForSSERow, error)
 	GetNotificationPreferences(ctx context.Context, userID uuid.UUID) (GetNotificationPreferencesRow, error)
 	GetNotificationQueueDepth(ctx context.Context) ([]GetNotificationQueueDepthRow, error)
 	GetNotificationReadAt(ctx context.Context, arg GetNotificationReadAtParams) (pgtype.Timestamptz, error)
@@ -84,6 +87,7 @@ type Querier interface {
 	ListEventSessionsForExport(ctx context.Context, eventID uuid.UUID) ([]ListEventSessionsForExportRow, error)
 	ListEventTeamsAsc(ctx context.Context, arg ListEventTeamsAscParams) ([]ListEventTeamsAscRow, error)
 	ListFieldDefinitions(ctx context.Context) ([]ListFieldDefinitionsRow, error)
+	ListMissedNotificationsForSSE(ctx context.Context, arg ListMissedNotificationsForSSEParams) ([]ListMissedNotificationsForSSERow, error)
 	ListRegisteredUsersForEvent(ctx context.Context, eventID uuid.UUID) ([]uuid.UUID, error)
 	ListUpcomingRegisteredEvents(ctx context.Context, userID uuid.UUID) ([]ListUpcomingRegisteredEventsRow, error)
 	ListUserClubMembershipsWithClub(ctx context.Context, userID uuid.UUID) ([]ListUserClubMembershipsWithClubRow, error)

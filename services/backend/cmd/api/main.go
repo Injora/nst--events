@@ -23,6 +23,7 @@ import (
 	"github.com/nst-sdc/nst--events/services/backend/internal/http/middleware"
 	"github.com/nst-sdc/nst--events/services/backend/internal/http/server"
 	"github.com/nst-sdc/nst--events/services/backend/internal/observability"
+	"github.com/nst-sdc/nst--events/services/backend/internal/realtime"
 )
 
 type appRateLimitRepo struct {
@@ -118,6 +119,22 @@ func run(logger *slog.Logger) error {
 	}()
 
 	metrics := observability.NewMetrics()
+	sseHub := realtime.NewHub(nil, cfg.SSEMaxPendingEvents, cfg.SSEMaxConnections, metrics)
+	pgListener := realtime.NewPGListener(cfg.DirectDatabaseURL, sseHub, cfg.SSEReconnectMaxBackoff, logger, metrics)
+	sseHub.SetListener(pgListener)
+	bgWG.Add(1)
+	go func() {
+		defer bgWG.Done()
+		pgListener.Run(ctx)
+	}()
+	// Close active SSE streams immediately when shutdown begins so http.Server.Shutdown does not block.
+	bgWG.Add(1)
+	go func() {
+		defer bgWG.Done()
+		<-ctx.Done()
+		sseHub.Shutdown()
+	}()
+
 	rateLimiter := middleware.NewMemoryRateLimiter(
 		cfg.NodeEnv,
 		time.Duration(cfg.RateLimitWindowSeconds)*time.Second,
@@ -145,6 +162,7 @@ func run(logger *slog.Logger) error {
 		RateLimiter: rateLimiter,
 		Pool:        appPool,
 		AuthService: authSvc,
+		SSEHub:      sseHub,
 	}
 	if err := server.ValidateRouterDeps(deps); err != nil {
 		appPool.Close()

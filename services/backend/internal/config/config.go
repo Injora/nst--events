@@ -9,6 +9,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const defaultIPPepper = "nst-events-auth-ip-pepper-default-salt"
@@ -39,6 +40,11 @@ type Config struct {
 	RateLimitUnauthMax           int
 	TOTPWindowSeconds            int
 	AttendanceOfflineSyncEnabled bool
+	SSEHeartbeatInterval         time.Duration
+	SSEMaxPendingEvents          int
+	SSEMaxConnections            int
+	SSERevalidationInterval      time.Duration
+	SSEReconnectMaxBackoff       time.Duration
 }
 
 // LogValue redacts all sensitive credentials and tokens when Config is logged.
@@ -164,6 +170,11 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		RateLimitUnauthMax:           parsePositiveInt(getenv("RATE_LIMIT_UNAUTH_MAX"), 2000),
 		TOTPWindowSeconds:            parsePositiveInt(getenv("TOTP_WINDOW_SECONDS"), 30),
 		AttendanceOfflineSyncEnabled: parseBool(getenv("ATTENDANCE_OFFLINE_SYNC_ENABLED"), false),
+		SSEHeartbeatInterval:         time.Duration(parsePositiveInt(getenv("SSE_HEARTBEAT_INTERVAL_MS"), 30_000)) * time.Millisecond,
+		SSEMaxPendingEvents:          parsePositiveInt(getenv("SSE_MAX_PENDING_EVENTS"), 32),
+		SSEMaxConnections:            parseNonNegativeInt(getenv("SSE_MAX_CONNECTIONS"), 2000),
+		SSERevalidationInterval:      time.Duration(parsePositiveInt(getenv("SSE_REVALIDATION_INTERVAL_MS"), 60_000)) * time.Millisecond,
+		SSEReconnectMaxBackoff:       time.Duration(parsePositiveInt(getenv("SSE_RECONNECT_MAX_BACKOFF_MS"), 30_000)) * time.Millisecond,
 	}
 
 	if cfg.AttendanceOfflineSyncEnabled {
@@ -239,6 +250,14 @@ func parseBool(raw string, fallback bool) bool {
 func parsePositiveInt(raw string, fallback int) int {
 	v, err := strconv.Atoi(strings.TrimSpace(raw))
 	if err != nil || v <= 0 {
+		return fallback
+	}
+	return v
+}
+
+func parseNonNegativeInt(raw string, fallback int) int {
+	v, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil || v < 0 {
 		return fallback
 	}
 	return v

@@ -37,28 +37,38 @@ func UserIDFromContext(ctx context.Context) (uuid.UUID, bool) {
 
 // Authenticate enforces Bearer JWT authentication + live securityVersion check.
 func Authenticate(authn Authenticator, logger *slog.Logger) func(http.Handler) http.Handler {
-	return authenticateMiddleware(authn, logger, true)
+	return authenticateMiddleware(authn, logger, true, false)
+}
+
+// AuthenticateSSE enforces Bearer JWT authentication via Authorization header or ?token= query parameter
+// (required for browser EventSource compatibility).
+func AuthenticateSSE(authn Authenticator, logger *slog.Logger) func(http.Handler) http.Handler {
+	return authenticateMiddleware(authn, logger, true, true)
 }
 
 // OptionalAuthenticate authenticates if a Bearer header is present, or allows anonymous access when absent.
 func OptionalAuthenticate(authn Authenticator, logger *slog.Logger) func(http.Handler) http.Handler {
-	return authenticateMiddleware(authn, logger, false)
+	return authenticateMiddleware(authn, logger, false, false)
 }
 
-func authenticateMiddleware(authn Authenticator, logger *slog.Logger, required bool) func(http.Handler) http.Handler {
+// TokenFromRequest extracts the Bearer token from the Authorization header, or from ?token=
+// when allowQueryToken is true.
+func TokenFromRequest(r *http.Request, allowQueryToken bool) string {
+	rawHeader := r.Header.Get("Authorization")
+	if rawHeader != "" && strings.HasPrefix(rawHeader, "Bearer ") {
+		return strings.TrimSpace(strings.TrimPrefix(rawHeader, "Bearer "))
+	}
+	if allowQueryToken {
+		return strings.TrimSpace(r.URL.Query().Get("token"))
+	}
+	return ""
+}
+
+func authenticateMiddleware(authn Authenticator, logger *slog.Logger, required, allowQueryToken bool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			rawHeader := r.Header.Get("Authorization")
-			if rawHeader == "" || !strings.HasPrefix(rawHeader, "Bearer ") {
-				if !required {
-					next.ServeHTTP(w, r)
-					return
-				}
-				writeProblem(w, http.StatusUnauthorized, "UNAUTHORIZED", "Missing or invalid Authorization header")
-				return
-			}
+			token := TokenFromRequest(r, allowQueryToken)
 
-			token := strings.TrimSpace(strings.TrimPrefix(rawHeader, "Bearer "))
 			if token == "" {
 				if !required {
 					next.ServeHTTP(w, r)

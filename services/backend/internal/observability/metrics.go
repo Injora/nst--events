@@ -13,11 +13,19 @@ import (
 
 // Metrics holds the isolated Prometheus registry and canonical API metrics.
 type Metrics struct {
-	Registry            *prometheus.Registry
-	HTTPRequestsTotal   *prometheus.CounterVec
-	HTTPRequestDuration *prometheus.HistogramVec
-	RateLimitExceeded   *prometheus.CounterVec
-	SSEActiveConns      *prometheus.GaugeVec
+	Registry              *prometheus.Registry
+	HTTPRequestsTotal     *prometheus.CounterVec
+	HTTPRequestDuration   *prometheus.HistogramVec
+	RateLimitExceeded     *prometheus.CounterVec
+	SSEActiveConns        *prometheus.GaugeVec
+	SSEConnectionsTotal   *prometheus.CounterVec
+	SSEEventsPublished    *prometheus.CounterVec
+	SSEEventsDelivered    *prometheus.CounterVec
+	SSEListenerReconnects prometheus.Counter
+	SSENotificationErrors *prometheus.CounterVec
+	SSESubscriberOverflow *prometheus.CounterVec
+	SSEWriteErrors        *prometheus.CounterVec
+	SSEResyncTotal        *prometheus.CounterVec
 }
 
 // NewMetrics constructs an isolated Prometheus registry with canonical nst_api_* metrics.
@@ -61,14 +69,98 @@ func NewMetrics() *Metrics {
 		[]string{"stream_type"},
 	)
 
-	reg.MustRegister(reqTotal, reqDur, rateLimitTotal, sseConns)
+	sseConnsTotal := prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "nst_api_sse_connections_total",
+			Help: "Total SSE connection lifecycle transitions by stream_type and outcome",
+		},
+		[]string{"stream_type", "outcome"},
+	)
+
+	ssePublished := prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "nst_api_sse_events_published_total",
+			Help: "Total SSE events published to local channel subscribers",
+		},
+		[]string{"stream_type"},
+	)
+
+	sseDelivered := prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "nst_api_sse_events_delivered_total",
+			Help: "Total SSE events flushed to connected clients",
+		},
+		[]string{"stream_type"},
+	)
+
+	sseReconnects := prometheus.NewCounter(
+		prometheus.CounterOpts{
+			Name: "nst_api_sse_listener_reconnects_total",
+			Help: "Total PostgreSQL LISTEN/NOTIFY connection reconnect attempts",
+		},
+	)
+
+	sseNotifErrors := prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "nst_api_sse_notification_errors_total",
+			Help: "Total PostgreSQL notification listener errors by reason",
+		},
+		[]string{"reason"},
+	)
+
+	sseOverflow := prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "nst_api_sse_subscriber_overflow_total",
+			Help: "Total slow SSE subscribers evicted due to bounded buffer overflow",
+		},
+		[]string{"stream_type"},
+	)
+
+	sseWriteErrs := prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "nst_api_sse_write_errors_total",
+			Help: "Total SSE response stream write/flush errors",
+		},
+		[]string{"stream_type"},
+	)
+
+	sseResync := prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "nst_api_sse_resync_total",
+			Help: "Total SSE Last-Event-ID replay/resync attempts by stream_type and outcome",
+		},
+		[]string{"stream_type", "outcome"},
+	)
+
+	reg.MustRegister(
+		reqTotal,
+		reqDur,
+		rateLimitTotal,
+		sseConns,
+		sseConnsTotal,
+		ssePublished,
+		sseDelivered,
+		sseReconnects,
+		sseNotifErrors,
+		sseOverflow,
+		sseWriteErrs,
+		sseResync,
+	)
 
 	return &Metrics{
-		Registry:            reg,
-		HTTPRequestsTotal:   reqTotal,
-		HTTPRequestDuration: reqDur,
-		RateLimitExceeded:   rateLimitTotal,
-		SSEActiveConns:      sseConns,
+		Registry:              reg,
+		HTTPRequestsTotal:     reqTotal,
+		HTTPRequestDuration:   reqDur,
+		RateLimitExceeded:     rateLimitTotal,
+		SSEActiveConns:        sseConns,
+		SSEConnectionsTotal:   sseConnsTotal,
+		SSEEventsPublished:    ssePublished,
+		SSEEventsDelivered:    sseDelivered,
+		SSEListenerReconnects: sseReconnects,
+		SSENotificationErrors: sseNotifErrors,
+		SSESubscriberOverflow: sseOverflow,
+		SSEWriteErrors:        sseWriteErrs,
+		SSEResyncTotal:        sseResync,
 	}
 }
 
