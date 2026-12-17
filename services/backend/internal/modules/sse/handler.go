@@ -128,11 +128,12 @@ func (s *AppPoolStore) ListMissedNotificationsForSSE(ctx context.Context, userID
 	return out, err
 }
 
-// Handler serves /v1/events/{id}/live and /v1/notifications/live.
+// Handler serves /v1/events/{id}/live, /v1/notifications/live, and /v1/sse/ticket.
 type Handler struct {
 	hub                  SubscriberHub
 	store                Store
 	authn                middleware.Authenticator
+	signer               *TicketSigner
 	heartbeatInterval    time.Duration
 	revalidationInterval time.Duration
 	logger               *slog.Logger
@@ -143,6 +144,7 @@ type Handler struct {
 type Config struct {
 	HeartbeatInterval    time.Duration
 	RevalidationInterval time.Duration
+	TicketSigner         *TicketSigner
 }
 
 // NewHandler constructs an SSE Handler.
@@ -166,6 +168,7 @@ func NewHandler(
 		hub:                  hub,
 		store:                store,
 		authn:                authn,
+		signer:               cfg.TicketSigner,
 		heartbeatInterval:    hb,
 		revalidationInterval: reval,
 		logger:               logger,
@@ -186,6 +189,13 @@ func (h *Handler) EventsLive(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeProblem(w, http.StatusUnprocessableEntity, "UNPROCESSABLE_ENTITY", "Invalid event ID format")
 		return
+	}
+
+	if scope, hasTicket := TicketScopeFromContext(r.Context()); hasTicket {
+		if scope.Stream != realtime.StreamTypeEventLive || !strings.EqualFold(scope.EventID, eventID.String()) {
+			writeProblem(w, http.StatusForbidden, "FORBIDDEN", "SSE ticket is not scoped to this event stream")
+			return
+		}
 	}
 
 	regCount, err := h.store.CheckEventReadForSSE(r.Context(), userID, eventID)
@@ -244,6 +254,13 @@ func (h *Handler) NotificationsLive(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		writeProblem(w, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication required")
 		return
+	}
+
+	if scope, hasTicket := TicketScopeFromContext(r.Context()); hasTicket {
+		if scope.Stream != realtime.StreamTypeNotificationsLive {
+			writeProblem(w, http.StatusForbidden, "FORBIDDEN", "SSE ticket is not scoped to notifications stream")
+			return
+		}
 	}
 
 	channel := realtime.BuildUserNotificationChannel(userID)
@@ -445,6 +462,8 @@ func writeProblem(w http.ResponseWriter, status int, code, detail string) {
 		typeURI = "https://api.nstsdc.org/errors/bad-request"
 	case http.StatusUnauthorized:
 		typeURI = "https://api.nstsdc.org/errors/unauthorized"
+	case http.StatusForbidden:
+		typeURI = "https://api.nstsdc.org/errors/forbidden"
 	case http.StatusNotFound:
 		typeURI = "https://api.nstsdc.org/errors/not-found"
 	case http.StatusUnprocessableEntity:

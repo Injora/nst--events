@@ -12,7 +12,9 @@ import (
 	"github.com/nst-sdc/nst--events/services/backend/internal/http/openapi"
 )
 
-type stubServer struct{}
+type stubServer struct {
+	openapi.ServerInterface
+}
 
 func (stubServer) GetHealth(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json")

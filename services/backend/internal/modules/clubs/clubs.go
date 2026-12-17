@@ -220,16 +220,71 @@ func (h *Handler) analytics(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	var resp map[string]any
-	err = database.WithUserContext(ctx, h.pool, uid, func(q *sqlc.Queries) error {
+	err = database.WithUserContextTx(ctx, h.pool, uid, func(tx pgx.Tx, q *sqlc.Queries) error {
 		counts, cErr := q.GetClubAnalyticsCounts(ctx, clubID)
 		if cErr != nil {
 			return cErr
 		}
+
+		pipeline := map[string]int{
+			"DRAFT":            0,
+			"PENDING_APPROVAL": 0,
+			"PUBLISHED":        0,
+			"LOCKED":           0,
+			"ARCHIVED":         0,
+		}
+		rows, pErr := tx.Query(ctx, `
+			SELECT e.state::text, COUNT(*)::int
+			FROM events e
+			JOIN event_clubs ec ON ec.event_id = e.id
+			WHERE ec.club_id = $1 AND e.deleted_at IS NULL
+			GROUP BY e.state
+		`, clubID)
+		if pErr != nil {
+			return pErr
+		}
+		for rows.Next() {
+			var state string
+			var cnt int
+			if sErr := rows.Scan(&state, &cnt); sErr != nil {
+				rows.Close()
+				return sErr
+			}
+			pipeline[state] = cnt
+		}
+		if rErr := rows.Err(); rErr != nil {
+			rows.Close()
+			return rErr
+		}
+		rows.Close()
+
+		var totalAttendance, uniqueAttendees int
+		if aErr := tx.QueryRow(ctx, `
+			SELECT
+				COUNT(*)::int,
+				COUNT(DISTINCT ar.user_id)::int
+			FROM attendance_records ar
+			JOIN attendance_sessions s ON s.id = ar.session_id
+			JOIN event_clubs ec ON ec.event_id = s.event_id
+			WHERE ec.club_id = $1 AND ar.status = 'PRESENT'
+		`, clubID).Scan(&totalAttendance, &uniqueAttendees); aErr != nil {
+			return aErr
+		}
+
+		attendanceRate := 0
+		if counts.TotalRegistrations > 0 {
+			attendanceRate = int((float64(totalAttendance)/float64(counts.TotalRegistrations))*100 + 0.5)
+		}
+
 		resp = map[string]any{
 			"club_id":             clubID.String(),
 			"total_events":        counts.TotalEvents,
 			"member_count":        counts.MemberCount,
 			"total_registrations": counts.TotalRegistrations,
+			"total_attendance":    totalAttendance,
+			"unique_attendees":    uniqueAttendees,
+			"attendance_rate":     attendanceRate,
+			"pipeline_counts":     pipeline,
 		}
 		return nil
 	})

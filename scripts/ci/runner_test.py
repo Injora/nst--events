@@ -99,7 +99,7 @@ class RunnerTest(unittest.TestCase):
         self.assertIn("go-pgbouncer-exec", skipped_ids)
 
     def test_unconfigured_future_phase_returns_exit_3_unless_allow_empty(self) -> None:
-        rc = runner.main(["--phase", "I", "--repo-root", str(runner.REPO_ROOT)])
+        rc = runner.main(["--phase", "L", "--repo-root", str(runner.REPO_ROOT)])
         self.assertEqual(rc, 3)
 
     def test_unregistered_test_file_is_detected(self) -> None:

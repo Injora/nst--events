@@ -13,7 +13,7 @@ export interface ClubActivityItem {
 export function useClubActivity(clubId?: string) {
   return useQuery<ClubActivityItem[]>({
     queryKey: ['club-activity', clubId],
-    queryFn: () => apiClient<ClubActivityItem[]>(`/v1/clubs/${clubId}/activity`),
+    queryFn: () => apiClient<ClubActivityItem[]>(`/clubs/${clubId}/activity`),
     enabled: !!clubId,
   });
 }

@@ -567,6 +567,25 @@
       "enabled": true
     },
     {
+      "id": "go-phase-i-contract-integration",
+      "description": "Run Phase I OpenAPI 3.1 TypeScript contract tests and Golden JSON Go/PostgreSQL contract tests",
+      "targets": ["services/backend", "packages/shared", "apps/dashboard", "apps/mobile"],
+      "phase": "I",
+      "category": "contract",
+      "toolchain": ["docker", "go", "node", "pnpm"],
+      "env": {
+        "DB_QUERY_EXEC_MODE": "exec"
+      },
+      "services": ["postgres", "pgbouncer"],
+      "command": "pnpm --filter @nst/shared test && ./scripts/ci/services.sh run-pgbouncer-test exec",
+      "mandatory_pr": true,
+      "profile": "pr",
+      "paths": ["services/backend/api/openapi/**", "packages/shared/src/generated/**", "apps/dashboard/**", "apps/mobile/**", "services/backend/tests/integration/**"],
+      "timeout_seconds": 240,
+      "requires_docker": true,
+      "enabled": true
+    },
+    {
       "id": "infra-unit-scripts",
       "description": "Run active infrastructure unit tests (ci-schema-drift, deploy-rollout, ensure-dev-roles)",
       "targets": ["tests/unit"],

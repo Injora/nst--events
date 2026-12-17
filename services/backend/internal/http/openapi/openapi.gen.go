@@ -14,8 +14,11 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // Defines values for HealthResponseStatus.
@@ -27,6 +30,24 @@ const (
 func (e HealthResponseStatus) Valid() bool {
 	switch e {
 	case Ok:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PushTokenRequestPlatform.
+const (
+	Android PushTokenRequestPlatform = "android"
+	Ios     PushTokenRequestPlatform = "ios"
+)
+
+// Valid indicates whether the value is a known member of the PushTokenRequestPlatform enum.
+func (e PushTokenRequestPlatform) Valid() bool {
+	switch e {
+	case Android:
+		return true
+	case Ios:
 		return true
 	default:
 		return false
@@ -48,6 +69,181 @@ func (e ReadyResponseStatus) Valid() bool {
 	}
 }
 
+// Defines values for RegistrationSummaryStatus.
+const (
+	CANCELLED  RegistrationSummaryStatus = "CANCELLED"
+	REGISTERED RegistrationSummaryStatus = "REGISTERED"
+	WAITLISTED RegistrationSummaryStatus = "WAITLISTED"
+)
+
+// Valid indicates whether the value is a known member of the RegistrationSummaryStatus enum.
+func (e RegistrationSummaryStatus) Valid() bool {
+	switch e {
+	case CANCELLED:
+		return true
+	case REGISTERED:
+		return true
+	case WAITLISTED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SSETicketRequestStream.
+const (
+	EventLive         SSETicketRequestStream = "event_live"
+	NotificationsLive SSETicketRequestStream = "notifications_live"
+)
+
+// Valid indicates whether the value is a known member of the SSETicketRequestStream enum.
+func (e SSETicketRequestStream) Valid() bool {
+	switch e {
+	case EventLive:
+		return true
+	case NotificationsLive:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UserProfileClubMembershipsRole.
+const (
+	UserProfileClubMembershipsRoleCLUBADMIN     UserProfileClubMembershipsRole = "CLUB_ADMIN"
+	UserProfileClubMembershipsRoleCOREMEMBER    UserProfileClubMembershipsRole = "CORE_MEMBER"
+	UserProfileClubMembershipsRoleFACULTYMENTOR UserProfileClubMembershipsRole = "FACULTY_MENTOR"
+)
+
+// Valid indicates whether the value is a known member of the UserProfileClubMembershipsRole enum.
+func (e UserProfileClubMembershipsRole) Valid() bool {
+	switch e {
+	case UserProfileClubMembershipsRoleCLUBADMIN:
+		return true
+	case UserProfileClubMembershipsRoleCOREMEMBER:
+		return true
+	case UserProfileClubMembershipsRoleFACULTYMENTOR:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UserProfileGlobalRole.
+const (
+	UserProfileGlobalRoleFACULTYADMIN  UserProfileGlobalRole = "FACULTY_ADMIN"
+	UserProfileGlobalRoleFACULTYMENTOR UserProfileGlobalRole = "FACULTY_MENTOR"
+	UserProfileGlobalRolePLATFORMADMIN UserProfileGlobalRole = "PLATFORM_ADMIN"
+	UserProfileGlobalRoleSTUDENT       UserProfileGlobalRole = "STUDENT"
+)
+
+// Valid indicates whether the value is a known member of the UserProfileGlobalRole enum.
+func (e UserProfileGlobalRole) Valid() bool {
+	switch e {
+	case UserProfileGlobalRoleFACULTYADMIN:
+		return true
+	case UserProfileGlobalRoleFACULTYMENTOR:
+		return true
+	case UserProfileGlobalRolePLATFORMADMIN:
+		return true
+	case UserProfileGlobalRoleSTUDENT:
+		return true
+	default:
+		return false
+	}
+}
+
+// AcademicBatch defines model for AcademicBatch.
+type AcademicBatch struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+}
+
+// AcademicProgram defines model for AcademicProgram.
+type AcademicProgram struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+}
+
+// AdminAnalyticsOverview defines model for AdminAnalyticsOverview.
+type AdminAnalyticsOverview struct {
+	TotalEvents *int `json:"total_events,omitempty"`
+	TotalUsers  *int `json:"total_users,omitempty"`
+}
+
+// AuthTokenResponse defines model for AuthTokenResponse.
+type AuthTokenResponse struct {
+	AccessToken  string       `json:"access_token"`
+	RefreshToken *string      `json:"refresh_token,omitempty"`
+	User         *UserProfile `json:"user,omitempty"`
+}
+
+// ClubActivityItem defines model for ClubActivityItem.
+type ClubActivityItem struct {
+	Action     string             `json:"action"`
+	ActorName  string             `json:"actor_name"`
+	CreatedAt  time.Time          `json:"created_at"`
+	EntityId   string             `json:"entity_id"`
+	EntityType string             `json:"entity_type"`
+	Id         openapi_types.UUID `json:"id"`
+}
+
+// ClubAnalyticsResponse defines model for ClubAnalyticsResponse.
+type ClubAnalyticsResponse struct {
+	AttendanceRate     float32        `json:"attendance_rate"`
+	PipelineCounts     map[string]int `json:"pipeline_counts"`
+	TotalAttendance    int            `json:"total_attendance"`
+	TotalEvents        int            `json:"total_events"`
+	TotalRegistrations int            `json:"total_registrations"`
+	UniqueAttendees    int            `json:"unique_attendees"`
+}
+
+// ClubSummary defines model for ClubSummary.
+type ClubSummary struct {
+	Description *string            `json:"description,omitempty"`
+	Id          openapi_types.UUID `json:"id"`
+	Name        string             `json:"name"`
+}
+
+// CursorPage defines model for CursorPage.
+type CursorPage struct {
+	Data       []map[string]interface{} `json:"data"`
+	NextCursor *string                  `json:"next_cursor,omitempty"`
+}
+
+// DashboardSummary defines model for DashboardSummary.
+type DashboardSummary struct {
+	UnreadNotificationsCount *int `json:"unread_notifications_count,omitempty"`
+	UpcomingEventsCount      *int `json:"upcoming_events_count,omitempty"`
+}
+
+// EventDetail defines model for EventDetail.
+type EventDetail struct {
+	Id                openapi_types.UUID `json:"id"`
+	MaxCapacity       *int               `json:"max_capacity,omitempty"`
+	RegistrationCount int                `json:"registration_count"`
+	Slug              *string            `json:"slug,omitempty"`
+	State             string             `json:"state"`
+	Title             string             `json:"title"`
+}
+
+// EventListResponse defines model for EventListResponse.
+type EventListResponse struct {
+	Data       []EventDetail `json:"data"`
+	NextCursor *string       `json:"next_cursor,omitempty"`
+}
+
+// GenerateQRRequest defines model for GenerateQRRequest.
+type GenerateQRRequest struct {
+	SessionId openapi_types.UUID `json:"session_id"`
+}
+
+// GenerateQRResponse defines model for GenerateQRResponse.
+type GenerateQRResponse struct {
+	ExpiresInSeconds int    `json:"expires_in_seconds"`
+	Token            string `json:"token"`
+}
+
 // HealthResponse defines model for HealthResponse.
 type HealthResponse struct {
 	Status HealthResponseStatus `json:"status"`
@@ -56,7 +252,37 @@ type HealthResponse struct {
 // HealthResponseStatus defines model for HealthResponse.Status.
 type HealthResponseStatus string
 
-// ProblemDetails RFC 7807 Problem Details envelope emitted by apps/api error-handler.ts
+// MarkAttendanceRequest defines model for MarkAttendanceRequest.
+type MarkAttendanceRequest struct {
+	Latitude  *float32 `json:"latitude,omitempty"`
+	Longitude *float32 `json:"longitude,omitempty"`
+	QrToken   string   `json:"qr_token"`
+}
+
+// MarkAttendanceResponse defines model for MarkAttendanceResponse.
+type MarkAttendanceResponse struct {
+	Status string `json:"status"`
+}
+
+// MobileIDTokenRequest defines model for MobileIDTokenRequest.
+type MobileIDTokenRequest struct {
+	IdToken string `json:"id_token"`
+}
+
+// NotificationPreferences defines model for NotificationPreferences.
+type NotificationPreferences struct {
+	EventReminders *bool `json:"event_reminders,omitempty"`
+	PushEnabled    *bool `json:"push_enabled,omitempty"`
+}
+
+// PrivacyPolicyResponse defines model for PrivacyPolicyResponse.
+type PrivacyPolicyResponse struct {
+	Content string             `json:"content"`
+	Id      openapi_types.UUID `json:"id"`
+	Title   string             `json:"title"`
+}
+
+// ProblemDetails RFC 7807 Problem Details envelope emitted by Go and Node backends
 type ProblemDetails struct {
 	Code      *string `json:"code,omitempty"`
 	Detail    string  `json:"detail"`
@@ -67,6 +293,27 @@ type ProblemDetails struct {
 	Type      string  `json:"type"`
 }
 
+// PushTokenRequest defines model for PushTokenRequest.
+type PushTokenRequest struct {
+	DeviceId  string                   `json:"device_id"`
+	ExpoToken string                   `json:"expo_token"`
+	Platform  PushTokenRequestPlatform `json:"platform"`
+}
+
+// PushTokenRequestPlatform defines model for PushTokenRequest.Platform.
+type PushTokenRequestPlatform string
+
+// QueueMonitoringResponse defines model for QueueMonitoringResponse.
+type QueueMonitoringResponse struct {
+	DeadLetterCount *int `json:"dead_letter_count,omitempty"`
+	PendingCount    *int `json:"pending_count,omitempty"`
+}
+
+// RateLimitsResponse defines model for RateLimitsResponse.
+type RateLimitsResponse struct {
+	Settings *[]map[string]interface{} `json:"settings,omitempty"`
+}
+
 // ReadyResponse defines model for ReadyResponse.
 type ReadyResponse struct {
 	Status ReadyResponseStatus `json:"status"`
@@ -75,14 +322,253 @@ type ReadyResponse struct {
 // ReadyResponseStatus defines model for ReadyResponse.Status.
 type ReadyResponseStatus string
 
+// RegistrationSummary defines model for RegistrationSummary.
+type RegistrationSummary struct {
+	EventId openapi_types.UUID        `json:"event_id"`
+	Id      openapi_types.UUID        `json:"id"`
+	Status  RegistrationSummaryStatus `json:"status"`
+}
+
+// RegistrationSummaryStatus defines model for RegistrationSummary.Status.
+type RegistrationSummaryStatus string
+
+// SSEEventFrame defines model for SSEEventFrame.
+type SSEEventFrame struct {
+	Payload *map[string]interface{} `json:"payload,omitempty"`
+	Type    string                  `json:"type"`
+}
+
+// SSETicketRequest defines model for SSETicketRequest.
+type SSETicketRequest struct {
+	EventId *openapi_types.UUID    `json:"event_id,omitempty"`
+	Stream  SSETicketRequestStream `json:"stream"`
+}
+
+// SSETicketRequestStream defines model for SSETicketRequest.Stream.
+type SSETicketRequestStream string
+
+// SSETicketResponse defines model for SSETicketResponse.
+type SSETicketResponse struct {
+	ExpiresIn int    `json:"expires_in"`
+	Ticket    string `json:"ticket"`
+}
+
+// SuccessResponse defines model for SuccessResponse.
+type SuccessResponse struct {
+	Success bool `json:"success"`
+}
+
+// TeamSummary defines model for TeamSummary.
+type TeamSummary struct {
+	EventId  openapi_types.UUID `json:"event_id"`
+	Id       openapi_types.UUID `json:"id"`
+	JoinCode *string            `json:"join_code,omitempty"`
+	Name     string             `json:"name"`
+}
+
+// UnreadCountResponse defines model for UnreadCountResponse.
+type UnreadCountResponse struct {
+	UnreadCount int `json:"unread_count"`
+}
+
+// UserProfile defines model for UserProfile.
+type UserProfile struct {
+	AvatarUrl       *string `json:"avatar_url,omitempty"`
+	ClubMemberships *[]struct {
+		ClubId *openapi_types.UUID             `json:"club_id,omitempty"`
+		Role   *UserProfileClubMembershipsRole `json:"role,omitempty"`
+	} `json:"club_memberships,omitempty"`
+	Email      openapi_types.Email   `json:"email"`
+	FullName   string                `json:"full_name"`
+	GlobalRole UserProfileGlobalRole `json:"global_role"`
+	Id         openapi_types.UUID    `json:"id"`
+}
+
+// UserProfileClubMembershipsRole defines model for UserProfile.ClubMemberships.Role.
+type UserProfileClubMembershipsRole string
+
+// UserProfileGlobalRole defines model for UserProfile.GlobalRole.
+type UserProfileGlobalRole string
+
+// UUIDPathId defines model for UUIDPathId.
+type UUIDPathId = openapi_types.UUID
+
+// BadRequest RFC 7807 Problem Details envelope emitted by Go and Node backends
+type BadRequest = ProblemDetails
+
+// Conflict RFC 7807 Problem Details envelope emitted by Go and Node backends
+type Conflict = ProblemDetails
+
+// Forbidden RFC 7807 Problem Details envelope emitted by Go and Node backends
+type Forbidden = ProblemDetails
+
+// NotFound RFC 7807 Problem Details envelope emitted by Go and Node backends
+type NotFound = ProblemDetails
+
+// RateLimited RFC 7807 Problem Details envelope emitted by Go and Node backends
+type RateLimited = ProblemDetails
+
+// ServiceUnavailable RFC 7807 Problem Details envelope emitted by Go and Node backends
+type ServiceUnavailable = ProblemDetails
+
+// Unauthorized RFC 7807 Problem Details envelope emitted by Go and Node backends
+type Unauthorized = ProblemDetails
+
+// UnprocessableEntity RFC 7807 Problem Details envelope emitted by Go and Node backends
+type UnprocessableEntity = ProblemDetails
+
+// MobileLoginWithIDTokenJSONRequestBody defines body for MobileLoginWithIDToken for application/json ContentType.
+type MobileLoginWithIDTokenJSONRequestBody = MobileIDTokenRequest
+
+// GenerateAttendanceQRJSONRequestBody defines body for GenerateAttendanceQR for application/json ContentType.
+type GenerateAttendanceQRJSONRequestBody = GenerateQRRequest
+
+// MarkAttendanceJSONRequestBody defines body for MarkAttendance for application/json ContentType.
+type MarkAttendanceJSONRequestBody = MarkAttendanceRequest
+
+// UpdateNotificationPreferencesJSONRequestBody defines body for UpdateNotificationPreferences for application/json ContentType.
+type UpdateNotificationPreferencesJSONRequestBody = NotificationPreferences
+
+// IssueSSETicketJSONRequestBody defines body for IssueSSETicket for application/json ContentType.
+type IssueSSETicketJSONRequestBody = SSETicketRequest
+
+// RegisterPushTokenJSONRequestBody defines body for RegisterPushToken for application/json ContentType.
+type RegisterPushTokenJSONRequestBody = PushTokenRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// LogoutSession Revoke current session
+	// (POST /auth/logout)
+	LogoutSession(w http.ResponseWriter, r *http.Request)
+	// MobileLoginWithIDToken Exchange Google ID token for mobile session
+	// (POST /auth/mobile/login-id-token)
+	MobileLoginWithIDToken(w http.ResponseWriter, r *http.Request)
+	// RefreshAuthToken Refresh access token
+	// (POST /auth/refresh)
+	RefreshAuthToken(w http.ResponseWriter, r *http.Request)
+	// ListClubs List clubs
+	// (GET /clubs)
+	ListClubs(w http.ResponseWriter, r *http.Request)
+	// SearchClubs Search clubs
+	// (GET /clubs/search)
+	SearchClubs(w http.ResponseWriter, r *http.Request)
+	// GetClubById Get club details
+	// (GET /clubs/{id})
+	GetClubById(w http.ResponseWriter, r *http.Request, id UUIDPathId)
+	// GetClubActivity Get club activity log
+	// (GET /clubs/{id}/activity)
+	GetClubActivity(w http.ResponseWriter, r *http.Request, id UUIDPathId)
+	// GetClubAnalytics Get club oversight analytics
+	// (GET /clubs/{id}/analytics)
+	GetClubAnalytics(w http.ResponseWriter, r *http.Request, id UUIDPathId)
 	// GetHealth Liveness probe
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
 	// GetReady Readiness probe
 	// (GET /ready)
 	GetReady(w http.ResponseWriter, r *http.Request)
+	// ListAcademicBatches List academic batches
+	// (GET /v1/academic-batches)
+	ListAcademicBatches(w http.ResponseWriter, r *http.Request)
+	// ListAcademicPrograms List academic programs
+	// (GET /v1/academic-programs)
+	ListAcademicPrograms(w http.ResponseWriter, r *http.Request)
+	// GetAdminAnalyticsOverview Get admin platform overview analytics
+	// (GET /v1/admin/analytics/overview)
+	GetAdminAnalyticsOverview(w http.ResponseWriter, r *http.Request)
+	// GetAdminQueueMonitoring Get notification queue monitoring snapshot
+	// (GET /v1/admin/queue/monitoring)
+	GetAdminQueueMonitoring(w http.ResponseWriter, r *http.Request)
+	// ListAdminRateLimits List dynamic rate limit settings and overrides
+	// (GET /v1/admin/rate-limits)
+	ListAdminRateLimits(w http.ResponseWriter, r *http.Request)
+	// ListAttendanceDisputes List attendance disputes
+	// (GET /v1/attendance/disputes)
+	ListAttendanceDisputes(w http.ResponseWriter, r *http.Request)
+	// GenerateAttendanceQR Generate rotating attendance QR payload (DEC-04)
+	// (POST /v1/attendance/generate-qr)
+	GenerateAttendanceQR(w http.ResponseWriter, r *http.Request)
+	// MarkAttendance Mark online attendance with QR token (DEC-04)
+	// (POST /v1/attendance/mark)
+	MarkAttendance(w http.ResponseWriter, r *http.Request)
+	// SyncOfflineAttendanceDisabled Disabled offline attendance sync endpoint (DEC-04)
+	// (POST /v1/attendance/sync-offline)
+	SyncOfflineAttendanceDisabled(w http.ResponseWriter, r *http.Request)
+	// GetDashboardSummary Get dashboard summary counts
+	// (GET /v1/dashboard/summary)
+	GetDashboardSummary(w http.ResponseWriter, r *http.Request)
+	// ListEvents List events visible to caller
+	// (GET /v1/events)
+	ListEvents(w http.ResponseWriter, r *http.Request)
+	// ListPublicEvents List public published events
+	// (GET /v1/events/public)
+	ListPublicEvents(w http.ResponseWriter, r *http.Request)
+	// GetEventById Get event details
+	// (GET /v1/events/{id})
+	GetEventById(w http.ResponseWriter, r *http.Request, id UUIDPathId)
+	// StreamEventLive Server-Sent Events stream for event live updates
+	// (GET /v1/events/{id}/live)
+	StreamEventLive(w http.ResponseWriter, r *http.Request, id UUIDPathId)
+	// RegisterForEvent Register authenticated user for event
+	// (POST /v1/events/{id}/register)
+	RegisterForEvent(w http.ResponseWriter, r *http.Request, id UUIDPathId)
+	// ListEventTeams List teams for an event
+	// (GET /v1/events/{id}/teams)
+	ListEventTeams(w http.ResponseWriter, r *http.Request, id UUIDPathId)
+	// ListNotifications List user notifications
+	// (GET /v1/notifications)
+	ListNotifications(w http.ResponseWriter, r *http.Request)
+	// StreamNotificationsLive Server-Sent Events stream for user notifications
+	// (GET /v1/notifications/live)
+	StreamNotificationsLive(w http.ResponseWriter, r *http.Request)
+	// GetNotificationPreferences Get notification preferences
+	// (GET /v1/notifications/preferences)
+	GetNotificationPreferences(w http.ResponseWriter, r *http.Request)
+	// UpdateNotificationPreferences Update notification preferences
+	// (PATCH /v1/notifications/preferences)
+	UpdateNotificationPreferences(w http.ResponseWriter, r *http.Request)
+	// MarkAllNotificationsRead Mark all notifications as read
+	// (PATCH /v1/notifications/read-all)
+	MarkAllNotificationsRead(w http.ResponseWriter, r *http.Request)
+	// GetUnreadNotificationCount Get unread notification count
+	// (GET /v1/notifications/unread-count)
+	GetUnreadNotificationCount(w http.ResponseWriter, r *http.Request)
+	// MarkNotificationRead Mark single notification as read
+	// (PATCH /v1/notifications/{id}/read)
+	MarkNotificationRead(w http.ResponseWriter, r *http.Request, id UUIDPathId)
+	// GetPrivacyPolicy Get active privacy policy
+	// (GET /v1/policies/privacy-policy)
+	GetPrivacyPolicy(w http.ResponseWriter, r *http.Request)
+	// ListProjects List showcase projects
+	// (GET /v1/projects)
+	ListProjects(w http.ResponseWriter, r *http.Request)
+	// IssueSSETicket Mint short-lived scope-bound SSE ticket for EventSource
+	// (POST /v1/sse/ticket)
+	IssueSSETicket(w http.ResponseWriter, r *http.Request)
+	// ListStudents List student directory
+	// (GET /v1/students)
+	ListStudents(w http.ResponseWriter, r *http.Request)
+	// GetTeamById Get team details
+	// (GET /v1/teams/{id})
+	GetTeamById(w http.ResponseWriter, r *http.Request, id UUIDPathId)
+	// JoinTeam Join team by ID or join code
+	// (POST /v1/teams/{id}/join)
+	JoinTeam(w http.ResponseWriter, r *http.Request, id UUIDPathId)
+	// LeaveTeam Leave a team
+	// (POST /v1/teams/{id}/leave)
+	LeaveTeam(w http.ResponseWriter, r *http.Request, id UUIDPathId)
+	// GetCurrentUser Get current authenticated user profile
+	// (GET /v1/users/me)
+	GetCurrentUser(w http.ResponseWriter, r *http.Request)
+	// ListMyAttendance List current user attendance history
+	// (GET /v1/users/me/attendance)
+	ListMyAttendance(w http.ResponseWriter, r *http.Request)
+	// RegisterPushToken Register Expo push notification token
+	// (POST /v1/users/me/push-token)
+	RegisterPushToken(w http.ResponseWriter, r *http.Request)
+	// ListMyRegistrations List current user registrations
+	// (GET /v1/users/me/registrations)
+	ListMyRegistrations(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -93,6 +579,154 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// LogoutSession operation middleware
+func (siw *ServerInterfaceWrapper) LogoutSession(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LogoutSession(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MobileLoginWithIDToken operation middleware
+func (siw *ServerInterfaceWrapper) MobileLoginWithIDToken(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MobileLoginWithIDToken(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RefreshAuthToken operation middleware
+func (siw *ServerInterfaceWrapper) RefreshAuthToken(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RefreshAuthToken(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListClubs operation middleware
+func (siw *ServerInterfaceWrapper) ListClubs(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListClubs(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchClubs operation middleware
+func (siw *ServerInterfaceWrapper) SearchClubs(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchClubs(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetClubById operation middleware
+func (siw *ServerInterfaceWrapper) GetClubById(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UUIDPathId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetClubById(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetClubActivity operation middleware
+func (siw *ServerInterfaceWrapper) GetClubActivity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UUIDPathId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetClubActivity(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetClubAnalytics operation middleware
+func (siw *ServerInterfaceWrapper) GetClubAnalytics(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UUIDPathId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetClubAnalytics(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Request) {
@@ -113,6 +747,578 @@ func (siw *ServerInterfaceWrapper) GetReady(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetReady(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAcademicBatches operation middleware
+func (siw *ServerInterfaceWrapper) ListAcademicBatches(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAcademicBatches(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAcademicPrograms operation middleware
+func (siw *ServerInterfaceWrapper) ListAcademicPrograms(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAcademicPrograms(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminAnalyticsOverview operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminAnalyticsOverview(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminAnalyticsOverview(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminQueueMonitoring operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminQueueMonitoring(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminQueueMonitoring(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminRateLimits operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminRateLimits(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminRateLimits(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAttendanceDisputes operation middleware
+func (siw *ServerInterfaceWrapper) ListAttendanceDisputes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAttendanceDisputes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GenerateAttendanceQR operation middleware
+func (siw *ServerInterfaceWrapper) GenerateAttendanceQR(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GenerateAttendanceQR(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MarkAttendance operation middleware
+func (siw *ServerInterfaceWrapper) MarkAttendance(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MarkAttendance(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SyncOfflineAttendanceDisabled operation middleware
+func (siw *ServerInterfaceWrapper) SyncOfflineAttendanceDisabled(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SyncOfflineAttendanceDisabled(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDashboardSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetDashboardSummary(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDashboardSummary(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListEvents operation middleware
+func (siw *ServerInterfaceWrapper) ListEvents(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListEvents(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPublicEvents operation middleware
+func (siw *ServerInterfaceWrapper) ListPublicEvents(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPublicEvents(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetEventById operation middleware
+func (siw *ServerInterfaceWrapper) GetEventById(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UUIDPathId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEventById(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StreamEventLive operation middleware
+func (siw *ServerInterfaceWrapper) StreamEventLive(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UUIDPathId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StreamEventLive(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RegisterForEvent operation middleware
+func (siw *ServerInterfaceWrapper) RegisterForEvent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UUIDPathId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RegisterForEvent(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListEventTeams operation middleware
+func (siw *ServerInterfaceWrapper) ListEventTeams(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UUIDPathId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListEventTeams(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNotifications operation middleware
+func (siw *ServerInterfaceWrapper) ListNotifications(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNotifications(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StreamNotificationsLive operation middleware
+func (siw *ServerInterfaceWrapper) StreamNotificationsLive(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StreamNotificationsLive(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNotificationPreferences operation middleware
+func (siw *ServerInterfaceWrapper) GetNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNotificationPreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateNotificationPreferences operation middleware
+func (siw *ServerInterfaceWrapper) UpdateNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateNotificationPreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MarkAllNotificationsRead operation middleware
+func (siw *ServerInterfaceWrapper) MarkAllNotificationsRead(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MarkAllNotificationsRead(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUnreadNotificationCount operation middleware
+func (siw *ServerInterfaceWrapper) GetUnreadNotificationCount(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUnreadNotificationCount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MarkNotificationRead operation middleware
+func (siw *ServerInterfaceWrapper) MarkNotificationRead(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UUIDPathId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MarkNotificationRead(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPrivacyPolicy operation middleware
+func (siw *ServerInterfaceWrapper) GetPrivacyPolicy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPrivacyPolicy(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListProjects operation middleware
+func (siw *ServerInterfaceWrapper) ListProjects(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProjects(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// IssueSSETicket operation middleware
+func (siw *ServerInterfaceWrapper) IssueSSETicket(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.IssueSSETicket(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListStudents operation middleware
+func (siw *ServerInterfaceWrapper) ListStudents(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListStudents(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTeamById operation middleware
+func (siw *ServerInterfaceWrapper) GetTeamById(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UUIDPathId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTeamById(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// JoinTeam operation middleware
+func (siw *ServerInterfaceWrapper) JoinTeam(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UUIDPathId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.JoinTeam(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LeaveTeam operation middleware
+func (siw *ServerInterfaceWrapper) LeaveTeam(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UUIDPathId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LeaveTeam(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCurrentUser operation middleware
+func (siw *ServerInterfaceWrapper) GetCurrentUser(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCurrentUser(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMyAttendance operation middleware
+func (siw *ServerInterfaceWrapper) ListMyAttendance(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyAttendance(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RegisterPushToken operation middleware
+func (siw *ServerInterfaceWrapper) RegisterPushToken(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RegisterPushToken(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMyRegistrations operation middleware
+func (siw *ServerInterfaceWrapper) ListMyRegistrations(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyRegistrations(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -244,6 +1450,48 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ready", wrapper.GetReady)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/refresh", wrapper.RefreshAuthToken)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/logout", wrapper.LogoutSession)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/mobile/login-id-token", wrapper.MobileLoginWithIDToken)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/users/me", wrapper.GetCurrentUser)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/users/me/push-token", wrapper.RegisterPushToken)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/users/me/registrations", wrapper.ListMyRegistrations)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/users/me/attendance", wrapper.ListMyAttendance)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/academic-batches", wrapper.ListAcademicBatches)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/academic-programs", wrapper.ListAcademicPrograms)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/clubs", wrapper.ListClubs)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/clubs/search", wrapper.SearchClubs)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/clubs/{id}", wrapper.GetClubById)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/clubs/{id}/analytics", wrapper.GetClubAnalytics)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/clubs/{id}/activity", wrapper.GetClubActivity)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/events", wrapper.ListEvents)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/events/public", wrapper.ListPublicEvents)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/events/{id}", wrapper.GetEventById)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/events/{id}/register", wrapper.RegisterForEvent)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/events/{id}/teams", wrapper.ListEventTeams)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/teams/{id}", wrapper.GetTeamById)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/teams/{id}/join", wrapper.JoinTeam)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/teams/{id}/leave", wrapper.LeaveTeam)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/attendance/generate-qr", wrapper.GenerateAttendanceQR)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/attendance/mark", wrapper.MarkAttendance)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/attendance/sync-offline", wrapper.SyncOfflineAttendanceDisabled)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/attendance/disputes", wrapper.ListAttendanceDisputes)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/notifications", wrapper.ListNotifications)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/notifications/unread-count", wrapper.GetUnreadNotificationCount)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/notifications/{id}/read", wrapper.MarkNotificationRead)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/notifications/read-all", wrapper.MarkAllNotificationsRead)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/notifications/preferences", wrapper.GetNotificationPreferences)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/notifications/preferences", wrapper.UpdateNotificationPreferences)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/sse/ticket", wrapper.IssueSSETicket)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/events/{id}/live", wrapper.StreamEventLive)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/notifications/live", wrapper.StreamNotificationsLive)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/dashboard/summary", wrapper.GetDashboardSummary)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/policies/privacy-policy", wrapper.GetPrivacyPolicy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/projects", wrapper.ListProjects)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/students", wrapper.ListStudents)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/analytics/overview", wrapper.GetAdminAnalyticsOverview)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/queue/monitoring", wrapper.GetAdminQueueMonitoring)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/rate-limits", wrapper.ListAdminRateLimits)
 
 	return m
 }
@@ -253,20 +1501,71 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"tJXfbyNFDMf/Fcvw0IrNDzhOxy1PJ1qOSICq3r2VCk1mnMR3szODxxsuqvK/o5ndpjQXFSrEU2Z3bK+/",
-	"9sfOHdrYpRgoaMb2DrPdUGfq8ScyXjfXlFMMmcqbJDGRKNNgqkb7eqLQd9jeYPyItw3qLhG2mFU4rHG/",
-	"b1Doj56FXLEZvR7s4vIDWcV9g1cSl566C1LDvgZ2lK1wUo4BW7z+8Qd49d38FYyGMFoChS35mAioY1Vy",
-	"sNyBSSnPTGIgkSiTjQnOk0w1Y3Okw0ZX1R3l3aCr4U9ecchqgj3tV+RS1t/Znbx+qFtnPnFXSvfy9esG",
-	"Ow7D07fz+aE6HJTWJMVPWf3pDw4v7nAVpTOKLfbC+E+NqLf3UQ9ZHVSfatA1Gbd7DhBSHP4DE/ta6lX8",
-	"nIVFYGXj4WpjMsEb6HgtptyBjUHFWIVVFNANwa/v3k8utxQ0w9sIS2M/UnBTuAwuRQ4KNm5JzJqAM5Ry",
-	"hxLGeL8Dzx0XnDTCloRXTA44rMRkld5qLwRJ4pIynM02dVoamFXN52CCg2NgR16ncBE7wwHGYYOzPpPk",
-	"Bqzvl7kBqsk2kMyaQxV1DkYIHK1IZMin6s5wMbmEPzcUilAWKN2oDrk6GOfITX8L2KBnS2PT2BWJKybB",
-	"Fn9ZvMcGg+lofHgADf9WuDdXC2xwS5KH8s+nX0/nk1SSmBhs8NPk0IDJPQbIQ4/uzSb3nSnfiImCSYwt",
-	"viihylAa3VR4xlKW45q0/BxkLRy2+JZ0WE3YoIwwVsdv5vNhnmsTy9Gk5NlW19mHHMPDhiunL4VW2OIX",
-	"s4cVOBtu8+xo+VUSHxN4JdFSzoUa43lLlepMthfWHbY3tw3mvuuM7LDFn3lLoVhXXrBBNetc0F88wglv",
-	"S5ABoaf010H8P+U/nvQT6t+RbNkWJhMFR8EyDcwNue8bfDl/8UQ6aZiIr56X1tE/xHPy6oPZGvZm6Z/u",
-	"VFHO/7JVNYyUqcD25u5zPlxvywMswlpKxDMpE0zBEsTgd98ftpeLlCFELWn7uDvHBnvx2OJGNeV2NhtW",
-	"wjRkzc5Oo6xxf7v/awA=",
+	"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",
+	"FCd9rV/fxBYnQ1vXOaJCijg6YnwZbO43/z8A",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

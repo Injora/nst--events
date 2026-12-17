@@ -13,7 +13,7 @@ export interface ClubAnalyticsResponse {
 export function useClubAnalytics(clubId?: string) {
   return useQuery<ClubAnalyticsResponse>({
     queryKey: ['club-analytics', clubId],
-    queryFn: () => apiClient<ClubAnalyticsResponse>(`/v1/clubs/${clubId}/analytics`),
+    queryFn: () => apiClient<ClubAnalyticsResponse>(`/clubs/${clubId}/analytics`),
     enabled: !!clubId,
   });
 }

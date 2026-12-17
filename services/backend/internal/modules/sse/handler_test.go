@@ -255,3 +255,110 @@ func TestSSENotificationsLastEventIDReplayAndRevocation(t *testing.T) {
 		t.Fatalf("expected RESYNC_REQUIRED frame for invalid Last-Event-ID")
 	}
 }
+
+func TestSSETicketMintingScopeAndExpiry(t *testing.T) {
+	userID := uuid.New()
+	eventA := uuid.New()
+	eventB := uuid.New()
+	authn := &mockAuth{uid: userID}
+	authn.allow.Store(true)
+	store := &mockStore{regCount: 3}
+	store.eventAllowed.Store(true)
+
+	signer := NewTicketSigner("test-sse-ticket-secret-32-chars-minimum")
+	hub := realtime.NewHub(nil, 8, 100, observability.NewMetrics())
+	h := NewHandler(hub, store, authn, Config{
+		HeartbeatInterval:    time.Second,
+		RevalidationInterval: time.Second,
+		TicketSigner:         signer,
+	}, nil, nil)
+
+	r := chi.NewRouter()
+	r.With(middleware.Authenticate(authn, nil)).Post("/v1/sse/ticket", h.IssueTicket)
+	r.Method(http.MethodGet, "/v1/events/{id}/live", AuthenticateSSEOrTicket(authn, signer, http.HandlerFunc(h.EventsLive)))
+	r.Method(http.MethodGet, "/v1/notifications/live", AuthenticateSSEOrTicket(authn, signer, http.HandlerFunc(h.NotificationsLive)))
+
+	srv := httptest.NewServer(r)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer func() {
+		cancel()
+		hub.Shutdown()
+		srv.Close()
+	}()
+
+	// 1. Mint ticket for eventA
+	reqMint, _ := http.NewRequestWithContext(ctx, http.MethodPost, srv.URL+"/v1/sse/ticket", strings.NewReader(`{"stream":"event_live","event_id":"`+eventA.String()+`"}`))
+	reqMint.Header.Set("Authorization", "Bearer valid-token")
+	reqMint.Header.Set("Content-Type", "application/json")
+	mintResp, err := http.DefaultClient.Do(reqMint)
+	if err != nil {
+		t.Fatalf("mint ticket: %v", err)
+	}
+	var mintBody struct {
+		Ticket    string `json:"ticket"`
+		ExpiresIn int    `json:"expires_in"`
+	}
+	_ = json.NewDecoder(mintResp.Body).Decode(&mintBody)
+	_ = mintResp.Body.Close()
+	if mintResp.StatusCode != http.StatusOK || !strings.HasPrefix(mintBody.Ticket, "sse_v1.") {
+		t.Fatalf("expected valid sse_v1 ticket, got status=%d body=%+v", mintResp.StatusCode, mintBody)
+	}
+
+	// 2. Ticket cannot authorize ordinary REST endpoints (/v1/sse/ticket requires JWT)
+	reqRest, _ := http.NewRequestWithContext(ctx, http.MethodPost, srv.URL+"/v1/sse/ticket", strings.NewReader(`{"stream":"notifications_live"}`))
+	reqRest.Header.Set("Authorization", "Bearer "+mintBody.Ticket)
+	restResp, err := http.DefaultClient.Do(reqRest)
+	if err != nil {
+		t.Fatalf("rest with ticket: %v", err)
+	}
+	_ = restResp.Body.Close()
+	if restResp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 when using SSE ticket on REST endpoint, got %d", restResp.StatusCode)
+	}
+
+	// 3. Ticket for eventA is rejected (403) on eventB and /v1/notifications/live
+	reqWrongEvent, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/v1/events/"+eventB.String()+"/live?ticket="+mintBody.Ticket, nil)
+	wrongEvResp, err := http.DefaultClient.Do(reqWrongEvent)
+	if err != nil {
+		t.Fatalf("wrong event: %v", err)
+	}
+	_ = wrongEvResp.Body.Close()
+	if wrongEvResp.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 for wrong event ticket, got %d", wrongEvResp.StatusCode)
+	}
+
+	reqWrongStream, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/v1/notifications/live?ticket="+mintBody.Ticket, nil)
+	wrongStreamResp, err := http.DefaultClient.Do(reqWrongStream)
+	if err != nil {
+		t.Fatalf("wrong stream: %v", err)
+	}
+	_ = wrongStreamResp.Body.Close()
+	if wrongStreamResp.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 for event ticket on notifications stream, got %d", wrongStreamResp.StatusCode)
+	}
+
+	// 4. Ticket works on its bound eventA stream
+	reqOK, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/v1/events/"+eventA.String()+"/live?ticket="+mintBody.Ticket, nil)
+	okResp, err := http.DefaultClient.Do(reqOK)
+	if err != nil {
+		t.Fatalf("valid ticket stream: %v", err)
+	}
+	_ = okResp.Body.Close()
+	if okResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 on bound stream, got %d", okResp.StatusCode)
+	}
+
+	// 5. Expired ticket is rejected (401)
+	signer.now = func() time.Time { return time.Now().Add(-2 * time.Minute) }
+	expiredTicket, _ := signer.Mint(userID, realtime.StreamTypeNotificationsLive, nil)
+	signer.now = time.Now
+	reqExp, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/v1/notifications/live?ticket="+expiredTicket, nil)
+	expResp, err := http.DefaultClient.Do(reqExp)
+	if err != nil {
+		t.Fatalf("expired ticket: %v", err)
+	}
+	_ = expResp.Body.Close()
+	if expResp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for expired ticket, got %d", expResp.StatusCode)
+	}
+}

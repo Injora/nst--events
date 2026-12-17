@@ -1,20 +1,22 @@
 openapi: 3.1.0
 info:
   title: NST-Events API
-  version: 0.1.0-phase-a
+  version: 1.0.0
   license:
     name: MIT
     identifier: MIT
   description: >
-    Initial Phase A migration contract for the NST-Events Go backend.
-    Endpoint coverage is intentionally limited to verified infrastructure probes
-    (/health, /ready) and RFC 7807 ProblemDetails. Domain schemas (users, clubs,
-    events, pagination) are deferred to Phases D-E when their operations are added.
-  x-migration-status: initial-phase-a-contract
+    Canonical OpenAPI 3.1 contract for the NST-Events Go backend (DEC-10).
+    Covers infrastructure probes, authentication, users, clubs, events,
+    registrations, teams, attendance, notifications, dashboard, projects,
+    students, policies, admin analytics/queues/rate-limits, and SSE real-time streams.
 
 servers:
   - url: https://events.nstsdc.org
-    description: Production Ingress (reference only; Phase A does not deploy)
+    description: Production Ingress
+
+security:
+  - bearerAuth: []
 
 paths:
   /health:
@@ -30,6 +32,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
+
   /ready:
     get:
       operationId: getReady
@@ -44,17 +47,752 @@ paths:
               schema:
                 $ref: '#/components/schemas/ReadyResponse'
         '503':
-          description: Service dependencies are unavailable
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /auth/refresh:
+    post:
+      operationId: refreshAuthToken
+      summary: Refresh access token
+      tags: [Auth]
+      security: []
+      responses:
+        '200':
+          description: Refreshed access token
           content:
-            application/problem+json:
+            application/json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '#/components/schemas/AuthTokenResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /auth/logout:
+    post:
+      operationId: logoutSession
+      summary: Revoke current session
+      tags: [Auth]
+      responses:
+        '200':
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/mobile/login-id-token:
+    post:
+      operationId: mobileLoginWithIDToken
+      summary: Exchange Google ID token for mobile session
+      tags: [Auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MobileIDTokenRequest'
+      responses:
+        '200':
+          description: Mobile session tokens
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokenResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/users/me:
+    get:
+      operationId: getCurrentUser
+      summary: Get current authenticated user profile
+      tags: [Users]
+      responses:
+        '200':
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/users/me/push-token:
+    post:
+      operationId: registerPushToken
+      summary: Register Expo push notification token
+      tags: [Users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushTokenRequest'
+      responses:
+        '200':
+          description: Push token registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/users/me/registrations:
+    get:
+      operationId: listMyRegistrations
+      summary: List current user registrations
+      tags: [Registrations]
+      responses:
+        '200':
+          description: User registrations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RegistrationSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/users/me/attendance:
+    get:
+      operationId: listMyAttendance
+      summary: List current user attendance history
+      tags: [Attendance]
+      responses:
+        '200':
+          description: Attendance history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CursorPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/academic-batches:
+    get:
+      operationId: listAcademicBatches
+      summary: List academic batches
+      tags: [Academics]
+      responses:
+        '200':
+          description: Academic batches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AcademicBatch'
+
+  /v1/academic-programs:
+    get:
+      operationId: listAcademicPrograms
+      summary: List academic programs
+      tags: [Academics]
+      responses:
+        '200':
+          description: Academic programs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AcademicProgram'
+
+  /clubs:
+    get:
+      operationId: listClubs
+      summary: List clubs
+      tags: [Clubs]
+      responses:
+        '200':
+          description: Clubs list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ClubSummary'
+
+  /clubs/search:
+    get:
+      operationId: searchClubs
+      summary: Search clubs
+      tags: [Clubs]
+      responses:
+        '200':
+          description: Matching clubs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ClubSummary'
+
+  /clubs/{id}:
+    get:
+      operationId: getClubById
+      summary: Get club details
+      tags: [Clubs]
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      responses:
+        '200':
+          description: Club details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClubSummary'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /clubs/{id}/analytics:
+    get:
+      operationId: getClubAnalytics
+      summary: Get club oversight analytics
+      tags: [Clubs]
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      responses:
+        '200':
+          description: Club analytics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClubAnalyticsResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /clubs/{id}/activity:
+    get:
+      operationId: getClubActivity
+      summary: Get club activity log
+      tags: [Clubs]
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      responses:
+        '200':
+          description: Club activity entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ClubActivityItem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /v1/events:
+    get:
+      operationId: listEvents
+      summary: List events visible to caller
+      tags: [Events]
+      responses:
+        '200':
+          description: Paginated events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventListResponse'
+
+  /v1/events/public:
+    get:
+      operationId: listPublicEvents
+      summary: List public published events
+      tags: [Events]
+      security: []
+      responses:
+        '200':
+          description: Public events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventListResponse'
+
+  /v1/events/{id}:
+    get:
+      operationId: getEventById
+      summary: Get event details
+      tags: [Events]
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      responses:
+        '200':
+          description: Event details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/events/{id}/register:
+    post:
+      operationId: registerForEvent
+      summary: Register authenticated user for event
+      tags: [Registrations]
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      responses:
+        '200':
+          description: Registration created or waitlisted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationSummary'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /v1/events/{id}/teams:
+    get:
+      operationId: listEventTeams
+      summary: List teams for an event
+      tags: [Teams]
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      responses:
+        '200':
+          description: Event teams
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TeamSummary'
+
+  /v1/teams/{id}:
+    get:
+      operationId: getTeamById
+      summary: Get team details
+      tags: [Teams]
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      responses:
+        '200':
+          description: Team details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamSummary'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/teams/{id}/join:
+    post:
+      operationId: joinTeam
+      summary: Join team by ID or join code
+      tags: [Teams]
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      responses:
+        '200':
+          description: Joined team
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamSummary'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /v1/teams/{id}/leave:
+    post:
+      operationId: leaveTeam
+      summary: Leave a team
+      tags: [Teams]
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      responses:
+        '200':
+          description: Left team
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+
+  /v1/attendance/generate-qr:
+    post:
+      operationId: generateAttendanceQR
+      summary: Generate rotating attendance QR payload (DEC-04)
+      tags: [Attendance]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateQRRequest'
+      responses:
+        '200':
+          description: Rotating QR payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerateQRResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /v1/attendance/mark:
+    post:
+      operationId: markAttendance
+      summary: Mark online attendance with QR token (DEC-04)
+      tags: [Attendance]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkAttendanceRequest'
+      responses:
+        '200':
+          description: Attendance recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkAttendanceResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /v1/attendance/sync-offline:
+    post:
+      operationId: syncOfflineAttendanceDisabled
+      summary: Disabled offline attendance sync endpoint (DEC-04)
+      tags: [Attendance]
+      responses:
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /v1/attendance/disputes:
+    get:
+      operationId: listAttendanceDisputes
+      summary: List attendance disputes
+      tags: [Attendance]
+      responses:
+        '200':
+          description: Disputes page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CursorPage'
+
+  /v1/notifications:
+    get:
+      operationId: listNotifications
+      summary: List user notifications
+      tags: [Notifications]
+      responses:
+        '200':
+          description: Paginated notifications
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CursorPage'
+
+  /v1/notifications/unread-count:
+    get:
+      operationId: getUnreadNotificationCount
+      summary: Get unread notification count
+      tags: [Notifications]
+      responses:
+        '200':
+          description: Unread count
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCountResponse'
+
+  /v1/notifications/{id}/read:
+    patch:
+      operationId: markNotificationRead
+      summary: Mark single notification as read
+      tags: [Notifications]
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      responses:
+        '200':
+          description: Marked read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+
+  /v1/notifications/read-all:
+    patch:
+      operationId: markAllNotificationsRead
+      summary: Mark all notifications as read
+      tags: [Notifications]
+      responses:
+        '200':
+          description: Marked all read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+
+  /v1/notifications/preferences:
+    get:
+      operationId: getNotificationPreferences
+      summary: Get notification preferences
+      tags: [Notifications]
+      responses:
+        '200':
+          description: Preferences
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPreferences'
+    patch:
+      operationId: updateNotificationPreferences
+      summary: Update notification preferences
+      tags: [Notifications]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationPreferences'
+      responses:
+        '200':
+          description: Updated preferences
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPreferences'
+
+  /v1/sse/ticket:
+    post:
+      operationId: issueSSETicket
+      summary: Mint short-lived scope-bound SSE ticket for EventSource
+      tags: [Realtime]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SSETicketRequest'
+      responses:
+        '200':
+          description: Short-lived SSE ticket
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SSETicketResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/events/{id}/live:
+    get:
+      operationId: streamEventLive
+      summary: Server-Sent Events stream for event live updates
+      tags: [Realtime]
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      responses:
+        '200':
+          description: SSE event stream
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/SSEEventFrame'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/notifications/live:
+    get:
+      operationId: streamNotificationsLive
+      summary: Server-Sent Events stream for user notifications
+      tags: [Realtime]
+      responses:
+        '200':
+          description: SSE notification stream
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/SSEEventFrame'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      summary: Get dashboard summary counts
+      tags: [Dashboard]
+      responses:
+        '200':
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardSummary'
+
+  /v1/policies/privacy-policy:
+    get:
+      operationId: getPrivacyPolicy
+      summary: Get active privacy policy
+      tags: [Policies]
+      security: []
+      responses:
+        '200':
+          description: Active privacy policy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacyPolicyResponse'
+
+  /v1/projects:
+    get:
+      operationId: listProjects
+      summary: List showcase projects
+      tags: [Projects]
+      security: []
+      responses:
+        '200':
+          description: Paginated projects
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CursorPage'
+
+  /v1/students:
+    get:
+      operationId: listStudents
+      summary: List student directory
+      tags: [Students]
+      security: []
+      responses:
+        '200':
+          description: Student directory
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CursorPage'
+
+  /v1/admin/analytics/overview:
+    get:
+      operationId: getAdminAnalyticsOverview
+      summary: Get admin platform overview analytics
+      tags: [Admin]
+      responses:
+        '200':
+          description: Admin analytics overview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminAnalyticsOverview'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /v1/admin/queue/monitoring:
+    get:
+      operationId: getAdminQueueMonitoring
+      summary: Get notification queue monitoring snapshot
+      tags: [Admin]
+      responses:
+        '200':
+          description: Queue monitoring snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueMonitoringResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /v1/admin/rate-limits:
+    get:
+      operationId: listAdminRateLimits
+      summary: List dynamic rate limit settings and overrides
+      tags: [Admin]
+      responses:
+        '200':
+          description: Rate limit configuration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RateLimitsResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    UUIDPathId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Bad Request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Forbidden:
+      description: Forbidden
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    NotFound:
+      description: Not Found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Conflict:
+      description: Conflict
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    UnprocessableEntity:
+      description: Unprocessable Entity
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    RateLimited:
+      description: Too Many Requests
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    ServiceUnavailable:
+      description: Service Unavailable
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+
   schemas:
     ProblemDetails:
       type: object
-      description: RFC 7807 Problem Details envelope emitted by apps/api error-handler.ts
+      description: RFC 7807 Problem Details envelope emitted by Go and Node backends
       required:
         - type
         - title
@@ -94,3 +832,334 @@ components:
         status:
           type: string
           enum: [ready]
+
+    SuccessResponse:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+
+    MobileIDTokenRequest:
+      type: object
+      required: [id_token]
+      properties:
+        id_token:
+          type: string
+
+    AuthTokenResponse:
+      type: object
+      required: [access_token]
+      properties:
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+        user:
+          $ref: '#/components/schemas/UserProfile'
+
+    UserProfile:
+      type: object
+      required: [id, email, full_name, global_role]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        full_name:
+          type: string
+        global_role:
+          type: string
+          enum: [PLATFORM_ADMIN, FACULTY_ADMIN, FACULTY_MENTOR, STUDENT]
+        avatar_url:
+          type: [string, 'null']
+        club_memberships:
+          type: array
+          items:
+            type: object
+            properties:
+              club_id:
+                type: string
+                format: uuid
+              role:
+                type: string
+                enum: [CLUB_ADMIN, CORE_MEMBER, FACULTY_MENTOR]
+
+    PushTokenRequest:
+      type: object
+      required: [device_id, expo_token, platform]
+      properties:
+        device_id:
+          type: string
+        expo_token:
+          type: string
+        platform:
+          type: string
+          enum: [ios, android]
+
+    AcademicBatch:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+
+    AcademicProgram:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+
+    ClubSummary:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: [string, 'null']
+
+    ClubAnalyticsResponse:
+      type: object
+      required: [total_events, total_registrations, total_attendance, unique_attendees, attendance_rate, pipeline_counts]
+      properties:
+        total_events:
+          type: integer
+        total_registrations:
+          type: integer
+        total_attendance:
+          type: integer
+        unique_attendees:
+          type: integer
+        attendance_rate:
+          type: number
+        pipeline_counts:
+          type: object
+          additionalProperties:
+            type: integer
+
+    ClubActivityItem:
+      type: object
+      required: [id, action, entity_type, entity_id, created_at, actor_name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        action:
+          type: string
+        entity_type:
+          type: string
+        entity_id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        actor_name:
+          type: string
+
+    EventDetail:
+      type: object
+      required: [id, title, state, registration_count]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        slug:
+          type: [string, 'null']
+        state:
+          type: string
+        registration_count:
+          type: integer
+        max_capacity:
+          type: [integer, 'null']
+
+    EventListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventDetail'
+        next_cursor:
+          type: [string, 'null']
+
+    RegistrationSummary:
+      type: object
+      required: [id, event_id, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [REGISTERED, WAITLISTED, CANCELLED]
+
+    TeamSummary:
+      type: object
+      required: [id, event_id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        join_code:
+          type: [string, 'null']
+
+    GenerateQRRequest:
+      type: object
+      required: [session_id]
+      properties:
+        session_id:
+          type: string
+          format: uuid
+
+    GenerateQRResponse:
+      type: object
+      required: [token, expires_in_seconds]
+      properties:
+        token:
+          type: string
+        expires_in_seconds:
+          type: integer
+
+    MarkAttendanceRequest:
+      type: object
+      required: [qr_token]
+      properties:
+        qr_token:
+          type: string
+        latitude:
+          type: number
+        longitude:
+          type: number
+
+    MarkAttendanceResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+
+    UnreadCountResponse:
+      type: object
+      required: [unread_count]
+      properties:
+        unread_count:
+          type: integer
+
+    NotificationPreferences:
+      type: object
+      properties:
+        push_enabled:
+          type: boolean
+        event_reminders:
+          type: boolean
+
+    SSETicketRequest:
+      type: object
+      required: [stream]
+      properties:
+        stream:
+          type: string
+          enum: [event_live, notifications_live]
+        event_id:
+          type: string
+          format: uuid
+
+    SSETicketResponse:
+      type: object
+      required: [ticket, expires_in]
+      properties:
+        ticket:
+          type: string
+        expires_in:
+          type: integer
+
+    SSEEventFrame:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+        payload:
+          type: object
+          additionalProperties: true
+
+    DashboardSummary:
+      type: object
+      properties:
+        upcoming_events_count:
+          type: integer
+        unread_notifications_count:
+          type: integer
+
+    PrivacyPolicyResponse:
+      type: object
+      required: [id, title, content]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        content:
+          type: string
+
+    AdminAnalyticsOverview:
+      type: object
+      properties:
+        total_users:
+          type: integer
+        total_events:
+          type: integer
+
+    QueueMonitoringResponse:
+      type: object
+      properties:
+        pending_count:
+          type: integer
+        dead_letter_count:
+          type: integer
+
+    RateLimitsResponse:
+      type: object
+      properties:
+        settings:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+
+    CursorPage:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        next_cursor:
+          type: [string, 'null']

@@ -74,7 +74,7 @@ func (h *Handler) listPublic(w http.ResponseWriter, r *http.Request) {
 	err := database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		q := `
 			SELECT id, title, slug, description, start_time, end_time, location_name,
-				event_type::text, state::text, registration_type::text, max_capacity, registration_count, poster_url
+				event_type::text, state::text, registration_type::text, max_capacity, registration_count
 			FROM events
 			WHERE deleted_at IS NULL
 				AND visibility = 'PUBLIC'
@@ -120,7 +120,7 @@ func (h *Handler) getPublicBySlug(w http.ResponseWriter, r *http.Request) {
 		}
 		row := tx.QueryRow(ctx, `
 			SELECT id, title, slug, description, start_time, end_time, location_name,
-				event_type::text, state::text, registration_type::text, max_capacity, registration_count, poster_url
+				event_type::text, state::text, registration_type::text, max_capacity, registration_count
 			FROM events
 			WHERE slug = $1 AND deleted_at IS NULL AND visibility = 'PUBLIC'
 			LIMIT 1
@@ -201,7 +201,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		}
 		q := `
 			SELECT DISTINCT e.id, e.title, e.slug, e.description, e.start_time, e.end_time, e.location_name,
-				e.event_type::text, e.state::text, e.registration_type::text, e.max_capacity, e.registration_count, e.poster_url
+				e.event_type::text, e.state::text, e.registration_type::text, e.max_capacity, e.registration_count
 			FROM events e
 			LEFT JOIN event_clubs ec ON ec.event_id = e.id
 			WHERE e.deleted_at IS NULL
@@ -265,7 +265,7 @@ func (h *Handler) getByID(w http.ResponseWriter, r *http.Request) {
 		}
 		row := tx.QueryRow(ctx, `
 			SELECT id, title, slug, description, start_time, end_time, location_name,
-				event_type::text, state::text, registration_type::text, max_capacity, registration_count, poster_url
+				event_type::text, state::text, registration_type::text, max_capacity, registration_count
 			FROM events
 			WHERE id = $1 AND deleted_at IS NULL
 			LIMIT 1
@@ -438,7 +438,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 				updated_at = now()
 			WHERE id = $1 AND deleted_at IS NULL
 			RETURNING id, title, slug, description, start_time, end_time, location_name,
-				event_type::text, state::text, registration_type::text, max_capacity, registration_count, poster_url
+				event_type::text, state::text, registration_type::text, max_capacity, registration_count
 		`, eid, optText(body.Title), optText(body.Description), optText(body.LocationName), maxCap)
 		ev, sErr := scanEventSummary(row)
 		if sErr != nil {
@@ -960,11 +960,11 @@ type rowScanner interface {
 func scanEventSummary(r rowScanner) (map[string]any, error) {
 	var id uuid.UUID
 	var title, evType, state, regType string
-	var slug, desc, loc, poster pgtype.Text
+	var slug, desc, loc pgtype.Text
 	var st, et time.Time
 	var maxCap pgtype.Int4
 	var regCnt int32
-	if err := r.Scan(&id, &title, &slug, &desc, &st, &et, &loc, &evType, &state, &regType, &maxCap, &regCnt, &poster); err != nil {
+	if err := r.Scan(&id, &title, &slug, &desc, &st, &et, &loc, &evType, &state, &regType, &maxCap, &regCnt); err != nil {
 		return nil, err
 	}
 	var mc any
@@ -984,7 +984,6 @@ func scanEventSummary(r rowScanner) (map[string]any, error) {
 		"registration_type":  regType,
 		"max_capacity":       mc,
 		"registration_count": regCnt,
-		"poster_url":         nullableText(poster),
 	}, nil
 }
 

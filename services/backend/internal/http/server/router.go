@@ -147,7 +147,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 				v1.Mount("/field-definitions", fielddefs.NewHandler(deps.Pool).Routes(authn))
 				v1.Mount("/notifications", notifications.NewHandler(deps.Pool).Routes(authn))
 				if deps.SSEHub != nil {
-					sseAuthn := middleware.AuthenticateSSE(deps.AuthService, deps.Logger)
+					ticketSigner := sse.NewTicketSigner(deps.Config.JWTSecret)
 					sseHandler := sse.NewHandler(
 						deps.SSEHub,
 						sse.NewAppPoolStore(deps.Pool),
@@ -155,12 +155,14 @@ func NewRouter(deps RouterDeps) http.Handler {
 						sse.Config{
 							HeartbeatInterval:    deps.Config.SSEHeartbeatInterval,
 							RevalidationInterval: deps.Config.SSERevalidationInterval,
+							TicketSigner:         ticketSigner,
 						},
 						deps.Logger,
 						deps.Metrics,
 					)
-					v1.With(sseAuthn).Get("/notifications/live", sseHandler.NotificationsLive)
-					v1.With(sseAuthn).Get("/events/{id}/live", sseHandler.EventsLive)
+					v1.With(authn).Post("/sse/ticket", sseHandler.IssueTicket)
+					v1.Method(http.MethodGet, "/notifications/live", sse.AuthenticateSSEOrTicket(deps.AuthService, ticketSigner, http.HandlerFunc(sseHandler.NotificationsLive)))
+					v1.Method(http.MethodGet, "/events/{id}/live", sse.AuthenticateSSEOrTicket(deps.AuthService, ticketSigner, http.HandlerFunc(sseHandler.EventsLive)))
 				}
 				v1.With(authn).Get("/dashboard/summary", dashboard.NewHandler(deps.Pool).Summary)
 				v1.Mount("/students", students.NewHandler(deps.Pool).Routes(authn))
