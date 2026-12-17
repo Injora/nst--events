@@ -150,3 +150,21 @@ func TestTelemetryClassification(t *testing.T) {
 		t.Fatal("expected hashed IP")
 	}
 }
+
+func BenchmarkJWTVerify(b *testing.B) {
+	svc, err := NewJWTService("0123456789abcdef0123456789abcdef")
+	if err != nil {
+		b.Fatalf("NewJWTService: %v", err)
+	}
+	uid := uuid.MustParse("22222222-2222-4222-8222-222222222222")
+	tok, err := svc.Sign(uid, 1)
+	if err != nil {
+		b.Fatalf("Sign: %v", err)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := svc.Verify(tok); err != nil {
+			b.Fatalf("Verify: %v", err)
+		}
+	}
+}

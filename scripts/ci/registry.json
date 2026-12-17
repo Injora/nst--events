@@ -669,6 +669,23 @@
       "timeout_seconds": 60,
       "requires_docker": false,
       "enabled": true
+    },
+    {
+      "id": "go-phase-j-security-and-bench",
+      "description": "Run Phase J Go hot-path allocation and latency benchmarks (TOTP, JWT, RateLimiter, SSE Hub)",
+      "targets": ["services/backend"],
+      "phase": "J",
+      "category": "performance",
+      "toolchain": ["go"],
+      "env": {},
+      "services": [],
+      "command": "cd services/backend && go test -run='^$' -bench='Benchmark(GenerateQRPayload|VerifyQRPayload|JWTVerify|MemoryRateLimiterConsume|HubPublish)$' -benchmem -benchtime=50ms ./internal/modules/attendance ./internal/auth ./internal/http/middleware ./internal/realtime",
+      "mandatory_pr": true,
+      "profile": "fast",
+      "paths": ["services/backend/internal/**", "services/backend/tests/integration/phase_j_security_and_fault_test.go"],
+      "timeout_seconds": 180,
+      "requires_docker": false,
+      "enabled": true
     }
   ]
 }

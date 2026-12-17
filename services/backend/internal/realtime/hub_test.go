@@ -181,3 +181,34 @@ func TestParseNotificationPayload(t *testing.T) {
 		t.Fatalf("unexpected fallback JSON: %s", string(evBad.RawJSON))
 	}
 }
+
+func BenchmarkHubPublish(b *testing.B) {
+	hub := NewHub(nil, 1024, 100, nil)
+	ctx := context.Background()
+	ch := "event_bench_live"
+	sub, err := hub.Subscribe(ctx, ch)
+	if err != nil {
+		b.Fatalf("Subscribe: %v", err)
+	}
+	defer hub.Unsubscribe(sub)
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-sub.Events():
+			case <-sub.Done():
+				return
+			}
+		}
+	}()
+
+	ev := Event{ID: "evt-1", RawJSON: []byte(`{"type":"REGISTRATION_COUNT_CHANGED","count":42}`)}
+	b.ReportAllocs()
+	for b.Loop() {
+		hub.Publish(ch, ev)
+	}
+	hub.Shutdown()
+	<-done
+}

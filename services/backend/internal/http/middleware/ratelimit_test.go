@@ -321,3 +321,14 @@ func TestConcurrentRateLimitAndPodRestartCounterReset(t *testing.T) {
 		t.Fatalf("expected 200 after pod restart counter reset, got %d", rec.Code)
 	}
 }
+
+func BenchmarkMemoryRateLimiterConsume(b *testing.B) {
+	cache := NewRateLimitSettingsCache(nil, RateLimitDefaults{Replicas: 6, UserMax: 1000000}, nil)
+	rl := NewMemoryRateLimiter("production", 15*time.Minute, cache, nil, nil)
+	b.ReportAllocs()
+	b.RunParallel(func(pb *testing.PB) {
+		for pb.Next() {
+			_, _, _ = rl.consume("user:bench-user-id", 1000000)
+		}
+	})
+}

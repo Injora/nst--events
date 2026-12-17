@@ -105,3 +105,26 @@ func TestSanitizeCSVCell(t *testing.T) {
 		t.Fatalf("unexpected change for safe string: %q", got)
 	}
 }
+
+func BenchmarkGenerateQRPayload(b *testing.B) {
+	sid := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	secret := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	now := time.Unix(1700000000, 0).UTC()
+	b.ReportAllocs()
+	for b.Loop() {
+		_, _ = GenerateQRPayload(sid, secret, now, 30)
+	}
+}
+
+func BenchmarkVerifyQRPayload(b *testing.B) {
+	sid := uuid.MustParse("11111111-1111-4111-8111-111111111111")
+	secret := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	now := time.Unix(1700000000, 0).UTC()
+	payload, _ := GenerateQRPayload(sid, secret, now, 30)
+	b.ReportAllocs()
+	for b.Loop() {
+		if !VerifyQRPayload(sid, payload, secret, now, 30) {
+			b.Fatal("expected valid QR payload")
+		}
+	}
+}

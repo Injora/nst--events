@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"sync"
@@ -135,20 +136,30 @@ func run(logger *slog.Logger) error {
 		sseHub.Shutdown()
 	}()
 
-	rateLimiter := middleware.NewMemoryRateLimiter(
-		cfg.NodeEnv,
-		time.Duration(cfg.RateLimitWindowSeconds)*time.Second,
-		rlCache,
-		metrics,
-		nil,
-	)
-	rateLimiter.StartEvictionLoop(ctx, time.Minute)
-
 	jwtSvc, err := auth.NewJWTService(cfg.JWTSecret)
 	if err != nil {
 		appPool.Close()
 		return fmt.Errorf("init jwt service: %w", err)
 	}
+
+	rateLimiter := middleware.NewMemoryRateLimiter(
+		cfg.NodeEnv,
+		time.Duration(cfg.RateLimitWindowSeconds)*time.Second,
+		rlCache,
+		metrics,
+		func(r *http.Request) string {
+			tok := middleware.TokenFromRequest(r, false)
+			if tok == "" {
+				return ""
+			}
+			claims, vErr := jwtSvc.Verify(tok)
+			if vErr != nil {
+				return ""
+			}
+			return claims.UserID.String()
+		},
+	)
+	rateLimiter.StartEvictionLoop(ctx, time.Minute)
 	googleClient := auth.NewGoogleOIDCClient(cfg.GoogleClientID, cfg.GoogleClientSecret, cfg.GoogleCallbackURL)
 	telemetry := auth.NewTelemetryLogger(appPool, cfg.AuthEventsIPPepper, cfg.CampusCIDRBlocks, logger)
 	authSvc := auth.NewService(cfg, appPool, jwtSvc, googleClient, telemetry, logger)

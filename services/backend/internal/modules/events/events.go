@@ -78,7 +78,7 @@ func (h *Handler) listPublic(w http.ResponseWriter, r *http.Request) {
 			FROM events
 			WHERE deleted_at IS NULL
 				AND visibility = 'PUBLIC'
-				AND state IN ('APPROVED', 'LIVE', 'COMPLETED')
+				AND state IN ('PUBLISHED', 'ARCHIVED')
 		`
 		args := []any{limit}
 		if search != "" {
