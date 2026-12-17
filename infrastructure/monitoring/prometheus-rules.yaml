@@ -1,0 +1,101 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nst-events-prometheus-rules
+  labels:
+    app.kubernetes.io/part-of: nst-events
+data:
+  nst-events-alerts.yml: |
+    groups:
+      - name: nst-events-api
+        rules:
+          - alert: NSTApiHigh5xxRate
+            expr: |
+              (
+                sum(rate(nst_api_http_requests_total{status=~"5.."}[5m]))
+                /
+                clamp_min(sum(rate(nst_api_http_requests_total[5m])), 1)
+              ) > 0.02
+            for: 3m
+            labels:
+              severity: critical
+              service: nst-api
+            annotations:
+              summary: "NST API 5xx error rate above 2%"
+              description: "More than 2% of HTTP requests returned 5xx over the last 5 minutes."
+
+          - alert: NSTApiReplicasUnavailable
+            expr: kube_deployment_status_replicas_unavailable{deployment="nst-api"} > 0
+            for: 2m
+            labels:
+              severity: warning
+              service: nst-api
+            annotations:
+              summary: "NST API replica(s) unavailable"
+              description: "One or more nst-api replicas are not ready (DEC-05 expects 6 ready replicas)."
+
+          - alert: NSTApiDown
+            expr: up{job="nst-api"} == 0
+            for: 1m
+            labels:
+              severity: critical
+              service: nst-api
+            annotations:
+              summary: "NST API target scrape failed"
+              description: "Prometheus cannot scrape nst-api /metrics."
+
+      - name: nst-events-worker
+        rules:
+          - alert: NSTWorkerDown
+            expr: up{job="nst-worker"} == 0
+            for: 2m
+            labels:
+              severity: critical
+              service: nst-worker
+            annotations:
+              summary: "NST Go Worker unavailable"
+              description: "Prometheus cannot scrape nst-worker /metrics."
+
+          - alert: NSTWorkerQueueBacklogHigh
+            expr: sum(nst_queue_depth{status=~"PENDING|RETRY_PENDING"}) > 500
+            for: 5m
+            labels:
+              severity: warning
+              service: nst-worker
+            annotations:
+              summary: "Notification queue backlog > 500"
+              description: "Pending/retry notification jobs exceeded 500 for 5 minutes."
+
+          - alert: NSTWorkerDeadLetterGrowth
+            expr: increase(nst_jobs_processed_total{status="DEAD_LETTER"}[15m]) > 0
+            for: 1m
+            labels:
+              severity: warning
+              service: nst-worker
+            annotations:
+              summary: "Notification dead-letter jobs detected"
+              description: "One or more notification jobs transitioned to DEAD_LETTER in the last 15 minutes."
+
+          - alert: NSTWorkerExpoErrorsBurst
+            expr: increase(nst_expo_api_errors_total[5m]) > 20
+            for: 2m
+            labels:
+              severity: warning
+              service: nst-worker
+            annotations:
+              summary: "Elevated Expo Push API errors"
+              description: "More than 20 Expo Push API errors occurred in the last 5 minutes."
+
+      - name: nst-events-database
+        rules:
+          - alert: NSTDatabaseOrPgBouncerUnhealthy
+            expr: |
+              kube_pod_status_ready{pod=~"nst-postgres.*|nst-pgbouncer.*",condition="true"} == 0
+            for: 1m
+            labels:
+              severity: critical
+              service: nst-database
+            annotations:
+              summary: "PostgreSQL or PgBouncer pod not ready"
+              description: "Database or PgBouncer readiness probe failed for 1 minute."
+

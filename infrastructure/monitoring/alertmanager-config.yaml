@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nst-events-alertmanager-config
+  labels:
+    app.kubernetes.io/part-of: nst-events
+data:
+  alertmanager.yml: |
+    global:
+      resolve_timeout: 5m
+
+    route:
+      receiver: staging-webhook
+      group_by: ["alertname", "service", "severity"]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      routes:
+        - matchers:
+            - namespace="nst-events"
+          receiver: production-webhook
+
+    receivers:
+      - name: staging-webhook
+        webhook_configs:
+          - url_file: /etc/alertmanager/secrets/staging-webhook-url
+            send_resolved: true
+      - name: production-webhook
+        webhook_configs:
+          - url_file: /etc/alertmanager/secrets/production-webhook-url
+            send_resolved: true
+

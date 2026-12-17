@@ -1,0 +1,69 @@
+name: Go Backend Images (Build & Publish)
+
+on:
+  push:
+    branches: [main, feature/go-backend-migration]
+    paths:
+      - 'services/backend/**'
+      - 'docker/Dockerfile.go-*'
+      - 'docker/Dockerfile.migrate'
+      - 'packages/database/prisma/**'
+      - '.github/workflows/go-images.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: go-images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  publish-go-images:
+    name: Build & Push Immutable Go Images
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push nst-go-api (commit SHA tag)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.go-api
+          push: true
+          tags: ghcr.io/nst-sdc/nst-go-api:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push nst-go-worker (commit SHA tag)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.go-worker
+          push: true
+          tags: ghcr.io/nst-sdc/nst-go-worker:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push nst-migrate (commit SHA tag)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.migrate
+          push: true
+          tags: ghcr.io/nst-sdc/nst-migrate:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
