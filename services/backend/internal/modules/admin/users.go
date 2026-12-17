@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,16 +36,16 @@ func (h *Handler) listUsers(w http.ResponseWriter, r *http.Request) {
 		args := []any{}
 		idx := 1
 		if search != "" {
-			q += ` AND (email ILIKE $` + itoa(idx) + ` OR full_name ILIKE $` + itoa(idx) + `)`
+			q += ` AND (email ILIKE $` + strconv.Itoa(idx) + ` OR full_name ILIKE $` + strconv.Itoa(idx) + `)`
 			args = append(args, "%"+search+"%")
 			idx++
 		}
 		if roleFilter != "" {
-			q += ` AND global_role::text = $` + itoa(idx)
+			q += ` AND global_role::text = $` + strconv.Itoa(idx)
 			args = append(args, roleFilter)
 			idx++
 		}
-		q += ` ORDER BY created_at DESC LIMIT $` + itoa(idx)
+		q += ` ORDER BY created_at DESC LIMIT $` + strconv.Itoa(idx)
 		args = append(args, limit)
 		rows, qErr := tx.Query(ctx, q, args...)
 		if qErr != nil {
@@ -467,26 +468,27 @@ func (h *Handler) importStudentsCSV(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	var imported int64
-	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
-		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
-			return sErr
-		}
-		for _, e := range emails {
+	if len(emails) > 0 {
+		err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
+			if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
+				return sErr
+			}
 			tag, iErr := tx.Exec(ctx, `
 				INSERT INTO authorized_students (id, normalized_email, status, created_by, updated_by, updated_at)
-				VALUES (gen_random_uuid(), $1, 'ACTIVE', $2, $2, now())
+				SELECT gen_random_uuid(), e, 'ACTIVE', $2, $2, now()
+				FROM unnest($1::text[]) AS e
 				ON CONFLICT (normalized_email) DO NOTHING
-			`, e, uid)
+			`, emails, uid)
 			if iErr != nil {
 				return iErr
 			}
-			imported += tag.RowsAffected()
+			imported = tag.RowsAffected()
+			return nil
+		})
+		if err != nil {
+			httputil.HandleError(w, err)
+			return
 		}
-		return nil
-	})
-	if err != nil {
-		httputil.HandleError(w, err)
-		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"imported": imported, "total_rows": len(emails)})
 }
@@ -525,12 +527,4 @@ func (h *Handler) deleteStudent(w http.ResponseWriter, r *http.Request) {
 
 func isValidGlobalRole(role string) bool {
 	return role == "STUDENT" || role == "FACULTY_MENTOR" || role == "FACULTY_ADMIN" || role == "PLATFORM_ADMIN"
-}
-
-func itoa(v int) string {
-	const digits = "0123456789"
-	if v < 10 {
-		return string(digits[v])
-	}
-	return itoa(v/10) + string(digits[v%10])
 }

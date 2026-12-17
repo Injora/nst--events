@@ -363,13 +363,14 @@ func (h *Handler) listRateLimitOverrides(w http.ResponseWriter, r *http.Request)
 		httputil.HandleError(w, err)
 		return
 	}
+	limit := httputil.ParseLimit(r, 50, 200)
 	ctx := r.Context()
 	var items []map[string]any
 	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
-		rows, qErr := tx.Query(ctx, `SELECT id, subject_type, subject, mode, custom_max, expires_at, reason, created_at FROM rate_limit_overrides ORDER BY created_at DESC`)
+		rows, qErr := tx.Query(ctx, `SELECT id, subject_type, subject, mode, custom_max, expires_at, reason, created_at FROM rate_limit_overrides ORDER BY created_at DESC LIMIT $1`, limit)
 		if qErr != nil {
 			return qErr
 		}
