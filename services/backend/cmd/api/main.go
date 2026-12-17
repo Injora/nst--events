@@ -140,6 +140,7 @@ func run(logger *slog.Logger) error {
 		Issuer:                cfg.JWTIssuer,
 		Audience:              cfg.JWTAudience,
 		AllowLegacyIssuerless: cfg.JWTAllowLegacyIssuerless,
+		LegacyIssuerlessUntil: cfg.JWTLegacyIssuerlessUntil,
 	})
 	if err != nil {
 		appPool.Close()

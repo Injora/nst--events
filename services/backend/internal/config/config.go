@@ -24,6 +24,7 @@ type Config struct {
 	JWTIssuer                    string
 	JWTAudience                  string
 	JWTAllowLegacyIssuerless     bool
+	JWTLegacyIssuerlessUntil     *time.Time
 	CookieSecret                 string
 	GoogleClientID               string
 	GoogleClientSecret           string
@@ -157,6 +158,16 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		jwtAudience = "nst-events-clients"
 	}
 
+	var jwtLegacyUntil *time.Time
+	if rawUntil := strings.TrimSpace(getenv("JWT_LEGACY_ISSUERLESS_UNTIL")); rawUntil != "" {
+		parsedUntil, pErr := time.Parse(time.RFC3339, rawUntil)
+		if pErr != nil {
+			return Config{}, fmt.Errorf("config: JWT_LEGACY_ISSUERLESS_UNTIL must be RFC3339: %w", pErr)
+		}
+		utcUntil := parsedUntil.UTC()
+		jwtLegacyUntil = &utcUntil
+	}
+
 	cfg := Config{
 		NodeEnv:                      nodeEnv,
 		Port:                         port,
@@ -165,7 +176,8 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		JWTSecret:                    jwtSecret,
 		JWTIssuer:                    jwtIssuer,
 		JWTAudience:                  jwtAudience,
-		JWTAllowLegacyIssuerless:     parseBool(getenv("JWT_ALLOW_LEGACY_ISSUERLESS"), true),
+		JWTAllowLegacyIssuerless:     parseBool(getenv("JWT_ALLOW_LEGACY_ISSUERLESS"), nodeEnv != "production"),
+		JWTLegacyIssuerlessUntil:     jwtLegacyUntil,
 		CookieSecret:                 cookieSecret,
 		GoogleClientID:               googleClientID,
 		GoogleClientSecret:           googleClientSecret,
@@ -215,6 +227,9 @@ func AssertProductionConfig(cfg Config) error {
 	}
 	if cfg.AllowInsecureCookiesLocal {
 		return errors.New("config: [STARTUP_VALIDATION_FAILED] ALLOW_INSECURE_COOKIES_LOCAL_DEV must not be true in production")
+	}
+	if cfg.JWTAllowLegacyIssuerless && (cfg.JWTLegacyIssuerlessUntil == nil || cfg.JWTLegacyIssuerlessUntil.IsZero()) {
+		return errors.New("config: [STARTUP_VALIDATION_FAILED] JWT_ALLOW_LEGACY_ISSUERLESS=true in production requires JWT_LEGACY_ISSUERLESS_UNTIL (RFC3339 expiry)")
 	}
 	return nil
 }

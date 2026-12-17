@@ -35,6 +35,10 @@ data:
   EXPO_RECEIPT_DELAY_MINUTES: "15"
   EXPO_MAX_BATCH_SIZE: "100"
   MIN_APP_VERSION: "1.0.0"
+  # Phase Q/R (P2-03): Explicit JWT issuer/audience enforcement (strict mode by default)
+  JWT_ISSUER: "nst-events-api"
+  JWT_AUDIENCE: "nst-events-clients"
+  JWT_ALLOW_LEGACY_ISSUERLESS: "false"
   ALLOWED_EMAIL_DOMAINS: "adypu.edu.in,newtonschool.co"
   ALLOW_INSECURE_COOKIES_LOCAL_DEV: "false"
   ENABLE_STORE_REVIEWER_LOGIN: "false"

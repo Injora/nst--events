@@ -350,4 +350,27 @@ func TestJWTIssuerAudiencePolicy(t *testing.T) {
 			t.Fatal("expected default strict service to reject custom iss/aud token")
 		}
 	})
+
+	t.Run("legacy issuerless token expires automatically after LegacyIssuerlessUntil", func(t *testing.T) {
+		baseNow := time.Now().UTC()
+		until := baseNow.Add(10 * time.Minute)
+		windowSvc, err := NewJWTServiceWithConfig(secret, JWTConfig{
+			Issuer:                DefaultJWTIssuer,
+			Audience:              DefaultJWTAudience,
+			AllowLegacyIssuerless: true,
+			LegacyIssuerlessUntil: &until,
+		})
+		if err != nil {
+			t.Fatalf("NewJWTServiceWithConfig window: %v", err)
+		}
+		tok := signCustomClaimsToken(t, secret, "", nil, uid)
+		windowSvc.now = func() time.Time { return baseNow.Add(5 * time.Minute) }
+		if _, err := windowSvc.Verify(tok); err != nil {
+			t.Fatalf("expected legacy token accepted before until, got %v", err)
+		}
+		windowSvc.now = func() time.Time { return baseNow.Add(11 * time.Minute) }
+		if _, err := windowSvc.Verify(tok); err == nil {
+			t.Fatal("expected legacy token rejected after LegacyIssuerlessUntil")
+		}
+	})
 }

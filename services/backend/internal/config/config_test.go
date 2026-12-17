@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 )
 
 func baseTestEnv() map[string]string {
@@ -133,5 +134,23 @@ func TestConfigLogValueRedactsSecrets(t *testing.T) {
 		if strings.Contains(out, secret) {
 			t.Fatalf("secret leaked in config log output: %s", out)
 		}
+	}
+}
+
+func TestAssertProductionConfigRejectsUnboundedLegacyJWT(t *testing.T) {
+	t.Parallel()
+	cfg := Config{
+		NodeEnv:                  "production",
+		AuthEventsIPPepper:       "non-default-prod-pepper-value",
+		MetricsToken:             "metrics-secret",
+		JWTAllowLegacyIssuerless: true,
+	}
+	if err := AssertProductionConfig(cfg); err == nil {
+		t.Fatal("expected production config with JWTAllowLegacyIssuerless=true and nil until to fail")
+	}
+	until := time.Now().UTC().Add(15 * time.Minute)
+	cfg.JWTLegacyIssuerlessUntil = &until
+	if err := AssertProductionConfig(cfg); err != nil {
+		t.Fatalf("expected bounded legacy JWT window to pass, got %v", err)
 	}
 }

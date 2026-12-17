@@ -51,6 +51,7 @@ type JWTConfig struct {
 	Issuer                string
 	Audience              string
 	AllowLegacyIssuerless bool
+	LegacyIssuerlessUntil *time.Time
 }
 
 // JWTService signs and verifies HS256 access tokens.
@@ -59,6 +60,7 @@ type JWTService struct {
 	issuer                string
 	audience              string
 	allowLegacyIssuerless bool
+	legacyIssuerlessUntil *time.Time
 	now                   func() time.Time
 	verifyCount           atomic.Int64
 }
@@ -121,11 +123,17 @@ func NewJWTServiceWithConfig(secret string, cfg JWTConfig) (*JWTService, error) 
 	if audience == "" {
 		audience = DefaultJWTAudience
 	}
+	var untilCopy *time.Time
+	if cfg.LegacyIssuerlessUntil != nil {
+		u := cfg.LegacyIssuerlessUntil.UTC()
+		untilCopy = &u
+	}
 	return &JWTService{
 		secret:                []byte(secret),
 		issuer:                issuer,
 		audience:              audience,
 		allowLegacyIssuerless: cfg.AllowLegacyIssuerless,
+		legacyIssuerlessUntil: untilCopy,
 		now:                   time.Now,
 	}, nil
 }
@@ -178,7 +186,8 @@ func (s *JWTService) Verify(tokenString string) (Claims, error) {
 		return Claims{}, ErrInvalidToken
 	}
 	isLegacyIssuerless := parsed.Issuer == "" && len(parsed.Audience) == 0
-	if !s.allowLegacyIssuerless || !isLegacyIssuerless {
+	allowLegacy := s.allowLegacyIssuerless && (s.legacyIssuerlessUntil == nil || !s.now().UTC().After(*s.legacyIssuerlessUntil))
+	if !allowLegacy || !isLegacyIssuerless {
 		if parsed.Issuer != s.issuer || !slices.Contains(parsed.Audience, s.audience) {
 			return Claims{}, ErrInvalidToken
 		}
