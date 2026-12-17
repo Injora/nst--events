@@ -364,4 +364,3 @@ func TestPhaseJ_SixReplicaTopologyAndDEC05RateLimiter(t *testing.T) {
 	t.Logf("Six-replica measurements: propLatency=%s p50=%s p95=%s p99=%s auth=(%d/%d) ip=(%d/%d) sticky=(%d/%d) rss=[%s]",
 		propLatency, p50, p95, p99, authOK, auth429, ipOK, ip429, stickyOK, sticky429, strings.Join(rssList, ", "))
 }
-
