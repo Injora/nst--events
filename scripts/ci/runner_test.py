@@ -52,7 +52,7 @@ class RunnerTest(unittest.TestCase):
     def test_unregistered_target_directory_is_detected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for t in ["apps/api", "apps/worker", "apps/dashboard", "apps/mobile", "packages/database", "packages/shared", "services/backend", "tests/unit", "tests/e2e", "tests/load", "services/new-unregistered-service"]:
+            for t in ["apps/dashboard", "apps/mobile", "packages/database", "packages/shared", "services/backend", "tests/unit", "tests/e2e", "tests/load", "services/new-unregistered-service"]:
                 (root / t).mkdir(parents=True, exist_ok=True)
             errors = runner.validate_registry(self.registry, root)
             self.assertTrue(
@@ -106,7 +106,7 @@ class RunnerTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for t in [
-                "apps/api", "apps/worker", "apps/dashboard", "apps/mobile",
+                "apps/dashboard", "apps/mobile",
                 "packages/database", "packages/shared", "services/backend",
                 "tests/unit", "tests/e2e", "tests/load",
             ]:

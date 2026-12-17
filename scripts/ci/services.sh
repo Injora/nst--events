@@ -120,62 +120,6 @@ cmd_run_node_ci() {
     pnpm --dir "${REPO_ROOT}" validate:ci
 }
 
-cmd_docker_smoke_node() {
-  cmd_prepare_db
-  docker build -t nst-api:ci -f "${REPO_ROOT}/docker/Dockerfile.api" "${REPO_ROOT}"
-  docker build -t nst-worker:ci -f "${REPO_ROOT}/docker/Dockerfile.worker" "${REPO_ROOT}"
-
-  docker rm -f nst-ci-api-smoke nst-ci-worker-smoke >/dev/null 2>&1 || true
-  trap 'docker rm -f nst-ci-api-smoke nst-ci-worker-smoke >/dev/null 2>&1 || true' RETURN
-
-  docker run -d --name nst-ci-api-smoke --network host \
-    --label com.nst-events.ci=true \
-    -e DATABASE_URL="postgresql://postgres:${CI_PG_ADMIN_PW}@${CI_PG_HOST}:${CI_PG_PORT}/nst_events_test?schema=public" \
-    -e JWT_SECRET="ci_test_jwt_secret_minimum_32_characters_long_xxxx" \
-    -e COOKIE_SECRET="ci_test_cookie_secret_min_32_characters_long_xx" \
-    -e GOOGLE_CLIENT_ID="ci-dummy" \
-    -e GOOGLE_CLIENT_SECRET="ci-dummy" \
-    -e GOOGLE_CALLBACK_URL="http://localhost:3001/auth/google/callback" \
-    -e AUTH_EVENTS_IP_PEPPER="ci_test_ip_pepper_minimum_32_characters_long_xxxx" \
-    -e METRICS_TOKEN="ci_test_metrics_token_minimum_32_characters_long_xxxx" \
-    -e PORT=3001 \
-    nst-api:ci
-
-  local ok=0
-  for _ in $(seq 1 30); do
-    if curl -sf http://127.0.0.1:3001/health >/dev/null; then
-      ok=1
-      break
-    fi
-    sleep 1
-  done
-  if [ "${ok}" -ne 1 ]; then
-    docker logs nst-ci-api-smoke
-    exit 1
-  fi
-  docker rm -f nst-ci-api-smoke >/dev/null 2>&1 || true
-
-  docker run -d --name nst-ci-worker-smoke --network host \
-    --label com.nst-events.ci=true \
-    -e DATABASE_URL="postgresql://postgres:${CI_PG_ADMIN_PW}@${CI_PG_HOST}:${CI_PG_PORT}/nst_events_test?schema=public" \
-    -e WORKER_DATABASE_URL="postgresql://postgres:${CI_PG_ADMIN_PW}@${CI_PG_HOST}:${CI_PG_PORT}/nst_events_test?schema=public" \
-    -e EXPO_ACCESS_TOKEN="dummy" \
-    nst-worker:ci
-
-  ok=0
-  for _ in $(seq 1 30); do
-    if curl -sf http://127.0.0.1:3002/health >/dev/null; then
-      ok=1
-      break
-    fi
-    sleep 1
-  done
-  if [ "${ok}" -ne 1 ]; then
-    docker logs nst-ci-worker-smoke
-    exit 1
-  fi
-}
-
 cmd_down() {
   if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
     compose_cmd down --remove-orphans >/dev/null 2>&1 || true
@@ -217,12 +161,11 @@ case "${1:-}" in
   check-sqlc-drift) cmd_check_sqlc_drift ;;
   run-pgbouncer-test) shift; cmd_run_pgbouncer_test "$@" ;;
   run-node-ci) cmd_run_node_ci ;;
-  docker-smoke-node) cmd_docker_smoke_node ;;
   down) cmd_down ;;
   clean) cmd_clean ;;
   status) cmd_status ;;
   *)
-    echo "Usage: $0 {up|prepare-db|check-sqlc-drift|run-pgbouncer-test <mode>|run-node-ci|docker-smoke-node|down|clean|status}" >&2
+    echo "Usage: $0 {up|prepare-db|check-sqlc-drift|run-pgbouncer-test <mode>|run-node-ci|down|clean|status}" >&2
     exit 2
     ;;
 esac

@@ -83,9 +83,7 @@ jobs:
           fi
 
           if [ -z "$PREV_DEPLOY_SHA" ]; then
-            echo "No previous successful deploy commit identified (first deployment through CD pipeline). Building all components."
-            BUILD_API=true
-            BUILD_WORKER=true
+            echo "No previous successful deploy commit identified. Building dashboard and mobile."
             BUILD_DASHBOARD=true
             BUILD_MOBILE=true
           else
@@ -93,9 +91,7 @@ jobs:
             git fetch origin "${PREV_DEPLOY_SHA}" --depth=50 2>/dev/null || git fetch origin main --depth=100 2>/dev/null || true
 
             if ! git rev-parse --verify "${PREV_DEPLOY_SHA}" >/dev/null 2>&1; then
-              echo "Previous deploy SHA ${PREV_DEPLOY_SHA} could not be resolved in git history. Building all components."
-              BUILD_API=true
-              BUILD_WORKER=true
+              echo "Previous deploy SHA ${PREV_DEPLOY_SHA} could not be resolved in git history. Building dashboard and mobile."
               BUILD_DASHBOARD=true
               BUILD_MOBILE=true
             else
@@ -103,28 +99,14 @@ jobs:
               DIFF=$(git diff --name-only "${PREV_DEPLOY_SHA}" "${TARGET_SHA}")
               echo "$DIFF"
 
-              BUILD_API=false
-              BUILD_WORKER=false
               BUILD_DASHBOARD=false
               BUILD_MOBILE=false
 
-              # Shared packages, lockfile, or root configs affect all services
+              # Shared packages, lockfile, or root configs affect frontend services
               if echo "$DIFF" | grep -qE '^(packages/|pnpm-lock\.yaml|pnpm-workspace\.yaml|package\.json|infrastructure/)'; then
-                echo "Shared package, workspace config, lockfile, or infrastructure changed. Rebuilding API, worker, dashboard, and mobile."
-                BUILD_API=true
-                BUILD_WORKER=true
+                echo "Shared package, workspace config, lockfile, or infrastructure changed. Rebuilding dashboard and mobile."
                 BUILD_DASHBOARD=true
                 BUILD_MOBILE=true
-              fi
-
-              # The API image is also the migration runner. Rebuild it whenever
-              # database migrations or this deploy workflow change.
-              if echo "$DIFF" | grep -qE '^(apps/api/|packages/database/|docker/Dockerfile\.api|\.github/workflows/deploy\.yml)'; then
-                BUILD_API=true
-              fi
-
-              if echo "$DIFF" | grep -qE '^(apps/worker/|docker/Dockerfile\.worker)'; then
-                BUILD_WORKER=true
               fi
 
               if echo "$DIFF" | grep -qE '^(apps/dashboard/|docker/Dockerfile\.dashboard)'; then
@@ -137,30 +119,8 @@ jobs:
             fi
           fi
 
-          echo "build_api=${BUILD_API}" >> "$GITHUB_OUTPUT"
-          echo "build_worker=${BUILD_WORKER}" >> "$GITHUB_OUTPUT"
           echo "build_dashboard=${BUILD_DASHBOARD}" >> "$GITHUB_OUTPUT"
           echo "build_mobile=${BUILD_MOBILE}" >> "$GITHUB_OUTPUT"
-
-      - name: Build & Push API Image
-        if: steps.filter.outputs.build_api == 'true'
-        env:
-          DOCKER_BUILDKIT: "1"
-        run: |
-          TAG="ghcr.io/nst-sdc/nst-api:${{ steps.vars.outputs.target_sha }}"
-          echo "Building API image: ${TAG}"
-          docker build -f docker/Dockerfile.api -t "${TAG}" .
-          docker push "${TAG}"
-
-      - name: Build & Push Worker Image
-        if: steps.filter.outputs.build_worker == 'true'
-        env:
-          DOCKER_BUILDKIT: "1"
-        run: |
-          TAG="ghcr.io/nst-sdc/nst-worker:${{ steps.vars.outputs.target_sha }}"
-          echo "Building Worker image: ${TAG}"
-          docker build -f docker/Dockerfile.worker -t "${TAG}" .
-          docker push "${TAG}"
 
       - name: Build & Push Dashboard Image
         if: steps.filter.outputs.build_dashboard == 'true'
@@ -178,35 +138,6 @@ jobs:
           kubectl apply -f infrastructure/kubernetes/pod-disruption-budgets.yaml
           kubectl apply -f infrastructure/kubernetes/ingress.yaml
 
-      - name: Run database migrations
-        if: steps.filter.outputs.build_api == 'true'
-        run: |
-          JOB_NAME="nst-db-migrate-${{ steps.vars.outputs.short_sha }}"
-          API_IMAGE="ghcr.io/nst-sdc/nst-api:${{ steps.vars.outputs.target_sha }}"
-          ./scripts/deploy-migration.sh "${JOB_NAME}" "${API_IMAGE}" nst-events 300s
-
-      - name: Deploy & Rollout Gate - API
-        if: steps.filter.outputs.build_api == 'true'
-        run: |
-          TAG="ghcr.io/nst-sdc/nst-api:${{ steps.vars.outputs.target_sha }}"
-          echo "Applying nst-api manifest and patching image to ${TAG}..."
-          kubectl apply -f infrastructure/kubernetes/api-deployment.yaml
-          kubectl set image deployment/nst-api api="${TAG}" -n nst-events
-          ./scripts/deploy-rollout.sh nst-api nst-events 300s --migration-applied
-
-      - name: Deploy & Rollout Gate - Worker
-        if: steps.filter.outputs.build_worker == 'true'
-        run: |
-          TAG="ghcr.io/nst-sdc/nst-worker:${{ steps.vars.outputs.target_sha }}"
-          echo "Applying nst-worker manifest and patching image to ${TAG}..."
-          kubectl apply -f infrastructure/kubernetes/worker-deployment.yaml
-          kubectl set image deployment/nst-worker worker="${TAG}" -n nst-events
-          MIGRATION_FLAG=""
-          if [ "${{ steps.filter.outputs.build_api }}" = "true" ]; then
-            MIGRATION_FLAG="--migration-applied"
-          fi
-          ./scripts/deploy-rollout.sh nst-worker nst-events 300s ${MIGRATION_FLAG}
-
       - name: Deploy & Rollout Gate - Dashboard
         if: steps.filter.outputs.build_dashboard == 'true'
         run: |
@@ -214,11 +145,7 @@ jobs:
           echo "Applying nst-dashboard manifest and patching image to ${TAG}..."
           kubectl apply -f infrastructure/kubernetes/dashboard-deployment.yaml
           kubectl set image deployment/nst-dashboard dashboard="${TAG}" -n nst-events
-          MIGRATION_FLAG=""
-          if [ "${{ steps.filter.outputs.build_api }}" = "true" ]; then
-            MIGRATION_FLAG="--migration-applied"
-          fi
-          ./scripts/deploy-rollout.sh nst-dashboard nst-events 300s ${MIGRATION_FLAG}
+          ./scripts/deploy-rollout.sh nst-dashboard nst-events 300s
 
       - name: Notification & Summary
         if: always()
@@ -232,8 +159,6 @@ jobs:
           echo "| **Commit** | \`${{ steps.vars.outputs.target_sha }}\` (\`${{ steps.vars.outputs.short_sha }}\`) |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Node** | \`n6\` (Runner: \`nst-n6-runner\`) |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Namespace** | \`nst-events\` |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **API Rebuilt** | \`${{ steps.filter.outputs.build_api }}\` |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| **Worker Rebuilt** | \`${{ steps.filter.outputs.build_worker }}\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Dashboard Rebuilt** | \`${{ steps.filter.outputs.build_dashboard }}\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "| **Mobile OTA Queued** | \`${{ steps.filter.outputs.build_mobile }}\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"

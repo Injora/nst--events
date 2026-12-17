@@ -199,8 +199,8 @@
     },
     {
       "id": "node-turbo-lint-typecheck",
-      "description": "Run Turborepo lint and typecheck across Node.js API, worker, dashboard, mobile, and packages",
-      "targets": ["apps/api", "apps/worker", "apps/dashboard", "apps/mobile", "packages/database", "packages/shared"],
+      "description": "Run Turborepo lint and typecheck across dashboard, mobile, and packages",
+      "targets": ["apps/dashboard", "apps/mobile", "packages/database", "packages/shared"],
       "phase": "node",
       "category": "typecheck",
       "toolchain": ["node", "pnpm"],
@@ -219,7 +219,7 @@
     {
       "id": "node-turbo-ci-full",
       "description": "Run full Node.js/TypeScript CI validation (lint, typecheck, test, test:e2e, build) against disposable Postgres",
-      "targets": ["apps/api", "apps/worker", "apps/dashboard", "apps/mobile", "packages/database", "packages/shared"],
+      "targets": ["apps/dashboard", "apps/mobile", "packages/database", "packages/shared"],
       "phase": "node",
       "category": "integration",
       "toolchain": ["docker", "node", "pnpm"],
@@ -617,23 +617,6 @@
       "paths": ["tests/unit/deploy-migration.test.sh", "scripts/deploy-migration.sh"],
       "timeout_seconds": 180,
       "requires_docker": false,
-      "enabled": true
-    },
-    {
-      "id": "docker-smoke-node",
-      "description": "Build production Node.js API & Worker Docker images and smoke-test /health endpoints",
-      "targets": ["apps/api", "apps/worker"],
-      "phase": "K",
-      "category": "docker-k8s",
-      "toolchain": ["docker"],
-      "env": {},
-      "services": ["postgres"],
-      "command": "./scripts/ci/services.sh docker-smoke-node",
-      "mandatory_pr": false,
-      "profile": "extended",
-      "paths": ["docker/Dockerfile.api", "docker/Dockerfile.worker", "apps/api/**", "apps/worker/**"],
-      "timeout_seconds": 600,
-      "requires_docker": true,
       "enabled": true
     },
     {
