@@ -57,6 +57,9 @@ func IsNoopRateLimiter(rl RateLimiter) bool {
 // UserIDExtractor extracts an authenticated user ID (JWT sub) when available.
 type UserIDExtractor func(r *http.Request) string
 
+// RequestUserExtractor extracts an authenticated user ID and may attach trusted verified claims to r.Context().
+type RequestUserExtractor func(r *http.Request) (*http.Request, string)
+
 type fixedWindowEntry struct {
 	count     int
 	resetTime time.Time
@@ -70,13 +73,14 @@ type counterShard struct {
 // MemoryRateLimiter implements DEC-05 per-replica sharded fixed-window rate limiting
 // matching express-rate-limit semantics, headers, and RFC 7807 429 responses.
 type MemoryRateLimiter struct {
-	nodeEnv     string
-	window      time.Duration
-	cache       *RateLimitSettingsCache
-	metrics     *observability.Metrics
-	extractUser UserIDExtractor
-	shards      [rateLimitShards]counterShard
-	nowFn       func() time.Time
+	nodeEnv            string
+	window             time.Duration
+	cache              *RateLimitSettingsCache
+	metrics            *observability.Metrics
+	extractUser        UserIDExtractor
+	extractRequestUser RequestUserExtractor
+	shards             [rateLimitShards]counterShard
+	nowFn              func() time.Time
 }
 
 // NewMemoryRateLimiter constructs a sharded in-memory rate limiter.
@@ -102,6 +106,11 @@ func NewMemoryRateLimiter(
 		rl.shards[i].entries = make(map[string]fixedWindowEntry)
 	}
 	return rl
+}
+
+// SetRequestUserExtractor configures a context-enriching user extractor for single-pass JWT verification.
+func (m *MemoryRateLimiter) SetRequestUserExtractor(fn RequestUserExtractor) {
+	m.extractRequestUser = fn
 }
 
 // StartEvictionLoop periodically purges expired window entries until ctx is cancelled.
@@ -153,7 +162,9 @@ func (m *MemoryRateLimiter) Middleware(_ string) func(http.Handler) http.Handler
 
 			ip := ClientIP(r)
 			userID := ""
-			if m.extractUser != nil {
+			if m.extractRequestUser != nil {
+				r, userID = m.extractRequestUser(r)
+			} else if m.extractUser != nil {
 				userID = m.extractUser(r)
 			}
 

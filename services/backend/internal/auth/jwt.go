@@ -3,11 +3,13 @@
 package auth
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -41,8 +43,44 @@ type accessTokenClaims struct {
 
 // JWTService signs and verifies HS256 access tokens.
 type JWTService struct {
-	secret []byte
-	now    func() time.Time
+	secret      []byte
+	now         func() time.Time
+	verifyCount atomic.Int64
+}
+
+type verifiedClaimsContextKey struct{}
+
+type verifiedClaimsEntry struct {
+	rawToken string
+	claims   Claims
+}
+
+// WithVerifiedClaims attaches already-verified JWT claims for rawToken to ctx.
+// Only trusted in-process middleware that just verified rawToken should call this.
+func WithVerifiedClaims(ctx context.Context, rawToken string, claims Claims) context.Context {
+	if rawToken == "" || claims.UserID == uuid.Nil {
+		return ctx
+	}
+	return context.WithValue(ctx, verifiedClaimsContextKey{}, verifiedClaimsEntry{
+		rawToken: rawToken,
+		claims:   claims,
+	})
+}
+
+func verifiedClaimsFromContext(ctx context.Context, rawToken string) (Claims, bool) {
+	if ctx == nil || rawToken == "" {
+		return Claims{}, false
+	}
+	entry, ok := ctx.Value(verifiedClaimsContextKey{}).(verifiedClaimsEntry)
+	if !ok || entry.rawToken != rawToken || entry.claims.UserID == uuid.Nil {
+		return Claims{}, false
+	}
+	return entry.claims, true
+}
+
+// VerifyCalls returns how many times Verify has executed (used by tests to confirm single-pass verification).
+func (s *JWTService) VerifyCalls() int64 {
+	return s.verifyCount.Load()
 }
 
 // NewJWTService creates a JWTService with the provided HMAC secret.
@@ -83,6 +121,7 @@ func (s *JWTService) Verify(tokenString string) (Claims, error) {
 	if tokenString == "" {
 		return Claims{}, ErrInvalidToken
 	}
+	s.verifyCount.Add(1)
 	var parsed accessTokenClaims
 	tok, err := jwt.ParseWithClaims(
 		tokenString,

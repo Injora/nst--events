@@ -9,12 +9,14 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/nst-sdc/nst--events/services/backend/internal/auth"
 	"github.com/nst-sdc/nst--events/services/backend/internal/config"
 	"github.com/nst-sdc/nst--events/services/backend/internal/http/middleware"
 	"github.com/nst-sdc/nst--events/services/backend/internal/observability"
@@ -210,5 +212,108 @@ func TestProductionRejectsNoopRateLimiter(t *testing.T) {
 	}
 	if err := ValidateRouterDeps(RouterDeps{Config: testConfig("production", "tok"), RateLimiter: nil}); err == nil {
 		t.Fatalf("expected ValidateRouterDeps to reject nil RateLimiter in production")
+	}
+}
+
+func TestRateLimiterExecutesOncePerRequest(t *testing.T) {
+	t.Parallel()
+	cfg := testConfig("production", "tok")
+	cfg.JWTSecret = "test-jwt-secret-at-least-32-chars!!"
+	cfg.GoogleClientID = "test-client-id"
+	cfg.GoogleClientSecret = "test-client-secret"
+	cfg.GoogleCallbackURL = "http://localhost:3001/auth/google/callback"
+	cfg.RateLimitReplicas = 1
+
+	metrics := observability.NewMetrics()
+	logger := observability.NewLogger(io.Discard, slog.LevelError)
+	cache := middleware.NewRateLimitSettingsCache(nil, middleware.RateLimitDefaults{
+		Replicas:         1,
+		UserMax:          3,
+		UnauthMax:        3,
+		AttendanceMax:    3,
+		AuthIPCeilingMax: 3,
+		AuthTokenMax:     3,
+		AuthOAuthFailed:  3,
+	}, logger)
+	rl := middleware.NewMemoryRateLimiter("production", 15*time.Minute, cache, metrics, nil)
+
+	jwtSvc, err := auth.NewJWTService(cfg.JWTSecret)
+	if err != nil {
+		t.Fatalf("NewJWTService: %v", err)
+	}
+	authSvc := auth.NewService(cfg, nil, jwtSvc, nil, nil, nil)
+	r := NewRouter(RouterDeps{
+		Config:      cfg,
+		Logger:      observability.NewLogger(io.Discard, slog.LevelError),
+		Metrics:     metrics,
+		Health:      stubHealth{},
+		RateLimiter: rl,
+		AuthService: authSvc,
+	})
+
+	doReq := func(method, path, ip string) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(context.Background(), method, path, nil)
+		req.RemoteAddr = ip + ":12345"
+		req.Header.Set("X-Client-Platform", "web")
+		req.Header.Set("X-App-Version", "1.0.0")
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec
+	}
+
+	// 1. POST /auth/refresh consumes exactly 1 slot per request (hits 429 on 4th request, not 2nd/3rd).
+	for i := range 3 {
+		rec := doReq(http.MethodPost, "/auth/refresh", "198.51.100.10")
+		if rec.Code == http.StatusTooManyRequests {
+			t.Fatalf("POST /auth/refresh attempt %d unexpectedly rate-limited (double execution?)", i+1)
+		}
+		wantRem := strconv.Itoa(2 - i)
+		if got := rec.Header().Get("RateLimit-Remaining"); got != wantRem {
+			t.Fatalf("POST /auth/refresh attempt %d RateLimit-Remaining = %q, want %q", i+1, got, wantRem)
+		}
+	}
+	if rec := doReq(http.MethodPost, "/auth/refresh", "198.51.100.10"); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("POST /auth/refresh 4th attempt: got %d want 429", rec.Code)
+	}
+
+	// 2. Failed auth requests (/auth/nonexistent returning 404 >= 400) consume exactly 1 slot per request.
+	for i := range 3 {
+		rec := doReq(http.MethodPost, "/auth/unknown-failed-route", "198.51.100.11")
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("failed auth attempt %d: got %d want 404", i+1, rec.Code)
+		}
+	}
+	if rec := doReq(http.MethodPost, "/auth/unknown-failed-route", "198.51.100.11"); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("failed auth 4th attempt: got %d want 429", rec.Code)
+	}
+
+	// 3. Attendance endpoints consume exactly 1 slot per request across /mark, /generate-qr, /sync-offline.
+	for i, path := range []string{"/v1/attendance/mark", "/v1/attendance/generate-qr", "/v1/attendance/sync-offline"} {
+		rec := doReq(http.MethodPost, path, "198.51.100.12")
+		if rec.Code == http.StatusTooManyRequests {
+			t.Fatalf("attendance %s attempt %d unexpectedly rate-limited", path, i+1)
+		}
+		wantRem := strconv.Itoa(2 - i)
+		if got := rec.Header().Get("RateLimit-Remaining"); got != wantRem {
+			t.Fatalf("attendance %s RateLimit-Remaining = %q, want %q", path, got, wantRem)
+		}
+	}
+	if rec := doReq(http.MethodPost, "/v1/attendance/mark", "198.51.100.12"); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("attendance 4th attempt: got %d want 429", rec.Code)
+	}
+
+	// 4. General bucket consumes exactly 1 slot per request.
+	for i := range 3 {
+		rec := doReq(http.MethodGet, "/v1/events", "198.51.100.13")
+		if rec.Code == http.StatusTooManyRequests {
+			t.Fatalf("general GET /v1/events attempt %d unexpectedly rate-limited", i+1)
+		}
+		wantRem := strconv.Itoa(2 - i)
+		if got := rec.Header().Get("RateLimit-Remaining"); got != wantRem {
+			t.Fatalf("general GET /v1/events attempt %d RateLimit-Remaining = %q, want %q", i+1, got, wantRem)
+		}
+	}
+	if rec := doReq(http.MethodGet, "/v1/events", "198.51.100.13"); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("general GET /v1/events 4th attempt: got %d want 429", rec.Code)
 	}
 }

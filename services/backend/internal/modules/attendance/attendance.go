@@ -51,7 +51,7 @@ func NewHandler(pool *database.AppPool, logger *slog.Logger, totpWindowSeconds i
 }
 
 // MountAttendanceRoutes registers /v1/attendance/* routes.
-func (h *Handler) MountAttendanceRoutes(r chi.Router, authn func(http.Handler) http.Handler, authz *middleware.Authorizer, attLimiter func(http.Handler) http.Handler) {
+func (h *Handler) MountAttendanceRoutes(r chi.Router, authn func(http.Handler) http.Handler, authz *middleware.Authorizer) {
 	sessionEventFromBody := func(req *http.Request) (uuid.UUID, error) {
 		uid, uErr := httputil.RequireUserID(req)
 		if uErr != nil {
@@ -93,9 +93,9 @@ func (h *Handler) MountAttendanceRoutes(r chi.Router, authn func(http.Handler) h
 		return eventID, nil
 	}
 
-	r.With(authn, attLimiter, authz.CanManageEvent(sessionEventFromBody)).Post("/generate-qr", h.generateQR)
-	r.With(authn, attLimiter).Post("/mark", h.markAttendance)
-	r.With(authn, attLimiter).Post("/sync-offline", h.syncOfflineDisabled)
+	r.With(authn, authz.CanManageEvent(sessionEventFromBody)).Post("/generate-qr", h.generateQR)
+	r.With(authn).Post("/mark", h.markAttendance)
+	r.With(authn).Post("/sync-offline", h.syncOfflineDisabled)
 	r.With(authn).Post("/disputes", h.submitDispute)
 	r.With(authn).Get("/disputes", h.getDisputes)
 	r.With(authn).Patch("/disputes/{id}", h.resolveDispute)

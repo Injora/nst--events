@@ -151,6 +151,47 @@ func TestTelemetryClassification(t *testing.T) {
 	}
 }
 
+func TestSinglePassJWTVerification(t *testing.T) {
+	svc, err := NewJWTService("0123456789abcdef0123456789abcdef")
+	if err != nil {
+		t.Fatalf("NewJWTService: %v", err)
+	}
+	uid := uuid.MustParse("33333333-3333-4333-8333-333333333333")
+	tok, err := svc.Sign(uid, 2)
+	if err != nil {
+		t.Fatalf("Sign: %v", err)
+	}
+
+	claims, err := svc.Verify(tok)
+	if err != nil {
+		t.Fatalf("Verify: %v", err)
+	}
+	if svc.VerifyCalls() != 1 {
+		t.Fatalf("expected VerifyCalls() = 1, got %d", svc.VerifyCalls())
+	}
+
+	// Authenticate with matching pre-verified claims in context does NOT call Verify again.
+	authSvc := NewService(config.Config{}, nil, svc, nil, nil, nil)
+	ctxWithClaims := WithVerifiedClaims(t.Context(), tok, claims)
+	_, authErr := authSvc.Authenticate(ctxWithClaims, tok)
+	// authSvc has nil pool so it returns "Authentication database unavailable", proving it reached pool check without re-verifying JWT.
+	if authErr == nil || authErr.Error() != "Authentication database unavailable" {
+		t.Fatalf("expected database unavailable error after single-pass claim reuse, got: %v", authErr)
+	}
+	if svc.VerifyCalls() != 1 {
+		t.Fatalf("expected VerifyCalls() to remain 1 when context claims match rawToken, got %d", svc.VerifyCalls())
+	}
+
+	// Mismatched rawToken MUST NOT reuse context claims and must fail verification.
+	_, mismatchErr := authSvc.Authenticate(ctxWithClaims, tok+"tampered")
+	if mismatchErr == nil || mismatchErr.Error() != "Invalid or expired access token" {
+		t.Fatalf("expected invalid token error for tampered token, got: %v", mismatchErr)
+	}
+	if svc.VerifyCalls() != 2 {
+		t.Fatalf("expected VerifyCalls() = 2 after tampered token fallback, got %d", svc.VerifyCalls())
+	}
+}
+
 func BenchmarkJWTVerify(b *testing.B) {
 	svc, err := NewJWTService("0123456789abcdef0123456789abcdef")
 	if err != nil {

@@ -147,18 +147,19 @@ func run(logger *slog.Logger) error {
 		time.Duration(cfg.RateLimitWindowSeconds)*time.Second,
 		rlCache,
 		metrics,
-		func(r *http.Request) string {
-			tok := middleware.TokenFromRequest(r, false)
-			if tok == "" {
-				return ""
-			}
-			claims, vErr := jwtSvc.Verify(tok)
-			if vErr != nil {
-				return ""
-			}
-			return claims.UserID.String()
-		},
+		nil,
 	)
+	rateLimiter.SetRequestUserExtractor(func(r *http.Request) (*http.Request, string) {
+		tok := middleware.TokenFromRequest(r, false)
+		if tok == "" {
+			return r, ""
+		}
+		claims, vErr := jwtSvc.Verify(tok)
+		if vErr != nil {
+			return r, ""
+		}
+		return r.WithContext(auth.WithVerifiedClaims(r.Context(), tok, claims)), claims.UserID.String()
+	})
 	rateLimiter.StartEvictionLoop(ctx, time.Minute)
 	googleClient := auth.NewGoogleOIDCClient(cfg.GoogleClientID, cfg.GoogleClientSecret, cfg.GoogleCallbackURL)
 	telemetry := auth.NewTelemetryLogger(appPool, cfg.AuthEventsIPPepper, cfg.CampusCIDRBlocks, logger)

@@ -138,16 +138,20 @@ func (s *Service) IsAllowedEmail(email string) bool {
 
 // Authenticate validates an access JWT and verifies live securityVersion and deletion state via WithUserContext.
 func (s *Service) Authenticate(ctx context.Context, rawToken string) (uuid.UUID, error) {
-	claims, err := s.jwt.Verify(rawToken)
-	if err != nil {
-		return uuid.Nil, unauthorizedErr("Invalid or expired access token")
+	claims, ok := verifiedClaimsFromContext(ctx, rawToken)
+	if !ok {
+		var err error
+		claims, err = s.jwt.Verify(rawToken)
+		if err != nil {
+			return uuid.Nil, unauthorizedErr("Invalid or expired access token")
+		}
 	}
 	if s.pool == nil {
 		return uuid.Nil, unauthorizedErr("Authentication database unavailable")
 	}
 
 	var user sqlc.GetUserByIDRow
-	err = database.WithUserContext(ctx, s.pool, claims.UserID, func(q *sqlc.Queries) error {
+	err := database.WithUserContext(ctx, s.pool, claims.UserID, func(q *sqlc.Queries) error {
 		row, qErr := q.GetUserByID(ctx, claims.UserID)
 		if qErr != nil {
 			return qErr

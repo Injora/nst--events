@@ -103,9 +103,6 @@ func NewRouter(deps RouterDeps) http.Handler {
 	if deps.AuthService != nil {
 		authHandler := handlers.NewAuthHandler(deps.AuthService, deps.Config, deps.Logger)
 		r.Route("/auth", func(ar chi.Router) {
-			if deps.RateLimiter != nil {
-				ar.Use(deps.RateLimiter.Middleware("auth"))
-			}
 			ar.Mount("/", authHandler.Routes())
 		})
 
@@ -119,10 +116,6 @@ func NewRouter(deps RouterDeps) http.Handler {
 			regHandler.MountUserRoutes(r, authn)
 			attHandler := attendance.NewHandler(deps.Pool, deps.Logger, deps.Config.TOTPWindowSeconds)
 			attHandler.MountUserRoutes(r, authn)
-			attLimiter := func(next http.Handler) http.Handler { return next }
-			if deps.RateLimiter != nil {
-				attLimiter = deps.RateLimiter.Middleware("attendance")
-			}
 			usersHandler := users.NewHandler(deps.Pool)
 			r.Mount("/users", usersHandler.Routes(authn))
 			r.Mount("/v1/users", usersHandler.Routes(authn))
@@ -178,7 +171,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 				})
 
 				v1.Route("/attendance", func(atr chi.Router) {
-					attHandler.MountAttendanceRoutes(atr, authn, authz, attLimiter)
+					attHandler.MountAttendanceRoutes(atr, authn, authz)
 				})
 
 				v1.Route("/teams", func(tr chi.Router) {
