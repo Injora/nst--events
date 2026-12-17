@@ -47,6 +47,7 @@ func (w *Worker) executePush(ctx context.Context, job claimedJob) error {
 	ticketMap := make(map[string]string, len(tokens))
 	var transientErrors []string
 	var permanentErrors []string
+	var failedChunkTokens []string
 	var invalidTokens int
 
 	for _, chunk := range chunks {
@@ -59,6 +60,9 @@ func (w *Worker) executePush(ctx context.Context, job claimedJob) error {
 			}
 			w.metrics.ExpoAPIErrorsTotal.WithLabelValues("network_timeout").Inc()
 			transientErrors = append(transientErrors, sendErr.Error())
+			for _, m := range chunk {
+				failedChunkTokens = append(failedChunkTokens, m.To)
+			}
 			continue
 		}
 
@@ -86,6 +90,7 @@ func (w *Worker) executePush(ctx context.Context, job claimedJob) error {
 			case "MessageTooBig", "InvalidCredentials":
 				permanentErrors = append(permanentErrors, errCode)
 			default:
+				failedChunkTokens = append(failedChunkTokens, token)
 				if ticket.Message != "" {
 					transientErrors = append(transientErrors, ticket.Message)
 				} else {
@@ -95,11 +100,16 @@ func (w *Worker) executePush(ctx context.Context, job claimedJob) error {
 		}
 	}
 
-	if len(permanentErrors) > 0 {
-		return w.handlePermanentError(ctx, job, strings.Join(permanentErrors, ", "))
-	}
-
 	if len(ticketMap) > 0 {
+		// Partial chunk failure: persist successful tickets for receipt polling AND
+		// log/schedule retry only for the failed tokens instead of losing either half.
+		if len(failedChunkTokens) > 0 && w.logger != nil {
+			w.logger.WarnContext(ctx, "partial expo push chunk failure; preserving successful tickets",
+				slog.String("job_id", job.ID.String()),
+				slog.Int("succeeded_tickets", len(ticketMap)),
+				slog.Int("failed_tokens", len(failedChunkTokens)),
+			)
+		}
 		ticketsRaw, mErr := json.Marshal(ticketMap)
 		if mErr != nil {
 			return mErr
@@ -111,6 +121,10 @@ func (w *Worker) executePush(ctx context.Context, job claimedJob) error {
 			Column3:      string(ticketsRaw),
 			Column4:      delay.Milliseconds(),
 		})
+	}
+
+	if len(permanentErrors) > 0 {
+		return w.handlePermanentError(ctx, job, strings.Join(permanentErrors, ", "))
 	}
 
 	if invalidTokens > 0 && invalidTokens == len(tokens) {

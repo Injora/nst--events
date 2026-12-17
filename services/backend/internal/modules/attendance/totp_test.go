@@ -104,6 +104,14 @@ func TestSanitizeCSVCell(t *testing.T) {
 	if got := sanitizeCSVCell("Alice"); got != "Alice" {
 		t.Fatalf("unexpected change for safe string: %q", got)
 	}
+	for _, payload := range []string{"+1+1", "-1+1", "@SUM(1)", "\t=1", "\r+1", "\n-1", "  =CMD()", "＝CMD()", "＋1", "－1", "＠A1", "−1"} {
+		if got := sanitizeCSVCell(payload); got != "'"+payload {
+			t.Fatalf("expected %q to be neutralized, got %q", payload, got)
+		}
+	}
+	if got := sanitizeCSVCell("student@adypu.edu.in"); got != "student@adypu.edu.in" {
+		t.Fatalf("unexpected change for normal email: %q", got)
+	}
 }
 
 func BenchmarkGenerateQRPayload(b *testing.B) {

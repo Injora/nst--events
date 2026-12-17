@@ -8,6 +8,7 @@ import (
 	"hash/fnv"
 	"math"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"sync"
@@ -17,7 +18,10 @@ import (
 	"github.com/nst-sdc/nst--events/services/backend/internal/observability"
 )
 
-const rateLimitShards = 64
+const (
+	rateLimitShards           = 64
+	defaultMaxEntriesPerShard = 1024 // 65,536 total keys across 64 shards
+)
 
 // RateLimiter abstracts per-replica HTTP rate limiting.
 //
@@ -75,6 +79,7 @@ type counterShard struct {
 type MemoryRateLimiter struct {
 	nodeEnv            string
 	window             time.Duration
+	maxEntriesPerShard int
 	cache              *RateLimitSettingsCache
 	metrics            *observability.Metrics
 	extractUser        UserIDExtractor
@@ -95,17 +100,25 @@ func NewMemoryRateLimiter(
 		window = 15 * time.Minute
 	}
 	rl := &MemoryRateLimiter{
-		nodeEnv:     nodeEnv,
-		window:      window,
-		cache:       cache,
-		metrics:     metrics,
-		extractUser: extractUser,
-		nowFn:       time.Now,
+		nodeEnv:            nodeEnv,
+		window:             window,
+		maxEntriesPerShard: defaultMaxEntriesPerShard,
+		cache:              cache,
+		metrics:            metrics,
+		extractUser:        extractUser,
+		nowFn:              time.Now,
 	}
 	for i := range rl.shards {
 		rl.shards[i].entries = make(map[string]fixedWindowEntry)
 	}
 	return rl
+}
+
+// SetMaxEntriesPerShard configures the hard per-shard key cap (primarily for tests).
+func (m *MemoryRateLimiter) SetMaxEntriesPerShard(n int) {
+	if n > 0 {
+		m.maxEntriesPerShard = n
+	}
 }
 
 // SetRequestUserExtractor configures a context-enriching user extractor for single-pass JWT verification.
@@ -160,7 +173,8 @@ func (m *MemoryRateLimiter) Middleware(_ string) func(http.Handler) http.Handler
 				return
 			}
 
-			ip := ClientIP(r)
+			rawIP := ClientIP(r)
+			ip := CanonicalRateLimitIP(rawIP)
 			userID := ""
 			if m.extractRequestUser != nil {
 				r, userID = m.extractRequestUser(r)
@@ -276,6 +290,30 @@ func (m *MemoryRateLimiter) consume(key string, limit int) (allowed bool, remain
 
 	entry, ok := sh.entries[key]
 	if !ok || !entry.resetTime.After(now) {
+		if !ok && m.maxEntriesPerShard > 0 && len(sh.entries) >= m.maxEntriesPerShard {
+			// First purge any expired entries in this shard.
+			for k, e := range sh.entries {
+				if !e.resetTime.After(now) {
+					delete(sh.entries, k)
+				}
+			}
+			// If still at capacity, evict the entry with the earliest resetTime.
+			if len(sh.entries) >= m.maxEntriesPerShard {
+				var evictKey string
+				var earliest time.Time
+				first := true
+				for k, e := range sh.entries {
+					if first || e.resetTime.Before(earliest) {
+						evictKey = k
+						earliest = e.resetTime
+						first = false
+					}
+				}
+				if evictKey != "" {
+					delete(sh.entries, evictKey)
+				}
+			}
+		}
 		entry = fixedWindowEntry{
 			count:     0,
 			resetTime: now.Add(m.window),
@@ -339,7 +377,7 @@ func (m *MemoryRateLimiter) reject429(w http.ResponseWriter, r *http.Request, bu
 			Detail: detail,
 			Code:   "TOO_MANY_REQUESTS",
 		},
-		Instance:  r.RequestURI,
+		Instance:  r.URL.Path,
 		RequestID: GetRequestID(r.Context()),
 	})
 }
@@ -351,13 +389,31 @@ func writeStandardRateLimitHeaders(w http.ResponseWriter, limit, remaining, rese
 }
 
 func isRateLimitExemptRoute(path string) bool {
-	if path == "/health" || path == "/ready" || path == "/metrics" {
-		return true
+	return path == "/health" || path == "/ready" || path == "/metrics"
+}
+
+// CanonicalRateLimitIP normalizes an IP address for rate-limit keying:
+//   - IPv4 and IPv4-mapped IPv6 addresses use the exact IPv4 address.
+//   - IPv6 addresses are aggregated to their /64 network prefix so rotating host bits
+//     within a /64 cannot bypass IP rate limits.
+//   - Invalid/empty IPs collapse to "invalid" to prevent unbounded key cardinality.
+func CanonicalRateLimitIP(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "invalid"
 	}
-	if path == "/v1/notifications/live" {
-		return true
+	addr, err := netip.ParseAddr(trimmed)
+	if err != nil {
+		return "invalid"
 	}
-	return strings.HasPrefix(path, "/v1/events/") && strings.HasSuffix(path, "/live")
+	addr = addr.WithZone("").Unmap()
+	if addr.Is4() {
+		return addr.String()
+	}
+	if addr.Is6() {
+		return netip.PrefixFrom(addr, 64).Masked().String()
+	}
+	return "invalid"
 }
 
 func isAuthTokenEndpoint(path string) bool {

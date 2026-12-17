@@ -1962,6 +1962,13 @@ type ClubMembership struct {
 	DeletedAt pgtype.Timestamptz `json:"deleted_at"`
 }
 
+type ConsumedSseTicket struct {
+	Jti        uuid.UUID `json:"jti"`
+	UserID     uuid.UUID `json:"user_id"`
+	ExpiresAt  time.Time `json:"expires_at"`
+	ConsumedAt time.Time `json:"consumed_at"`
+}
+
 type Event struct {
 	ID                    uuid.UUID           `json:"id"`
 	Title                 string              `json:"title"`

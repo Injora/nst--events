@@ -64,6 +64,14 @@ func (p *AppPool) Ping(ctx context.Context) error {
 	return p.pool.Ping(ctx)
 }
 
+// Stat returns the current pgxpool statistics, or nil if uninitialized.
+func (p *AppPool) Stat() *pgxpool.Stat {
+	if p == nil || p.pool == nil {
+		return nil
+	}
+	return p.pool.Stat()
+}
+
 // QueryExecMode returns the active pgx.QueryExecMode configured on AppPool.
 func (p *AppPool) QueryExecMode() pgx.QueryExecMode {
 	return p.queryExecMode

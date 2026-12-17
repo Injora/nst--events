@@ -14,7 +14,8 @@ FOR UPDATE SKIP LOCKED;
 
 -- name: MarkNotificationJobsProcessing :exec
 UPDATE notification_jobs
-SET status = 'PROCESSING',
+SET attempt_count = CASE WHEN status = 'PROCESSING' THEN attempt_count + 1 ELSE attempt_count END,
+    status = 'PROCESSING',
     locked_at = now(),
     updated_at = now()
 WHERE id = ANY(sqlc.arg('ids')::text[]::uuid[]);

@@ -331,6 +331,51 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	if body.RegistrationType == "" {
 		body.RegistrationType = "INDIVIDUAL"
 	}
+	if body.RegistrationMode == "" {
+		body.RegistrationMode = "REQUIRED"
+	}
+	if len(strings.TrimSpace(body.Title)) > 200 {
+		httputil.HandleError(w, httputil.BadRequest("title must not exceed 200 characters"))
+		return
+	}
+	if body.Description != nil && len(*body.Description) > 10000 {
+		httputil.HandleError(w, httputil.BadRequest("description must not exceed 10000 characters"))
+		return
+	}
+	if body.LocationName != nil && len(*body.LocationName) > 300 {
+		httputil.HandleError(w, httputil.BadRequest("location_name must not exceed 300 characters"))
+		return
+	}
+	if body.MaxCapacity != nil && *body.MaxCapacity <= 0 {
+		httputil.HandleError(w, httputil.BadRequest("max_capacity must be greater than 0"))
+		return
+	}
+	switch body.EventType {
+	case "WORKSHOP", "SEMINAR", "COMPETITION", "MEETUP", "HACKATHON", "OTHER", "CULTURAL", "SPORTS":
+	default:
+		httputil.HandleError(w, httputil.BadRequest("invalid event_type; must be WORKSHOP, SEMINAR, COMPETITION, MEETUP, HACKATHON, OTHER, CULTURAL, or SPORTS"))
+		return
+	}
+	if body.Visibility != nil {
+		switch *body.Visibility {
+		case "PUBLIC", "UNLISTED", "RESTRICTED":
+		default:
+			httputil.HandleError(w, httputil.BadRequest("invalid visibility; must be PUBLIC, UNLISTED, or RESTRICTED"))
+			return
+		}
+	}
+	switch body.RegistrationType {
+	case "INDIVIDUAL", "TEAM":
+	default:
+		httputil.HandleError(w, httputil.BadRequest("invalid registration_type; must be INDIVIDUAL or TEAM"))
+		return
+	}
+	switch body.RegistrationMode {
+	case "REQUIRED", "NOT_REQUIRED":
+	default:
+		httputil.HandleError(w, httputil.BadRequest("invalid registration_mode; must be REQUIRED or NOT_REQUIRED"))
+		return
+	}
 
 	ctx := r.Context()
 	var createdID uuid.UUID
@@ -420,12 +465,58 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, err)
 		return
 	}
+	if body.Title != nil {
+		trimmed := strings.TrimSpace(*body.Title)
+		if trimmed == "" || len(trimmed) > 200 {
+			httputil.HandleError(w, httputil.BadRequest("title must be 1 to 200 characters"))
+			return
+		}
+	}
+	if body.Description != nil && len(*body.Description) > 10000 {
+		httputil.HandleError(w, httputil.BadRequest("description must not exceed 10000 characters"))
+		return
+	}
+	if body.LocationName != nil && len(*body.LocationName) > 300 {
+		httputil.HandleError(w, httputil.BadRequest("location_name must not exceed 300 characters"))
+		return
+	}
+	if body.MaxCapacity != nil && *body.MaxCapacity <= 0 {
+		httputil.HandleError(w, httputil.BadRequest("max_capacity must be greater than 0"))
+		return
+	}
 	ctx := r.Context()
 	var resp map[string]any
 	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
+		var curState, curTitle string
+		var curDesc, curLoc pgtype.Text
+		var curCap pgtype.Int4
+		if cErr := tx.QueryRow(ctx, `
+			SELECT state::text, title, description, location_name, max_capacity
+			FROM events WHERE id = $1 AND deleted_at IS NULL
+		`, eid).Scan(&curState, &curTitle, &curDesc, &curLoc, &curCap); cErr != nil {
+			if errors.Is(cErr, pgx.ErrNoRows) {
+				return httputil.NotFound("Event not found")
+			}
+			return cErr
+		}
+
+		materialChanged := (body.Title != nil && strings.TrimSpace(*body.Title) != curTitle) ||
+			(body.Description != nil && (!curDesc.Valid || *body.Description != curDesc.String)) ||
+			(body.LocationName != nil && (!curLoc.Valid || *body.LocationName != curLoc.String)) ||
+			(body.MaxCapacity != nil && (!curCap.Valid || *body.MaxCapacity != curCap.Int32))
+
+		nextState := curState
+		if curState == "PUBLISHED" && materialChanged {
+			var actorGlobalRole string
+			_ = tx.QueryRow(ctx, `SELECT global_role::text FROM users WHERE id = $1 AND deleted_at IS NULL`, uid).Scan(&actorGlobalRole)
+			if actorGlobalRole != "PLATFORM_ADMIN" && actorGlobalRole != "FACULTY_ADMIN" {
+				nextState = "PENDING_APPROVAL"
+			}
+		}
+
 		var maxCap pgtype.Int4
 		if body.MaxCapacity != nil {
 			maxCap = pgtype.Int4{Int32: *body.MaxCapacity, Valid: true}
@@ -436,17 +527,38 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 				description = COALESCE($3, description),
 				location_name = COALESCE($4, location_name),
 				max_capacity = COALESCE($5, max_capacity),
+				state = $6::"EventState",
 				updated_at = now()
 			WHERE id = $1 AND deleted_at IS NULL
 			RETURNING id, title, slug, description, start_time, end_time, location_name,
 				event_type::text, state::text, registration_type::text, max_capacity, registration_count
-		`, eid, optText(body.Title), optText(body.Description), optText(body.LocationName), maxCap)
+		`, eid, optText(body.Title), optText(body.Description), optText(body.LocationName), maxCap, nextState)
 		ev, sErr := scanEventSummary(row)
 		if sErr != nil {
 			if errors.Is(sErr, pgx.ErrNoRows) {
 				return httputil.NotFound("Event not found")
 			}
 			return sErr
+		}
+		if nextState == "PENDING_APPROVAL" && curState == "PUBLISHED" {
+			var capVal any
+			if curCap.Valid {
+				capVal = curCap.Int32
+			}
+			prevJSON, _ := json.Marshal(map[string]any{
+				"state": curState, "title": curTitle, "description": nullableText(curDesc),
+				"location_name": nullableText(curLoc), "max_capacity": capVal,
+			})
+			newJSON, _ := json.Marshal(map[string]any{
+				"state": nextState, "title": ev["title"], "description": ev["description"],
+				"location_name": ev["location_name"], "max_capacity": ev["max_capacity"],
+			})
+			if _, aErr := tx.Exec(ctx, `
+				INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, previous_state, new_state, ip_address)
+				VALUES ($1, 'MATERIAL_EDIT_REAPPROVAL_REQUIRED', 'EVENT', $2, $3::jsonb, $4::jsonb, $5)
+			`, uid, eid, string(prevJSON), string(newJSON), middleware.ClientIP(r)); aErr != nil {
+				return aErr
+			}
 		}
 		resp = ev
 		return nil
@@ -503,12 +615,12 @@ func (h *Handler) getFormFields(w http.ResponseWriter, r *http.Request) {
 			_, _ = tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String())
 		}
 		rows, qErr := tx.Query(ctx, `
-			SELECT eff.id, eff.field_definition_id, eff.is_required, eff.display_order,
+			SELECT eff.id, eff.field_definition_id, eff.is_required, eff."order",
 				fd.key, fd.label, fd.field_type::text, fd.options::text
 			FROM event_form_fields eff
 			JOIN field_definitions fd ON fd.id = eff.field_definition_id
 			WHERE eff.event_id = $1
-			ORDER BY eff.display_order ASC
+			ORDER BY eff."order" ASC
 		`, eid)
 		if qErr != nil {
 			return qErr
@@ -579,7 +691,7 @@ func (h *Handler) putFormFields(w http.ResponseWriter, r *http.Request) {
 				return httputil.BadRequest("invalid field_definition_id")
 			}
 			if _, iErr := tx.Exec(ctx, `
-				INSERT INTO event_form_fields (id, event_id, field_definition_id, is_required, display_order)
+				INSERT INTO event_form_fields (id, event_id, field_definition_id, is_required, "order")
 				VALUES (gen_random_uuid(), $1, $2, $3, $4)
 			`, eid, fdID, f.IsRequired, f.DisplayOrder); iErr != nil {
 				return iErr
@@ -599,7 +711,39 @@ func (h *Handler) submitForApproval(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) approve(w http.ResponseWriter, r *http.Request) {
-	h.callStateRPC(w, r, "PUBLISHED", `SELECT id FROM approve_event($1::uuid)`)
+	uid, err := httputil.RequireUserID(r)
+	if err != nil {
+		httputil.HandleError(w, err)
+		return
+	}
+	eid, err := httputil.ParseUUIDParam(r, "id")
+	if err != nil {
+		httputil.HandleError(w, err)
+		return
+	}
+	ctx := r.Context()
+	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
+		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
+			return sErr
+		}
+		// L2: Prevent an editor who triggered a material-edit reapproval from approving their own change.
+		var lastEditorID pgtype.UUID
+		_ = tx.QueryRow(ctx, `
+			SELECT actor_id FROM audit_logs
+			WHERE entity_type = 'EVENT' AND entity_id = $1 AND action = 'MATERIAL_EDIT_REAPPROVAL_REQUIRED'
+			ORDER BY created_at DESC LIMIT 1
+		`, eid).Scan(&lastEditorID)
+		if lastEditorID.Valid && uuid.UUID(lastEditorID.Bytes) == uid {
+			return httputil.Forbidden("Cannot approve your own material edit to a published event")
+		}
+		var out uuid.UUID
+		return tx.QueryRow(ctx, `SELECT id FROM approve_event($1::uuid)`, eid).Scan(&out)
+	})
+	if err != nil {
+		httputil.HandleError(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"id": eid.String(), "state": "PUBLISHED"})
 }
 
 func (h *Handler) reject(w http.ResponseWriter, r *http.Request) {
@@ -748,9 +892,9 @@ func (h *Handler) listSessions(w http.ResponseWriter, r *http.Request) {
 			return sErr
 		}
 		rows, qErr := tx.Query(ctx, `
-			SELECT id, title, start_time, end_time, is_open, opened_at, closed_at
+			SELECT id, title, start_time, end_time, (now() >= open_at AND now() <= close_at) AS is_open, open_at, close_at
 			FROM attendance_sessions
-			WHERE event_id = $1
+			WHERE event_id = $1 AND deleted_at IS NULL
 			ORDER BY start_time ASC
 		`, eid)
 		if qErr != nil {
@@ -933,11 +1077,14 @@ func (h *Handler) updateSession(w http.ResponseWriter, r *http.Request) {
 		tag, uErr := tx.Exec(ctx, `
 			UPDATE attendance_sessions
 			SET title = COALESCE($3, title),
-				is_open = COALESCE($4, is_open),
-				opened_at = CASE WHEN $4 = true AND opened_at IS NULL THEN now() ELSE opened_at END,
-				closed_at = CASE WHEN $4 = false THEN now() ELSE closed_at END,
+				open_at = CASE WHEN $4::boolean = true THEN LEAST(open_at, now()) ELSE open_at END,
+				close_at = CASE
+					WHEN $4::boolean = true THEN GREATEST(close_at, end_time, now() + interval '1 hour')
+					WHEN $4::boolean = false THEN LEAST(close_at, now() - interval '1 second')
+					ELSE close_at
+				END,
 				updated_at = now()
-			WHERE id = $1 AND event_id = $2
+			WHERE id = $1 AND event_id = $2 AND deleted_at IS NULL
 		`, sid, eid, optText(body.Title), isOpen)
 		if uErr != nil {
 			return uErr

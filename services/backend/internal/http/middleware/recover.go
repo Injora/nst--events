@@ -2,13 +2,22 @@ package middleware
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"regexp"
+	"runtime/debug"
 
 	"github.com/nst-sdc/nst--events/services/backend/internal/http/problem"
 )
 
-// Recover catches panics in downstream handlers, logs safely, and writes RFC 7807 500 JSON.
+var secretRedactionRe = regexp.MustCompile(`(?i)(bearer\s+[a-z0-9._-]+|ticket=[^&\s]+|sse_v1\.[^\s]+|eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+)`)
+
+func redactPanicText(s string) string {
+	return secretRedactionRe.ReplaceAllString(s, "[REDACTED]")
+}
+
+// Recover catches panics in downstream handlers, logs redacted server-side diagnostics, and writes RFC 7807 500 JSON.
 func Recover(logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -21,6 +30,8 @@ func Recover(logger *slog.Logger) func(http.Handler) http.Handler {
 							slog.String("request_id", GetRequestID(ctx)),
 							slog.String("method", r.Method),
 							slog.String("path", r.URL.Path),
+							slog.String("panic", redactPanicText(fmt.Sprintf("%v", rec))),
+							slog.String("stack", redactPanicText(string(debug.Stack()))),
 						)
 					}
 					problem.Write(w, problem.Details{

@@ -70,8 +70,28 @@ func TestAssertProductionConfig(t *testing.T) {
 			mutate: func(m map[string]string) {
 				m["NODE_ENV"] = "production"
 				m["METRICS_TOKEN"] = "prod-metrics-token-32-characters-long"
+				m["ALLOWED_ORIGINS"] = "https://events.nstsdc.org"
 			},
 			wantErr: false,
+		},
+		{
+			name: "production localhost allowed_origins rejected",
+			mutate: func(m map[string]string) {
+				m["NODE_ENV"] = "production"
+				m["METRICS_TOKEN"] = "prod-metrics-token-32-characters-long"
+				m["ALLOWED_ORIGINS"] = "http://localhost:3000"
+			},
+			wantErr: true,
+		},
+		{
+			name: "production placeholder jwt_secret rejected",
+			mutate: func(m map[string]string) {
+				m["NODE_ENV"] = "production"
+				m["METRICS_TOKEN"] = "prod-metrics-token-32-characters-long"
+				m["ALLOWED_ORIGINS"] = "https://events.nstsdc.org"
+				m["JWT_SECRET"] = "change-me-in-production-32-chars-minimum"
+			},
+			wantErr: true,
 		},
 		{
 			name: "production missing metrics token",
@@ -141,8 +161,11 @@ func TestAssertProductionConfigRejectsUnboundedLegacyJWT(t *testing.T) {
 	t.Parallel()
 	cfg := Config{
 		NodeEnv:                  "production",
+		JWTSecret:                "prod-jwt-secret-with-32-plus-characters-valid",
+		CookieSecret:             "prod-cookie-secret-with-32-plus-chars-valid",
 		AuthEventsIPPepper:       "non-default-prod-pepper-value",
-		MetricsToken:             "metrics-secret",
+		MetricsToken:             "metrics-secret-valid-32-plus-chars",
+		AllowedOrigins:           []string{"https://events.nstsdc.org"},
 		JWTAllowLegacyIssuerless: true,
 	}
 	if err := AssertProductionConfig(cfg); err == nil {

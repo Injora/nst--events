@@ -180,6 +180,8 @@ func (s *JWTService) Verify(tokenString string) (Claims, error) {
 		},
 		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
 		jwt.WithExpirationRequired(),
+		jwt.WithIssuedAt(),
+		jwt.WithLeeway(30*time.Second),
 		jwt.WithTimeFunc(s.now),
 	)
 	if err != nil || !tok.Valid {
@@ -196,12 +198,22 @@ func (s *JWTService) Verify(tokenString string) (Claims, error) {
 	if err != nil || uid == uuid.Nil {
 		return Claims{}, ErrInvalidToken
 	}
-	var exp, iat time.Time
-	if parsed.ExpiresAt != nil {
-		exp = parsed.ExpiresAt.Time
+	if parsed.ExpiresAt == nil || parsed.IssuedAt == nil {
+		return Claims{}, ErrInvalidToken
 	}
-	if parsed.IssuedAt != nil {
-		iat = parsed.IssuedAt.Time
+	exp := parsed.ExpiresAt.Time
+	iat := parsed.IssuedAt.Time
+	const maxClockSkew = 30 * time.Second
+	const maxLifetime = time.Duration(AccessTokenTTLSeconds)*time.Second + maxClockSkew
+	now := s.now().UTC()
+	if iat.After(now.Add(maxClockSkew)) || !exp.After(iat) || exp.Sub(iat) > maxLifetime {
+		return Claims{}, ErrInvalidToken
+	}
+	if parsed.NotBefore != nil {
+		nbf := parsed.NotBefore.Time
+		if nbf.After(exp) || nbf.Before(iat.Add(-maxClockSkew)) {
+			return Claims{}, ErrInvalidToken
+		}
 	}
 	return Claims{
 		UserID:          uid,

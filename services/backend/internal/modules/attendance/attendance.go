@@ -11,9 +11,12 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -699,8 +702,25 @@ func (h *Handler) getEventAttendance(w http.ResponseWriter, r *http.Request) {
 	httputil.WriteJSON(w, http.StatusOK, resp)
 }
 
+// sanitizeCSVCell prevents CSV/spreadsheet formula injection (L8), including leading
+// control characters (\t, \r, \n), whitespace-padded formulas, and Unicode full-width operators.
 func sanitizeCSVCell(val string) string {
-	if val != "" && strings.ContainsRune("=+-@", rune(val[0])) {
+	if val == "" {
+		return val
+	}
+	firstRune, _ := utf8.DecodeRuneInString(val)
+	if firstRune == '\t' || firstRune == '\r' || firstRune == '\n' || firstRune < 0x20 {
+		return "'" + val
+	}
+	trimmed := strings.TrimLeftFunc(val, func(r rune) bool {
+		return unicode.IsSpace(r) || r < 0x20
+	})
+	if trimmed == "" {
+		return val
+	}
+	lead, _ := utf8.DecodeRuneInString(trimmed)
+	switch lead {
+	case '=', '+', '-', '@', '\uFF1D', '\uFF0B', '\uFF0D', '\uFF20', '\u2212':
 		return "'" + val
 	}
 	return val
@@ -719,48 +739,48 @@ func (h *Handler) exportEventAttendance(w http.ResponseWriter, r *http.Request) 
 	}
 
 	ctx := r.Context()
-	var sessionTitles map[uuid.UUID]string
-	var sessionIDs []uuid.UUID
-	err = database.WithUserContextTx(ctx, h.pool, uid, func(_ pgx.Tx, q *sqlc.Queries) error {
-		sessions, sErr := q.ListEventSessionsForExport(ctx, eventID)
-		if sErr != nil {
-			return sErr
-		}
-		sessionTitles = make(map[uuid.UUID]string, len(sessions))
-		sessionIDs = make([]uuid.UUID, 0, len(sessions))
-		for _, s := range sessions {
-			sessionTitles[s.ID] = s.Title
-			sessionIDs = append(sessionIDs, s.ID)
-		}
-		return nil
-	})
+	tmpFile, err := os.CreateTemp("", "nst-attendance-export-*.csv")
 	if err != nil {
 		httputil.HandleError(w, err)
 		return
 	}
+	tmpPath := tmpFile.Name()
+	defer func() {
+		_ = tmpFile.Close()
+		_ = os.Remove(tmpPath)
+	}()
 
-	w.Header().Set("Content-Type", "text/csv")
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="attendance-export-%s.csv"`, eventID.String()))
-	w.WriteHeader(http.StatusOK)
-
-	cw := csv.NewWriter(w)
-	_ = cw.Write([]string{"user_name", "user_email", "session_title", "status", "method", "marked_at"})
-	cw.Flush()
-	if len(sessionIDs) == 0 {
+	cw := csv.NewWriter(tmpFile)
+	if wErr := cw.Write([]string{"user_name", "user_email", "session_title", "status", "method", "marked_at"}); wErr != nil {
+		httputil.HandleError(w, wErr)
 		return
 	}
 
-	pgSessionIDs := make([]pgtype.UUID, len(sessionIDs))
-	for i, id := range sessionIDs {
-		pgSessionIDs[i] = pgtype.UUID{Bytes: id, Valid: true}
-	}
+	// Stage the complete export inside a single REPEATABLE READ READ ONLY transaction so all
+	// batches observe a consistent snapshot and partial failures never return HTTP 200.
+	err = database.WithUserContextReadOnlyTx(ctx, h.pool, uid, func(tx pgx.Tx, q *sqlc.Queries) error {
+		sessions, sErr := q.ListEventSessionsForExport(ctx, eventID)
+		if sErr != nil {
+			return sErr
+		}
+		if len(sessions) == 0 {
+			return nil
+		}
+		sessionTitles := make(map[uuid.UUID]string, len(sessions))
+		pgSessionIDs := make([]pgtype.UUID, len(sessions))
+		for i, s := range sessions {
+			sessionTitles[s.ID] = s.Title
+			pgSessionIDs[i] = pgtype.UUID{Bytes: s.ID, Valid: true}
+		}
 
-	const batchSize = 500
-	var cursorID pgtype.UUID
-	var cursorMarkedAt pgtype.Timestamptz
-	for {
-		fetched := 0
-		bErr := database.WithUserContextTx(ctx, h.pool, uid, func(tx pgx.Tx, _ *sqlc.Queries) error {
+		const batchSize = 500
+		var cursorID pgtype.UUID
+		var cursorMarkedAt pgtype.Timestamptz
+		for {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			fetched := 0
 			rows, qErr := tx.Query(ctx, `
 				SELECT ar.id, ar.session_id, ar.status::text, ar.method::text, ar.marked_at, u.full_name, u.email
 				FROM attendance_records ar
@@ -773,33 +793,64 @@ func (h *Handler) exportEventAttendance(w http.ResponseWriter, r *http.Request) 
 			if qErr != nil {
 				return qErr
 			}
-			defer rows.Close()
 			for rows.Next() {
 				var id, sessID uuid.UUID
 				var status, method, fullName, email string
 				var markedAt pgtype.Timestamptz
 				if sErr := rows.Scan(&id, &sessID, &status, &method, &markedAt, &fullName, &email); sErr != nil {
+					rows.Close()
 					return sErr
 				}
-				_ = cw.Write([]string{
+				if wErr := cw.Write([]string{
 					sanitizeCSVCell(fullName),
 					sanitizeCSVCell(email),
 					sanitizeCSVCell(sessionTitles[sessID]),
 					status,
 					method,
 					formatTime(markedAt),
-				})
+				}); wErr != nil {
+					rows.Close()
+					return wErr
+				}
 				cursorID = pgtype.UUID{Bytes: id, Valid: true}
 				cursorMarkedAt = markedAt
 				fetched++
 			}
-			return rows.Err()
-		})
-		cw.Flush()
-		if bErr != nil || fetched < batchSize {
-			break
+			rErr := rows.Err()
+			rows.Close()
+			if rErr != nil {
+				return rErr
+			}
+			if fetched < batchSize {
+				break
+			}
 		}
+		return nil
+	})
+	if err != nil {
+		httputil.HandleError(w, err)
+		return
 	}
+	cw.Flush()
+	if cErr := cw.Error(); cErr != nil {
+		httputil.HandleError(w, cErr)
+		return
+	}
+	stat, err := tmpFile.Stat()
+	if err != nil {
+		httputil.HandleError(w, err)
+		return
+	}
+	if _, err := tmpFile.Seek(0, io.SeekStart); err != nil {
+		httputil.HandleError(w, err)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="attendance-export-%s.csv"`, eventID.String()))
+	w.Header().Set("Content-Length", strconv.FormatInt(stat.Size(), 10))
+	w.WriteHeader(http.StatusOK)
+	_, _ = io.Copy(w, tmpFile)
 }
 
 func (h *Handler) getMyAttendance(w http.ResponseWriter, r *http.Request) {

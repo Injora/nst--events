@@ -2,11 +2,15 @@ package auth
 
 import (
 	"context"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -349,6 +353,11 @@ func (s *Service) RefreshTokens(
 			}); rErr != nil {
 				return rErr
 			}
+			// L3: Increment security_version atomically on refresh token reuse detection
+			// so existing access JWTs and active SSE streams are invalidated immediately.
+			if sErr := q.IncrementUserSecurityVersion(ctx, existing.UserID); sErr != nil {
+				return sErr
+			}
 			reuseDetected = true
 			reuseUserID = existing.UserID
 			return nil
@@ -462,18 +471,52 @@ func (s *Service) Logout(ctx context.Context, rawRefreshToken string) (uuid.UUID
 			return err
 		}
 		resolvedUserID = existing.UserID
-		return q.RevokeRefreshTokenFamilyRPC(ctx, existing.FamilyID)
+		if rErr := q.RevokeRefreshTokenFamilyRPC(ctx, existing.FamilyID); rErr != nil {
+			return rErr
+		}
+		// L3: Increment security_version atomically on logout so old access JWTs and SSE streams are invalidated.
+		return q.IncrementUserSecurityVersion(ctx, existing.UserID)
 	})
 	return resolvedUserID, err
 }
 
+var pkceChallengeRe = regexp.MustCompile(`^[A-Za-z0-9_-]{43,128}$`)
+var pkceVerifierRe = regexp.MustCompile(`^[A-Za-z0-9._~-]{43,128}$`)
+
+// IsValidPKCEChallenge validates an S256 PKCE code_challenge format.
+func IsValidPKCEChallenge(challenge string) bool {
+	return pkceChallengeRe.MatchString(challenge)
+}
+
+// ComputePKCES256Challenge computes the base64url(SHA256(verifier)) S256 challenge.
+func ComputePKCES256Challenge(verifier string) string {
+	sum := sha256.Sum256([]byte(verifier))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
+}
+
+type mobileAuthCodePayload struct {
+	Tokens              TokenResponse `json:"tokens"`
+	CodeChallenge       string        `json:"code_challenge"`
+	CodeChallengeMethod string        `json:"code_challenge_method"`
+}
+
 // CreateMobileAuthCode stores a single-use 60-second authorization code in PostgreSQL.
 func (s *Service) CreateMobileAuthCode(ctx context.Context, res TokenResponse) (string, error) {
+	return s.CreateMobileAuthCodeWithPKCE(ctx, res, "", "")
+}
+
+// CreateMobileAuthCodeWithPKCE stores a single-use 60-second authorization code bound to a PKCE S256 challenge.
+func (s *Service) CreateMobileAuthCodeWithPKCE(ctx context.Context, res TokenResponse, codeChallenge, method string) (string, error) {
 	code, err := GenerateOpaqueToken()
 	if err != nil {
 		return "", err
 	}
-	rawJSON, err := json.Marshal(res)
+	wrapped := mobileAuthCodePayload{
+		Tokens:              res,
+		CodeChallenge:       codeChallenge,
+		CodeChallengeMethod: method,
+	}
+	rawJSON, err := json.Marshal(wrapped)
 	if err != nil {
 		return "", fmt.Errorf("auth: marshal mobile auth code payload: %w", err)
 	}
@@ -492,6 +535,11 @@ func (s *Service) CreateMobileAuthCode(ctx context.Context, res TokenResponse) (
 
 // RedeemMobileAuthCode atomically deletes and returns a valid non-expired mobile auth code payload.
 func (s *Service) RedeemMobileAuthCode(ctx context.Context, code string) (*TokenResponse, error) {
+	return s.RedeemMobileAuthCodeWithPKCE(ctx, code, "")
+}
+
+// RedeemMobileAuthCodeWithPKCE atomically redeems a single-use mobile auth code and verifies the PKCE S256 verifier.
+func (s *Service) RedeemMobileAuthCodeWithPKCE(ctx context.Context, code, codeVerifier string) (*TokenResponse, error) {
 	if strings.TrimSpace(code) == "" || s.pool == nil {
 		return nil, nil
 	}
@@ -509,6 +557,26 @@ func (s *Service) RedeemMobileAuthCode(ctx context.Context, code string) (*Token
 			return nil, nil
 		}
 		return nil, err
+	}
+	var wrapped mobileAuthCodePayload
+	if err := json.Unmarshal([]byte(payloadJSON), &wrapped); err != nil {
+		return nil, nil
+	}
+	if wrapped.CodeChallenge != "" {
+		if !pkceVerifierRe.MatchString(codeVerifier) {
+			return nil, unauthorizedErr("Invalid PKCE code_verifier")
+		}
+		computed := ComputePKCES256Challenge(codeVerifier)
+		if subtle.ConstantTimeCompare([]byte(computed), []byte(wrapped.CodeChallenge)) != 1 {
+			return nil, unauthorizedErr("Invalid PKCE code_verifier")
+		}
+		return &wrapped.Tokens, nil
+	}
+	if codeVerifier != "" {
+		return nil, unauthorizedErr("Authorization code is not bound to PKCE")
+	}
+	if wrapped.Tokens.AccessToken != "" {
+		return &wrapped.Tokens, nil
 	}
 	var out TokenResponse
 	if err := json.Unmarshal([]byte(payloadJSON), &out); err != nil {

@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/nst-sdc/nst--events/services/backend/internal/observability"
 )
 
@@ -15,6 +16,8 @@ var (
 	ErrShuttingDown = errors.New("realtime: server is shutting down")
 	// ErrTooManyConnections is returned when the configured SSE connection cap is reached.
 	ErrTooManyConnections = errors.New("realtime: maximum concurrent SSE connections reached")
+	// ErrTooManyUserConnections is returned when the per-user SSE connection cap is reached.
+	ErrTooManyUserConnections = errors.New("realtime: maximum concurrent SSE connections per user reached")
 )
 
 // ChannelListener manages PostgreSQL LISTEN/UNLISTEN commands for channels.
@@ -33,6 +36,7 @@ type Event struct {
 type Subscriber struct {
 	Channel    string
 	StreamType string
+	UserID     uuid.UUID
 	ch         chan Event
 	done       chan struct{}
 	closeOnce  sync.Once
@@ -63,16 +67,20 @@ func (s *Subscriber) closeSignal(evicted bool) {
 	})
 }
 
+const defaultMaxConnectionsPerUser = 5
+
 // Hub coordinates local SSE subscribers, reference-counted PG LISTEN channels,
 // non-blocking bounded fan-out, and graceful shutdown.
 type Hub struct {
-	listener         ChannelListener
-	metrics          *observability.Metrics
-	maxPendingEvents int
-	maxConnections   int
+	listener              ChannelListener
+	metrics               *observability.Metrics
+	maxPendingEvents      int
+	maxConnections        int
+	maxConnectionsPerUser int
 
 	mu           sync.RWMutex
 	channels     map[string]map[*Subscriber]struct{}
+	userConns    map[uuid.UUID]int
 	activeCount  int
 	shuttingDown bool
 }
@@ -91,12 +99,24 @@ func NewHub(
 		maxConnections = 0
 	}
 	return &Hub{
-		listener:         listener,
-		metrics:          metrics,
-		maxPendingEvents: maxPendingEvents,
-		maxConnections:   maxConnections,
-		channels:         make(map[string]map[*Subscriber]struct{}),
+		listener:              listener,
+		metrics:               metrics,
+		maxPendingEvents:      maxPendingEvents,
+		maxConnections:        maxConnections,
+		maxConnectionsPerUser: defaultMaxConnectionsPerUser,
+		channels:              make(map[string]map[*Subscriber]struct{}),
+		userConns:             make(map[uuid.UUID]int),
 	}
+}
+
+// SetMaxConnectionsPerUser configures the per-user concurrent SSE connection cap (0 disables).
+func (h *Hub) SetMaxConnectionsPerUser(n int) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if n < 0 {
+		n = 0
+	}
+	h.maxConnectionsPerUser = n
 }
 
 // SetListener attaches the ChannelListener (e.g., PGListener) before serving traffic.
@@ -108,6 +128,11 @@ func (h *Hub) SetListener(listener ChannelListener) {
 
 // Subscribe registers a new subscriber on channel, issuing LISTEN on 0 -> 1 transitions.
 func (h *Hub) Subscribe(ctx context.Context, channel string) (*Subscriber, error) {
+	return h.SubscribeForUser(ctx, channel, uuid.Nil)
+}
+
+// SubscribeForUser registers a new subscriber on channel while enforcing per-user connection caps.
+func (h *Hub) SubscribeForUser(ctx context.Context, channel string, userID uuid.UUID) (*Subscriber, error) {
 	streamType := StreamTypeForChannel(channel)
 
 	h.mu.Lock()
@@ -119,47 +144,60 @@ func (h *Hub) Subscribe(ctx context.Context, channel string) (*Subscriber, error
 		h.mu.Unlock()
 		return nil, ErrTooManyConnections
 	}
-
-	subs := h.channels[channel]
-	firstSubscriber := len(subs) == 0
-	if firstSubscriber && h.listener != nil {
-		// Release hub lock while issuing LISTEN, but reserve the channel entry so
-		// concurrent subscribers serialize cleanly or share readiness.
+	if userID != uuid.Nil && h.maxConnectionsPerUser > 0 && h.userConns[userID] >= h.maxConnectionsPerUser {
 		h.mu.Unlock()
-		if err := h.listener.Listen(ctx, channel); err != nil {
-			return nil, err
-		}
-		h.mu.Lock()
-		if h.shuttingDown || (h.maxConnections > 0 && h.activeCount >= h.maxConnections) {
-			noRemaining := len(h.channels[channel]) == 0
-			h.mu.Unlock()
-			if noRemaining && h.listener != nil {
-				uCtx, uCancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
-				_ = h.listener.Unlisten(uCtx, channel)
-				uCancel()
-			}
-			if h.shuttingDown {
-				return nil, ErrShuttingDown
-			}
-			return nil, ErrTooManyConnections
-		}
-		subs = h.channels[channel]
-	}
-
-	if subs == nil {
-		subs = make(map[*Subscriber]struct{})
-		h.channels[channel] = subs
+		return nil, ErrTooManyUserConnections
 	}
 
 	sub := &Subscriber{
 		Channel:    channel,
 		StreamType: streamType,
+		UserID:     userID,
 		ch:         make(chan Event, h.maxPendingEvents),
 		done:       make(chan struct{}),
 	}
+
+	subs := h.channels[channel]
+	firstSubscriber := len(subs) == 0
+	if subs == nil {
+		subs = make(map[*Subscriber]struct{})
+		h.channels[channel] = subs
+	}
+	// Register subscriber BEFORE issuing LISTEN so notifications arriving immediately
+	// after PostgreSQL executes LISTEN are never dropped before the subscriber is visible.
 	subs[sub] = struct{}{}
 	h.activeCount++
+	if userID != uuid.Nil {
+		h.userConns[userID]++
+	}
 	h.mu.Unlock()
+
+	if firstSubscriber && h.listener != nil {
+		if err := h.listener.Listen(ctx, channel); err != nil {
+			h.mu.Lock()
+			if curSubs := h.channels[channel]; curSubs != nil {
+				if _, exists := curSubs[sub]; exists {
+					delete(curSubs, sub)
+					if h.activeCount > 0 {
+						h.activeCount--
+					}
+					if userID != uuid.Nil {
+						if c := h.userConns[userID]; c <= 1 {
+							delete(h.userConns, userID)
+						} else {
+							h.userConns[userID] = c - 1
+						}
+					}
+				}
+				if len(curSubs) == 0 {
+					delete(h.channels, channel)
+				}
+			}
+			h.mu.Unlock()
+			sub.closeSignal(false)
+			return nil, err
+		}
+	}
 
 	if h.metrics != nil {
 		h.metrics.SSEActiveConns.WithLabelValues(streamType).Inc()
@@ -190,6 +228,13 @@ func (h *Hub) Unsubscribe(sub *Subscriber) {
 	delete(subs, sub)
 	if h.activeCount > 0 {
 		h.activeCount--
+	}
+	if sub.UserID != uuid.Nil {
+		if c := h.userConns[sub.UserID]; c <= 1 {
+			delete(h.userConns, sub.UserID)
+		} else {
+			h.userConns[sub.UserID] = c - 1
+		}
 	}
 	shouldUnlisten := len(subs) == 0
 	if shouldUnlisten {

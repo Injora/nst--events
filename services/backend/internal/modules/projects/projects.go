@@ -47,7 +47,7 @@ func (h *Handler) Routes(authn func(http.Handler) http.Handler, optAuthn func(ht
 	r.With(optAuthn).Get("/{id}/contributors", h.listContributors)
 	r.With(authn).Delete("/{id}/contributors/{contributorId}", h.removeContributor)
 	r.With(authn).Post("/contributors/{id}/respond", h.respondContributor)
-	r.With(optAuthn).Post("/{id}/report", h.report)
+	r.With(authn).Post("/{id}/report", h.report)
 	return r
 }
 
@@ -70,7 +70,7 @@ func (h *Handler) listPublic(w http.ResponseWriter, r *http.Request) {
 		rows, qErr := tx.Query(ctx, `
 			SELECT id, owner_id, title, slug, tagline, category, tags, visibility::text AS status, like_count, created_at
 			FROM projects
-			WHERE deleted_at IS NULL AND visibility = 'PUBLISHED' AND moderation_status = 'APPROVED'
+			WHERE deleted_at IS NULL AND visibility = 'PUBLISHED'
 			ORDER BY created_at DESC
 			LIMIT $1
 		`, limit)
@@ -99,7 +99,7 @@ func (h *Handler) categories(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var items []map[string]any
 	err := database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
-		rows, qErr := tx.Query(ctx, `SELECT category, COUNT(*)::bigint FROM projects WHERE deleted_at IS NULL AND status = 'PUBLISHED' GROUP BY category ORDER BY category ASC`)
+		rows, qErr := tx.Query(ctx, `SELECT category, COUNT(*)::bigint FROM projects WHERE deleted_at IS NULL AND visibility = 'PUBLISHED' GROUP BY category ORDER BY category ASC`)
 		if qErr != nil {
 			return qErr
 		}
@@ -212,9 +212,23 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, err)
 		return
 	}
-	if strings.TrimSpace(body.Title) == "" || strings.TrimSpace(body.Tagline) == "" || strings.TrimSpace(body.Description) == "" {
+	title := strings.TrimSpace(body.Title)
+	tagline := strings.TrimSpace(body.Tagline)
+	description := strings.TrimSpace(body.Description)
+	if title == "" || tagline == "" || description == "" {
 		httputil.HandleError(w, httputil.BadRequest("title, tagline, and description are required"))
 		return
+	}
+	if len(title) > 200 || len(tagline) > 200 || len(description) > 10000 {
+		httputil.HandleError(w, httputil.BadRequest("title/tagline (<=200) or description (<=10000) exceeds maximum length"))
+		return
+	}
+	coverURL := strings.TrimSpace(body.CoverImageURL)
+	if coverURL != "" {
+		if err := httputil.ValidateHTTPURL(coverURL); err != nil {
+			httputil.HandleError(w, httputil.BadRequest("invalid cover_image_url: "+err.Error()))
+			return
+		}
 	}
 	if body.Category == "" {
 		body.Category = "General"
@@ -222,7 +236,11 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	if body.Tags == nil {
 		body.Tags = []string{}
 	}
-	slug := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(body.Title), " ", "-")) + "-" + uuid.New().String()[:6]
+	if len(body.Tags) > 20 {
+		httputil.HandleError(w, httputil.BadRequest("tags cannot exceed 20 entries"))
+		return
+	}
+	slug := strings.ToLower(strings.ReplaceAll(title, " ", "-")) + "-" + uuid.New().String()[:6]
 	ctx := r.Context()
 	var id uuid.UUID
 	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
@@ -233,7 +251,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 			INSERT INTO projects (owner_id, title, slug, tagline, description, category, tags, cover_image_url, updated_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
 			RETURNING id
-		`, uid, strings.TrimSpace(body.Title), slug, strings.TrimSpace(body.Tagline), strings.TrimSpace(body.Description), body.Category, body.Tags, body.CoverImageURL).Scan(&id)
+		`, uid, title, slug, tagline, description, body.Category, body.Tags, coverURL).Scan(&id)
 	})
 	if err != nil {
 		httputil.HandleError(w, err)
@@ -637,7 +655,21 @@ func (h *Handler) respondContributor(w http.ResponseWriter, r *http.Request) {
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"id": cid.String(), "status": target})
 }
 
+func isValidReportReason(reason string) bool {
+	switch reason {
+	case "PLAGIARISM", "SPAM", "ABUSIVE", "VOTE_MANIPULATION", "MALICIOUS_LINKS", "IP_PRIVACY", "OTHER":
+		return true
+	default:
+		return false
+	}
+}
+
 func (h *Handler) report(w http.ResponseWriter, r *http.Request) {
+	uid, err := httputil.RequireUserID(r)
+	if err != nil {
+		httputil.HandleError(w, err)
+		return
+	}
 	pid, err := httputil.ParseUUIDParam(r, "id")
 	if err != nil {
 		httputil.HandleError(w, err)
@@ -651,23 +683,31 @@ func (h *Handler) report(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, err)
 		return
 	}
-	if strings.TrimSpace(body.Reason) == "" {
-		httputil.HandleError(w, httputil.BadRequest("reason is required"))
+	reason := strings.ToUpper(strings.TrimSpace(body.Reason))
+	if !isValidReportReason(reason) {
+		httputil.HandleError(w, httputil.BadRequest("reason must be one of PLAGIARISM, SPAM, ABUSIVE, VOTE_MANIPULATION, MALICIOUS_LINKS, IP_PRIVACY, OTHER"))
+		return
+	}
+	if body.Details != nil && len(strings.TrimSpace(*body.Details)) > 2000 {
+		httputil.HandleError(w, httputil.BadRequest("details must not exceed 2000 characters"))
 		return
 	}
 	ctx := r.Context()
 	var rid uuid.UUID
-	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
-		var reporter pgtype.UUID
-		if uid, ok := middleware.UserIDFromContext(ctx); ok {
-			_, _ = tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String())
-			reporter = pgtype.UUID{Bytes: uid, Valid: true}
+	err = database.WithUserContextTx(ctx, h.pool, uid, func(tx pgx.Tx, _ *sqlc.Queries) error {
+		var exists bool
+		if pErr := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM projects WHERE id = $1 AND deleted_at IS NULL AND visibility = 'PUBLISHED')`, pid).Scan(&exists); pErr != nil {
+			return pErr
 		}
-		return tx.QueryRow(ctx, `
-			INSERT INTO project_reports (project_id, reporter_id, reason, details)
-			VALUES ($1, $2, $3::"ReportReason", $4)
-			RETURNING id
-		`, pid, reporter, body.Reason, optText(body.Details)).Scan(&rid)
+		if !exists {
+			return httputil.NotFound("Project not found")
+		}
+		rid = uuid.New()
+		_, iErr := tx.Exec(ctx, `
+			INSERT INTO project_reports (id, project_id, reporter_id, reason, details)
+			VALUES ($1, $2, $3, $4::"ReportReason", $5)
+		`, rid, pid, uid, reason, optText(body.Details))
+		return iErr
 	})
 	if err != nil {
 		httputil.HandleError(w, err)
@@ -727,22 +767,50 @@ func (h *Handler) adminModerate(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		Status string `json:"status"`
+		Action string `json:"action"`
+		Reason string `json:"reason"`
 	}
 	if err := httputil.DecodeJSON(r, &body); err != nil {
 		httputil.HandleError(w, err)
 		return
+	}
+	rawAction := strings.ToUpper(strings.TrimSpace(body.Action))
+	if rawAction == "" {
+		rawAction = strings.ToUpper(strings.TrimSpace(body.Status))
+	}
+	var targetVisibility, modAction string
+	switch rawAction {
+	case "HIDE", "UNPUBLISHED", "REJECTED":
+		targetVisibility, modAction = "UNPUBLISHED", "HIDE"
+	case "RESTORE", "PUBLISHED", "APPROVED":
+		targetVisibility, modAction = "PUBLISHED", "RESTORE"
+	case "REMOVE", "REMOVED":
+		targetVisibility, modAction = "REMOVED", "REMOVE"
+	default:
+		httputil.HandleError(w, httputil.BadRequest("invalid moderation action or status"))
+		return
+	}
+	reason := strings.TrimSpace(body.Reason)
+	if reason == "" {
+		reason = "Admin moderation: " + modAction
 	}
 	ctx := r.Context()
 	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
-		tag, uErr := tx.Exec(ctx, `UPDATE projects SET moderation_status = $2::"ModerationStatus", moderated_by_id = $3, moderated_at = now(), updated_at = now() WHERE id = $1`, pid, body.Status, uid)
+		tag, uErr := tx.Exec(ctx, `UPDATE projects SET visibility = $2::"ProjectVisibility", updated_at = now() WHERE id = $1 AND deleted_at IS NULL`, pid, targetVisibility)
 		if uErr != nil {
 			return uErr
 		}
 		if tag.RowsAffected() == 0 {
 			return httputil.NotFound("Project not found")
+		}
+		if _, aErr := tx.Exec(ctx, `
+			INSERT INTO project_moderation_actions (id, project_id, actor_id, action, reason)
+			VALUES (gen_random_uuid(), $1, $2, $3::"ModerationActionType", $4)
+		`, pid, uid, modAction, reason); aErr != nil {
+			return aErr
 		}
 		return nil
 	})
@@ -750,7 +818,7 @@ func (h *Handler) adminModerate(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"id": pid.String(), "moderation_status": body.Status})
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"id": pid.String(), "visibility": targetVisibility, "action": modAction})
 }
 
 func (h *Handler) adminReports(w http.ResponseWriter, r *http.Request) {

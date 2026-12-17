@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -223,6 +224,25 @@ func (w *Worker) ProcessBatch(ctx context.Context) error {
 }
 
 func (w *Worker) dispatchRow(ctx context.Context, row sqlc.ClaimNotificationJobsRow) {
+	defer func() {
+		if rec := recover(); rec != nil {
+			w.metrics.JobsProcessedTotal.WithLabelValues("PANIC", "unknown").Inc()
+			if w.logger != nil {
+				w.logger.ErrorContext(ctx, "worker job panic recovered",
+					slog.String("job_id", row.ID.String()),
+					slog.Any("panic", rec),
+				)
+			}
+			_ = w.handleTransientError(ctx, claimedJob{
+				ID:           row.ID,
+				Status:       row.Status,
+				AttemptCount: row.AttemptCount,
+				MaxAttempts:  row.MaxAttempts,
+				Payload:      jobPayload{JobType: "SEND_PUSH"},
+			}, fmt.Sprintf("job panic: %v", rec))
+		}
+	}()
+
 	job, err := decodeClaimedJob(row)
 	if err != nil {
 		_ = w.handleDeadLetter(ctx, claimedJob{ID: row.ID, Payload: jobPayload{JobType: "unknown"}}, "Malformed payload: "+err.Error())

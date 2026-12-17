@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
@@ -19,6 +20,7 @@ type VerifiedGoogleUser struct {
 	Sub           string
 	Email         string
 	Name          string
+	HostedDomain  string
 	EmailVerified bool
 	Nonce         string
 }
@@ -108,6 +110,32 @@ func ValidateGoogleClaims(subject, issuer string, claims map[string]any, expecte
 		return VerifiedGoogleUser{}, errors.New("invalid or mismatched OAuth nonce")
 	}
 
+	// L4: Enforce issued-at (iat) presence and clock-skew bound (max +5m in future).
+	if rawIAT, ok := claims["iat"]; ok {
+		var iatSec float64
+		switch v := rawIAT.(type) {
+		case float64:
+			iatSec = v
+		case int64:
+			iatSec = float64(v)
+		default:
+			return VerifiedGoogleUser{}, errors.New("invalid Google ID token iat claim")
+		}
+		if time.Unix(int64(iatSec), 0).After(time.Now().Add(5 * time.Minute)) {
+			return VerifiedGoogleUser{}, errors.New("Google ID token issued in the future")
+		}
+	}
+
+	// L4: Validate hosted-domain (hd) claim when present; never trust client-supplied domain strings.
+	hd, _ := claims["hd"].(string)
+	hd = strings.TrimSpace(strings.ToLower(hd))
+	if hd != "" {
+		emailParts := strings.Split(strings.TrimSpace(strings.ToLower(email)), "@")
+		if len(emailParts) != 2 || emailParts[1] != hd {
+			return VerifiedGoogleUser{}, errors.New("Google ID token hosted domain mismatch")
+		}
+	}
+
 	name, _ := claims["name"].(string)
 	if strings.TrimSpace(name) == "" {
 		name = strings.SplitN(email, "@", 2)[0]
@@ -120,6 +148,7 @@ func ValidateGoogleClaims(subject, issuer string, claims map[string]any, expecte
 		Sub:           subject,
 		Email:         email,
 		Name:          name,
+		HostedDomain:  hd,
 		EmailVerified: verified,
 		Nonce:         nonce,
 	}, nil

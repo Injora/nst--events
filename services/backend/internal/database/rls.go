@@ -30,6 +30,19 @@ func WithUserContext(ctx context.Context, pool *AppPool, userID uuid.UUID, fn fu
 // app.user_id set via set_config('app.user_id', $1, true) (is_local = true), exposing both tx and sqlc Queries.
 // Safe under PgBouncer transaction pooling: guarantees rollback on error, cancellation, or panic.
 func WithUserContextTx(ctx context.Context, pool *AppPool, userID uuid.UUID, fn func(tx pgx.Tx, q *sqlc.Queries) error) error {
+	return withUserContextTxOptions(ctx, pool, userID, pgx.TxOptions{}, fn)
+}
+
+// WithUserContextReadOnlyTx executes fn inside a REPEATABLE READ READ ONLY PostgreSQL transaction
+// with transaction-local app.user_id set via set_config('app.user_id', $1, true).
+func WithUserContextReadOnlyTx(ctx context.Context, pool *AppPool, userID uuid.UUID, fn func(tx pgx.Tx, q *sqlc.Queries) error) error {
+	return withUserContextTxOptions(ctx, pool, userID, pgx.TxOptions{
+		IsoLevel:   pgx.RepeatableRead,
+		AccessMode: pgx.ReadOnly,
+	}, fn)
+}
+
+func withUserContextTxOptions(ctx context.Context, pool *AppPool, userID uuid.UUID, opts pgx.TxOptions, fn func(tx pgx.Tx, q *sqlc.Queries) error) error {
 	if pool == nil || pool.pool == nil {
 		return errors.New("database: AppPool is not initialized")
 	}
@@ -40,7 +53,7 @@ func WithUserContextTx(ctx context.Context, pool *AppPool, userID uuid.UUID, fn 
 		return errors.New("database: callback function is required")
 	}
 
-	tx, err := pool.pool.Begin(ctx)
+	tx, err := pool.pool.BeginTx(ctx, opts)
 	if err != nil {
 		return fmt.Errorf("database: begin user-context tx: %w", err)
 	}
@@ -55,7 +68,7 @@ func WithUserContextTx(ctx context.Context, pool *AppPool, userID uuid.UUID, fn 
 		}
 	}()
 
-	if _, err := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", userID.String()); err != nil {
+	if _, err := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true), set_config('statement_timeout', '15000', true), set_config('idle_in_transaction_session_timeout', '10000', true)", userID.String()); err != nil {
 		return fmt.Errorf("database: set transaction-local user context: %w", err)
 	}
 

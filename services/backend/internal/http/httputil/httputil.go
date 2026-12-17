@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -141,6 +142,27 @@ func DecodeJSON(r *http.Request, dst any) error {
 	dec := json.NewDecoder(r.Body)
 	if err := dec.Decode(dst); err != nil {
 		return BadRequest("Invalid JSON request body")
+	}
+	return nil
+}
+
+// ValidateHTTPURL ensures raw is a valid http:// or https:// URL with a non-empty host,
+// rejecting javascript:, data:, vbscript:, and other unsafe URI schemes (L10).
+func ValidateHTTPURL(raw string) error {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil
+	}
+	if len(trimmed) > 2048 {
+		return BadRequest("URL must not exceed 2048 characters")
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return BadRequest("URL must be a valid http or https URL")
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return BadRequest("URL scheme must be http or https")
 	}
 	return nil
 }

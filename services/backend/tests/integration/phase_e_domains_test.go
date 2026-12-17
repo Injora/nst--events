@@ -184,7 +184,7 @@ func TestPhaseEBusinessDomainsAndRLSEndToEnd(t *testing.T) {
 	// Re-sign clubAdmin token because createClub increments security_version
 	tokClubAdmin, _ = authSvc.JWT().Sign(clubAdmin, 2)
 
-	if rec := doJSONReq(t, router, http.MethodPost, "/clubs/"+clubCreated.ID+"/members", tokClubAdmin, `{"user_id":"`+clubMentor.String()+`","role":"FACULTY_MENTOR"}`); rec.Code != 201 {
+	if rec := doJSONReq(t, router, http.MethodPost, "/clubs/"+clubCreated.ID+"/members", tokFaculty, `{"user_id":"`+clubMentor.String()+`","role":"FACULTY_MENTOR"}`); rec.Code != 201 {
 		t.Fatalf("add FACULTY_MENTOR member: got %d (%s)", rec.Code, rec.Body.String())
 	}
 	tokClubMentor, _ = authSvc.JWT().Sign(clubMentor, 2)

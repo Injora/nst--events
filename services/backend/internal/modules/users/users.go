@@ -245,10 +245,28 @@ func (h *Handler) registerPushToken(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, httputil.BadRequest("device_id, expo_token, and platform (ios|android) are required"))
 		return
 	}
+	if len(body.DeviceID) > 128 || !isValidExpoPushToken(body.ExpoToken) {
+		httputil.HandleError(w, httputil.BadRequest("invalid device_id or expo_token format"))
+		return
+	}
 
 	ctx := r.Context()
 	var row sqlc.UpsertPushTokenRow
 	err = database.WithUserContext(ctx, h.pool, uid, func(q *sqlc.Queries) error {
+		existing, lErr := q.ListUserPushTokens(ctx, uid)
+		if lErr != nil {
+			return lErr
+		}
+		alreadyRegistered := false
+		for _, tok := range existing {
+			if tok == body.ExpoToken {
+				alreadyRegistered = true
+				break
+			}
+		}
+		if !alreadyRegistered && len(existing) >= 10 {
+			return httputil.BadRequest("maximum number of push tokens per user reached")
+		}
 		rRow, qErr := q.UpsertPushToken(ctx, sqlc.UpsertPushTokenParams{
 			UserID:    uid,
 			DeviceID:  body.DeviceID,
@@ -314,6 +332,31 @@ func (h *Handler) getProfileValues(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"data": items})
+}
+
+func isValidExpoPushToken(token string) bool {
+	if len(token) > 255 || len(token) < 16 {
+		return false
+	}
+	var inner string
+	switch {
+	case strings.HasPrefix(token, "ExponentPushToken[") && strings.HasSuffix(token, "]"):
+		inner = strings.TrimSuffix(strings.TrimPrefix(token, "ExponentPushToken["), "]")
+	case strings.HasPrefix(token, "ExpoPushToken[") && strings.HasSuffix(token, "]"):
+		inner = strings.TrimSuffix(strings.TrimPrefix(token, "ExpoPushToken["), "]")
+	default:
+		return false
+	}
+	if len(inner) < 1 || len(inner) > 200 {
+		return false
+	}
+	for _, r := range inner {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' || r == ':' {
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 // Keep unused import guard clean

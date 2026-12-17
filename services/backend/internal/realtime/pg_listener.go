@@ -15,9 +15,17 @@ import (
 	"github.com/nst-sdc/nst--events/services/backend/internal/observability"
 )
 
-// ErrListenerUnavailable is returned when a channel subscription is requested
-// while the direct PostgreSQL LISTEN connection is unavailable.
-var ErrListenerUnavailable = errors.New("realtime: postgres listener unavailable")
+var (
+	// ErrListenerUnavailable is returned when a channel subscription is requested
+	// while the direct PostgreSQL LISTEN connection is unavailable.
+	ErrListenerUnavailable = errors.New("realtime: postgres listener unavailable")
+
+	// ErrListenerCommandTimeout is returned when a LISTEN/UNLISTEN command cannot be
+	// queued or acknowledged within the configured command timeout.
+	ErrListenerCommandTimeout = errors.New("realtime: postgres listener command timed out")
+)
+
+const defaultCommandTimeout = 5 * time.Second
 
 // EventSink receives PostgreSQL notifications and disconnect signals.
 type EventSink interface {
@@ -41,14 +49,20 @@ type PGListener struct {
 	logger     *slog.Logger
 	metrics    *observability.Metrics
 	maxBackoff time.Duration
+	cmdTimeout time.Duration
 
 	mu              sync.Mutex
-	desiredChannels map[string]struct{}
-	cmdCh           chan listenCmd
+	desiredChannels map[string]int
 	waitCancel      context.CancelFunc
 
-	connected       atomic.Bool
-	hadFirstConnect atomic.Bool
+	cmdCh    chan listenCmd
+	stopCh   chan struct{}
+	stopOnce sync.Once
+
+	connected        atomic.Bool
+	hadFirstConnect  atomic.Bool
+	stopped          atomic.Bool
+	permanentFailure atomic.Bool
 }
 
 // NewPGListener constructs a direct-connection PostgreSQL LISTEN/NOTIFY listener.
@@ -68,8 +82,17 @@ func NewPGListener(
 		logger:          logger,
 		metrics:         metrics,
 		maxBackoff:      maxBackoff,
-		desiredChannels: make(map[string]struct{}),
+		cmdTimeout:      defaultCommandTimeout,
+		desiredChannels: make(map[string]int),
 		cmdCh:           make(chan listenCmd, 64),
+		stopCh:          make(chan struct{}),
+	}
+}
+
+// SetCommandTimeout overrides the per-command queue/execution timeout (primarily for tests).
+func (l *PGListener) SetCommandTimeout(d time.Duration) {
+	if d > 0 {
+		l.cmdTimeout = d
 	}
 }
 
@@ -78,56 +101,156 @@ func (l *PGListener) IsConnected() bool {
 	return l.connected.Load()
 }
 
-// Listen registers a channel and issues LISTEN "<channel>" on the active direct connection.
+// IsHealthy reports whether the listener is healthy for readiness checks.
+// Returns false if the listener has stopped or suffered a permanent failure,
+// or if a configured directDSN is currently disconnected after startup.
+func (l *PGListener) IsHealthy() bool {
+	if l.directDSN == "" {
+		return true
+	}
+	if l.stopped.Load() || l.permanentFailure.Load() {
+		return false
+	}
+	return l.connected.Load()
+}
+
+// DesiredChannelCount returns the number of channels with at least one subscriber.
+func (l *PGListener) DesiredChannelCount() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.desiredChannels)
+}
+
+// Listen registers a channel subscriber (ref-counted) and issues LISTEN "<channel>"
+// on the active direct connection when transitioning 0 -> 1.
 func (l *PGListener) Listen(ctx context.Context, channel string) error {
 	return l.sendCmd(ctx, channel, true)
 }
 
-// Unlisten removes a channel and issues UNLISTEN "<channel>" if the connection is active.
+// Unlisten removes a channel subscriber (ref-counted) and issues UNLISTEN "<channel>"
+// when transitioning 1 -> 0 on an active connection.
 func (l *PGListener) Unlisten(ctx context.Context, channel string) error {
 	return l.sendCmd(ctx, channel, false)
 }
 
 func (l *PGListener) sendCmd(ctx context.Context, channel string, listen bool) error {
+	if l.stopped.Load() || l.permanentFailure.Load() {
+		if listen {
+			return ErrListenerUnavailable
+		}
+		return nil
+	}
+
 	l.mu.Lock()
 	if listen {
-		if _, exists := l.desiredChannels[channel]; exists {
-			l.mu.Unlock()
-			return nil
-		}
 		if !l.connected.Load() {
 			l.mu.Unlock()
 			return ErrListenerUnavailable
 		}
+		l.desiredChannels[channel]++
 	} else {
+		count := l.desiredChannels[channel]
+		if count > 1 {
+			l.desiredChannels[channel] = count - 1
+			l.mu.Unlock()
+			return nil
+		}
 		delete(l.desiredChannels, channel)
 		if !l.connected.Load() {
 			l.mu.Unlock()
 			return nil
 		}
 	}
+	l.mu.Unlock()
 
 	cmd := listenCmd{
 		channel: channel,
 		listen:  listen,
 		done:    make(chan error, 1),
 	}
-	l.cmdCh <- cmd
-	if l.waitCancel != nil {
-		l.waitCancel()
+
+	timeout := l.cmdTimeout
+	if timeout <= 0 {
+		timeout = defaultCommandTimeout
 	}
-	l.mu.Unlock()
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+
+	// Never hold l.mu while sending on l.cmdCh; otherwise a full cmdCh blocks
+	// callers holding l.mu while runOnce needs l.mu to progress.
+	select {
+	case l.cmdCh <- cmd:
+	case <-ctx.Done():
+		l.rollbackListen(channel, listen)
+		return ctx.Err()
+	case <-l.stopCh:
+		l.rollbackListen(channel, listen)
+		if listen {
+			return ErrListenerUnavailable
+		}
+		return nil
+	case <-timer.C:
+		l.rollbackListen(channel, listen)
+		return ErrListenerCommandTimeout
+	}
+
+	l.wakeWait()
 
 	select {
 	case err := <-cmd.done:
+		if err != nil && listen {
+			l.rollbackListen(channel, true)
+		}
 		return err
 	case <-ctx.Done():
+		l.rollbackListen(channel, listen)
 		return ctx.Err()
+	case <-l.stopCh:
+		l.rollbackListen(channel, listen)
+		if listen {
+			return ErrListenerUnavailable
+		}
+		return nil
+	case <-timer.C:
+		l.rollbackListen(channel, listen)
+		return ErrListenerCommandTimeout
 	}
+}
+
+func (l *PGListener) rollbackListen(channel string, listen bool) {
+	if !listen {
+		return
+	}
+	l.mu.Lock()
+	if count := l.desiredChannels[channel]; count <= 1 {
+		delete(l.desiredChannels, channel)
+	} else {
+		l.desiredChannels[channel] = count - 1
+	}
+	l.mu.Unlock()
+}
+
+func (l *PGListener) wakeWait() {
+	l.mu.Lock()
+	cancel := l.waitCancel
+	l.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
+func (l *PGListener) markStopped() {
+	l.stopped.Store(true)
+	l.connected.Store(false)
+	l.stopOnce.Do(func() {
+		close(l.stopCh)
+	})
 }
 
 // Run maintains the direct PostgreSQL LISTEN connection until ctx is cancelled.
 func (l *PGListener) Run(ctx context.Context) {
+	defer l.markStopped()
+
 	if l.directDSN == "" {
 		<-ctx.Done()
 		return
@@ -135,13 +258,26 @@ func (l *PGListener) Run(ctx context.Context) {
 
 	backoff := 500 * time.Millisecond
 	for ctx.Err() == nil {
-		if err := l.runOnce(ctx); err != nil && ctx.Err() == nil {
+		panicked, err := l.runOnceSafe(ctx)
+		if panicked {
+			l.permanentFailure.Store(true)
+			if l.metrics != nil {
+				l.metrics.SSENotificationErrors.WithLabelValues("listener_panic").Inc()
+			}
+			if l.logger != nil {
+				l.logger.ErrorContext(ctx, "sse pg listener panicked; marking realtime unhealthy", slog.String("error", err.Error()))
+			}
+			return
+		}
+		if err != nil && ctx.Err() == nil {
 			if l.metrics != nil {
 				l.metrics.SSENotificationErrors.WithLabelValues("connection_lost").Inc()
 			}
 			if l.logger != nil {
 				l.logger.WarnContext(ctx, "sse pg listener disconnected; will reconnect", slog.String("error", err.Error()))
 			}
+		} else if err == nil {
+			backoff = 500 * time.Millisecond
 		}
 		if ctx.Err() != nil {
 			break
@@ -165,16 +301,30 @@ func (l *PGListener) Run(ctx context.Context) {
 	}
 }
 
+func (l *PGListener) runOnceSafe(ctx context.Context) (panicked bool, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			panicked = true
+			err = fmt.Errorf("panic: %v", r)
+		}
+	}()
+	return false, l.runOnce(ctx)
+}
+
 func (l *PGListener) runOnce(ctx context.Context) error {
 	conn, err := pgx.Connect(ctx, l.directDSN)
 	if err != nil {
 		return err
 	}
 
+	activeChannels := make(map[string]bool)
+
 	l.mu.Lock()
 	channels := make([]string, 0, len(l.desiredChannels))
-	for ch := range l.desiredChannels {
-		channels = append(channels, ch)
+	for ch, count := range l.desiredChannels {
+		if count > 0 {
+			channels = append(channels, ch)
+		}
 	}
 	l.mu.Unlock()
 
@@ -185,6 +335,7 @@ func (l *PGListener) runOnce(ctx context.Context) error {
 			cancel()
 			return fmt.Errorf("restore listen %s: %w", ch, execErr)
 		}
+		activeChannels[ch] = true
 	}
 
 	l.connected.Store(true)
@@ -196,7 +347,9 @@ func (l *PGListener) runOnce(ctx context.Context) error {
 		l.connected.Store(false)
 		l.mu.Lock()
 		l.waitCancel = nil
-		// Fail any pending commands queued during teardown.
+		l.mu.Unlock()
+
+		// Drain any pending commands queued during teardown without holding l.mu.
 		for {
 			select {
 			case cmd := <-l.cmdCh:
@@ -210,8 +363,6 @@ func (l *PGListener) runOnce(ctx context.Context) error {
 			}
 		}
 	drained:
-		l.mu.Unlock()
-
 		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 		_ = conn.Close(closeCtx)
 		cancel()
@@ -223,7 +374,7 @@ func (l *PGListener) runOnce(ctx context.Context) error {
 	}()
 
 	for {
-		if err := l.drainCommands(ctx, conn); err != nil {
+		if err := l.drainCommands(ctx, conn, activeChannels); err != nil {
 			return err
 		}
 
@@ -251,11 +402,19 @@ func (l *PGListener) runOnce(ctx context.Context) error {
 	}
 }
 
-func (l *PGListener) drainCommands(ctx context.Context, conn *pgx.Conn) error {
+func (l *PGListener) drainCommands(ctx context.Context, conn *pgx.Conn, activeChannels map[string]bool) error {
 	for {
 		select {
 		case cmd := <-l.cmdCh:
-			if cmd.listen {
+			l.mu.Lock()
+			desired := l.desiredChannels[cmd.channel] > 0
+			l.mu.Unlock()
+
+			if desired {
+				if activeChannels[cmd.channel] {
+					cmd.done <- nil
+					continue
+				}
 				_, execErr := conn.Exec(ctx, fmt.Sprintf(`LISTEN %s`, pgx.Identifier{cmd.channel}.Sanitize()))
 				if execErr != nil {
 					if l.metrics != nil {
@@ -267,11 +426,13 @@ func (l *PGListener) drainCommands(ctx context.Context, conn *pgx.Conn) error {
 					}
 					continue
 				}
-				l.mu.Lock()
-				l.desiredChannels[cmd.channel] = struct{}{}
-				l.mu.Unlock()
+				activeChannels[cmd.channel] = true
 				cmd.done <- nil
 			} else {
+				if !activeChannels[cmd.channel] {
+					cmd.done <- nil
+					continue
+				}
 				_, execErr := conn.Exec(ctx, fmt.Sprintf(`UNLISTEN %s`, pgx.Identifier{cmd.channel}.Sanitize()))
 				if execErr != nil {
 					if l.metrics != nil {
@@ -283,6 +444,7 @@ func (l *PGListener) drainCommands(ctx context.Context, conn *pgx.Conn) error {
 					}
 					continue
 				}
+				delete(activeChannels, cmd.channel)
 				cmd.done <- nil
 			}
 		default:

@@ -13,10 +13,49 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/nst-sdc/nst--events/services/backend/internal/database"
+	"github.com/nst-sdc/nst--events/services/backend/internal/database/sqlc"
 	"github.com/nst-sdc/nst--events/services/backend/internal/http/httputil"
 	"github.com/nst-sdc/nst--events/services/backend/internal/http/middleware"
 	"github.com/nst-sdc/nst--events/services/backend/internal/realtime"
 )
+
+// TicketConsumer atomically consumes an SSE ticket JTI once across replicas.
+type TicketConsumer interface {
+	ConsumeTicket(ctx context.Context, jti, userID uuid.UUID, expiresAt time.Time) (bool, error)
+}
+
+// PoolTicketConsumer consumes SSE tickets against PostgreSQL consumed_sse_tickets.
+type PoolTicketConsumer struct {
+	pool *database.AppPool
+}
+
+// NewPoolTicketConsumer constructs a PostgreSQL-backed single-use SSE ticket consumer.
+func NewPoolTicketConsumer(pool *database.AppPool) *PoolTicketConsumer {
+	return &PoolTicketConsumer{pool: pool}
+}
+
+// ConsumeTicket inserts the ticket JTI into consumed_sse_tickets atomically.
+// Returns (true, nil) on first use and (false, nil) if already consumed.
+func (c *PoolTicketConsumer) ConsumeTicket(ctx context.Context, jti, userID uuid.UUID, expiresAt time.Time) (bool, error) {
+	if c == nil || c.pool == nil {
+		return true, nil
+	}
+	var inserted bool
+	err := database.WithSystemTx(ctx, c.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
+		tag, execErr := tx.Exec(ctx, `
+			INSERT INTO consumed_sse_tickets (jti, user_id, expires_at)
+			VALUES ($1, $2, $3)
+			ON CONFLICT (jti) DO NOTHING
+		`, jti, userID, expiresAt)
+		if execErr != nil {
+			return execErr
+		}
+		inserted = tag.RowsAffected() == 1
+		return nil
+	})
+	return inserted, err
+}
 
 const (
 	sseTicketPrefix = "sse_v1."
@@ -27,8 +66,9 @@ type ticketContextKey int
 
 const ticketScopeKey ticketContextKey = 1
 
-// TicketClaims binds a short-lived SSE ticket to a single user, security_version, and stream scope.
+// TicketClaims binds a short-lived single-use SSE ticket to a user, security_version, and stream scope.
 type TicketClaims struct {
+	JTI     string `json:"jti"`
 	Sub     string `json:"sub"`
 	SecVer  int32  `json:"sec_ver"`
 	Stream  string `json:"stream"`
@@ -54,6 +94,7 @@ func NewTicketSigner(secret string) *TicketSigner {
 // Mint creates a short-lived (60s) scope-bound SSE ticket.
 func (s *TicketSigner) Mint(userID uuid.UUID, secVer int32, stream string, eventID *uuid.UUID) (string, error) {
 	claims := TicketClaims{
+		JTI:    uuid.NewString(),
 		Sub:    userID.String(),
 		SecVer: secVer,
 		Stream: stream,
@@ -123,7 +164,11 @@ func TicketScopeFromContext(ctx context.Context) (TicketClaims, bool) {
 
 // AuthenticateSSEOrTicket wraps authn to accept ?ticket=<sse_v1...> or Authorization: Bearer <jwt>.
 // Legacy ?token=<jwt> query strings are rejected (P3-02).
-func AuthenticateSSEOrTicket(authn middleware.Authenticator, signer *TicketSigner, next http.Handler) http.Handler {
+func AuthenticateSSEOrTicket(authn middleware.Authenticator, signer *TicketSigner, next http.Handler, consumers ...TicketConsumer) http.Handler {
+	var consumer TicketConsumer
+	if len(consumers) > 0 {
+		consumer = consumers[0]
+	}
 	bearerOnly := middleware.Authenticate(authn, nil)(next)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if rawTicket := strings.TrimSpace(r.URL.Query().Get("ticket")); rawTicket != "" && signer != nil {
@@ -133,6 +178,22 @@ func AuthenticateSSEOrTicket(authn middleware.Authenticator, signer *TicketSigne
 				return
 			}
 			uid, _ := uuid.Parse(claims.Sub)
+			if consumer != nil {
+				jti, jtiErr := uuid.Parse(claims.JTI)
+				if jtiErr != nil {
+					writeProblem(w, http.StatusUnauthorized, "UNAUTHORIZED", "Invalid SSE ticket identifier")
+					return
+				}
+				ok, cErr := consumer.ConsumeTicket(r.Context(), jti, uid, time.Unix(claims.Exp, 0).UTC())
+				if cErr != nil {
+					writeProblem(w, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "Unable to verify SSE ticket")
+					return
+				}
+				if !ok {
+					writeProblem(w, http.StatusUnauthorized, "UNAUTHORIZED", "SSE ticket has already been used")
+					return
+				}
+			}
 			ctx := middleware.WithAuthenticatedUserID(r.Context(), uid)
 			ctx = WithTicketScope(ctx, claims)
 			next.ServeHTTP(w, r.WithContext(ctx))

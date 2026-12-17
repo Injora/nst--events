@@ -33,9 +33,16 @@ func TestEventResultsAuthAndValidation(t *testing.T) {
 		}
 	}
 
-	// reportResult with empty/missing JSON -> 400
+	// Unauthenticated reportResult -> 401 (M6)
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/"+uuid.NewString()+"/results/report", nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated reportResult: got %d want 401", rec.Code)
+	}
+
+	// Authenticated reportResult with empty/missing JSON -> 400
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequestWithContext(middleware.WithAuthenticatedUserID(t.Context(), uuid.New()), http.MethodPost, "/"+uuid.NewString()+"/results/report", nil))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("reportResult missing body: got %d want 400", rec.Code)
 	}

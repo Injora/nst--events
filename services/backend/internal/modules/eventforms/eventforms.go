@@ -347,7 +347,14 @@ func (h *Handler) updateFields(w http.ResponseWriter, r *http.Request) {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
-		if _, dErr := tx.Exec(ctx, `DELETE FROM event_form_fields_v2 WHERE form_id = $1`, fid); dErr != nil {
+		var formEventID uuid.UUID
+		if fErr := tx.QueryRow(ctx, `SELECT event_id FROM event_forms WHERE id = $1`, fid).Scan(&formEventID); fErr != nil {
+			if errors.Is(fErr, pgx.ErrNoRows) {
+				return httputil.NotFound("Form not found")
+			}
+			return fErr
+		}
+		if _, dErr := tx.Exec(ctx, `DELETE FROM event_form_fields WHERE form_id = $1`, fid); dErr != nil {
 			return dErr
 		}
 		for _, f := range body.Fields {
@@ -356,9 +363,9 @@ func (h *Handler) updateFields(w http.ResponseWriter, r *http.Request) {
 				return httputil.BadRequest("invalid field_definition_id")
 			}
 			if _, iErr := tx.Exec(ctx, `
-				INSERT INTO event_form_fields_v2 (id, form_id, field_definition_id, is_required, display_order)
-				VALUES (gen_random_uuid(), $1, $2, $3, $4)
-			`, fid, fdID, f.IsRequired, f.DisplayOrder); iErr != nil {
+				INSERT INTO event_form_fields (id, event_id, form_id, field_definition_id, is_required, "order")
+				VALUES (gen_random_uuid(), $1, $2, $3, $4, $5)
+			`, formEventID, fid, fdID, f.IsRequired, f.DisplayOrder); iErr != nil {
 				return iErr
 			}
 		}
@@ -397,6 +404,19 @@ func (h *Handler) submitResponses(w http.ResponseWriter, r *http.Request) {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
+		var regID uuid.UUID
+		if rErr := tx.QueryRow(ctx, `
+			SELECT er.id
+			FROM event_forms ef
+			JOIN event_registrations er ON er.event_id = ef.event_id
+			WHERE ef.id = $1 AND er.user_id = $2 AND er.deleted_at IS NULL
+			LIMIT 1
+		`, fid, uid).Scan(&regID); rErr != nil {
+			if errors.Is(rErr, pgx.ErrNoRows) {
+				return httputil.Forbidden("Registration required to submit form responses")
+			}
+			return rErr
+		}
 		for _, resp := range body.Responses {
 			fdID, pErr := uuid.Parse(resp.FieldDefinitionID)
 			if pErr != nil {
@@ -404,10 +424,10 @@ func (h *Handler) submitResponses(w http.ResponseWriter, r *http.Request) {
 			}
 			valBytes, _ := json.Marshal(resp.Value)
 			if _, iErr := tx.Exec(ctx, `
-				INSERT INTO event_form_responses (id, form_id, user_id, field_definition_id, value, submitted_at)
-				VALUES (gen_random_uuid(), $1, $2, $3, $4, now())
-				ON CONFLICT (form_id, user_id, field_definition_id) DO UPDATE SET value = EXCLUDED.value, submitted_at = now()
-			`, fid, uid, fdID, string(valBytes)); iErr != nil {
+				INSERT INTO event_registration_responses (id, event_registration_id, form_id, field_definition_id, value)
+				VALUES (gen_random_uuid(), $1, $2, $3, $4)
+				ON CONFLICT (event_registration_id, form_id, field_definition_id) DO UPDATE SET value = EXCLUDED.value
+			`, regID, fid, fdID, string(valBytes)); iErr != nil {
 				return iErr
 			}
 		}
@@ -438,10 +458,11 @@ func (h *Handler) listResponses(w http.ResponseWriter, r *http.Request) {
 			return sErr
 		}
 		rows, qErr := tx.Query(ctx, `
-			SELECT id, user_id, field_definition_id, value, submitted_at
-			FROM event_form_responses
-			WHERE form_id = $1
-			ORDER BY submitted_at DESC
+			SELECT err.id, er.user_id, err.field_definition_id, err.value, err.created_at
+			FROM event_registration_responses err
+			JOIN event_registrations er ON er.id = err.event_registration_id
+			WHERE err.form_id = $1 AND er.deleted_at IS NULL
+			ORDER BY err.created_at DESC
 		`, fid)
 		if qErr != nil {
 			return qErr

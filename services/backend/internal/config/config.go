@@ -47,6 +47,8 @@ type Config struct {
 	SSEHeartbeatInterval         time.Duration
 	SSEMaxPendingEvents          int
 	SSEMaxConnections            int
+	SSEMaxConnectionsPerUser     int
+	DBMaxConns                   int32
 	SSERevalidationInterval      time.Duration
 	SSEReconnectMaxBackoff       time.Duration
 }
@@ -200,6 +202,8 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		SSEHeartbeatInterval:         time.Duration(parsePositiveInt(getenv("SSE_HEARTBEAT_INTERVAL_MS"), 30_000)) * time.Millisecond,
 		SSEMaxPendingEvents:          parsePositiveInt(getenv("SSE_MAX_PENDING_EVENTS"), 32),
 		SSEMaxConnections:            parseNonNegativeInt(getenv("SSE_MAX_CONNECTIONS"), 2000),
+		SSEMaxConnectionsPerUser:     parseNonNegativeInt(getenv("SSE_MAX_CONNECTIONS_PER_USER"), 5),
+		DBMaxConns:                   int32(parsePositiveInt(getenv("DB_MAX_CONNS"), 20)),
 		SSERevalidationInterval:      time.Duration(parsePositiveInt(getenv("SSE_REVALIDATION_INTERVAL_MS"), 60_000)) * time.Millisecond,
 		SSEReconnectMaxBackoff:       time.Duration(parsePositiveInt(getenv("SSE_RECONNECT_MAX_BACKOFF_MS"), 30_000)) * time.Millisecond,
 	}
@@ -214,16 +218,41 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 	return cfg, nil
 }
 
+func looksLikePlaceholderSecret(val string) bool {
+	lower := strings.ToLower(strings.TrimSpace(val))
+	if lower == "" {
+		return true
+	}
+	for _, marker := range []string{"change-me", "changeme", "dev-secret", "example-secret", "placeholder", "supersecret"} {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
+}
+
 // AssertProductionConfig halts startup when production security invariants are violated.
 func AssertProductionConfig(cfg Config) error {
 	if cfg.NodeEnv != "production" {
 		return nil
 	}
-	if strings.TrimSpace(cfg.AuthEventsIPPepper) == "" || cfg.AuthEventsIPPepper == defaultIPPepper {
-		return errors.New("config: [STARTUP_VALIDATION_FAILED] AUTH_EVENTS_IP_PEPPER must be set and must not equal the committed default in production")
+	if looksLikePlaceholderSecret(cfg.JWTSecret) {
+		return errors.New("config: [STARTUP_VALIDATION_FAILED] JWT_SECRET must not use a placeholder value in production")
 	}
-	if strings.TrimSpace(cfg.MetricsToken) == "" {
-		return errors.New("config: [STARTUP_VALIDATION_FAILED] METRICS_TOKEN must be set in production")
+	if looksLikePlaceholderSecret(cfg.CookieSecret) {
+		return errors.New("config: [STARTUP_VALIDATION_FAILED] COOKIE_SECRET must not use a placeholder value in production")
+	}
+	if strings.TrimSpace(cfg.AuthEventsIPPepper) == "" || cfg.AuthEventsIPPepper == defaultIPPepper || looksLikePlaceholderSecret(cfg.AuthEventsIPPepper) {
+		return errors.New("config: [STARTUP_VALIDATION_FAILED] AUTH_EVENTS_IP_PEPPER must be set and must not equal a committed default/placeholder in production")
+	}
+	if strings.TrimSpace(cfg.MetricsToken) == "" || looksLikePlaceholderSecret(cfg.MetricsToken) {
+		return errors.New("config: [STARTUP_VALIDATION_FAILED] METRICS_TOKEN must be set and must not be a placeholder in production")
+	}
+	for _, origin := range cfg.AllowedOrigins {
+		lower := strings.ToLower(strings.TrimSpace(origin))
+		if strings.Contains(lower, "localhost") || strings.Contains(lower, "127.0.0.1") || strings.Contains(lower, "[::1]") {
+			return fmt.Errorf("config: [STARTUP_VALIDATION_FAILED] production ALLOWED_ORIGINS must not include loopback origin %q", origin)
+		}
 	}
 	if cfg.AllowInsecureCookiesLocal {
 		return errors.New("config: [STARTUP_VALIDATION_FAILED] ALLOW_INSECURE_COOKIES_LOCAL_DEV must not be true in production")

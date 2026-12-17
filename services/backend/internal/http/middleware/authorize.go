@@ -55,12 +55,12 @@ func (a *Authorizer) CanViewClubOversight(getClubID IDExtractor) func(http.Handl
 	return a.clubGuard(getClubID, []string{"PLATFORM_ADMIN", "FACULTY_ADMIN"}, []string{"CLUB_ADMIN", "CORE_MEMBER", "FACULTY_MENTOR"}, "Insufficient club role for oversight")
 }
 
-// CanManageClubMembers allows PLATFORM_ADMIN globally (excluding FACULTY_ADMIN), or allowedRoles (default CLUB_ADMIN) for the club.
+// CanManageClubMembers allows PLATFORM_ADMIN or FACULTY_ADMIN globally, or allowedRoles (default CLUB_ADMIN) for the club.
 func (a *Authorizer) CanManageClubMembers(getClubID IDExtractor, allowedRoles ...string) func(http.Handler) http.Handler {
 	if len(allowedRoles) == 0 {
 		allowedRoles = []string{"CLUB_ADMIN"}
 	}
-	return a.clubGuard(getClubID, []string{"PLATFORM_ADMIN"}, allowedRoles, "Insufficient club role")
+	return a.clubGuard(getClubID, []string{"PLATFORM_ADMIN", "FACULTY_ADMIN"}, allowedRoles, "Insufficient club role")
 }
 
 // CanManageEvent allows PLATFORM_ADMIN, FACULTY_ADMIN globally, or allowedRoles (default CLUB_ADMIN, CORE_MEMBER) in the event's primary club.

@@ -49,6 +49,12 @@ type SubscriberHub interface {
 	Unsubscribe(sub *realtime.Subscriber)
 }
 
+// UserSubscriberHub extends SubscriberHub with per-user connection cap enforcement.
+type UserSubscriberHub interface {
+	SubscriberHub
+	SubscribeForUser(ctx context.Context, channel string, userID uuid.UUID) (*realtime.Subscriber, error)
+}
+
 // AppPoolStore adapts *database.AppPool using transaction-scoped RLS (WithUserContext).
 type AppPoolStore struct {
 	pool *database.AppPool
@@ -146,6 +152,8 @@ func (s *AppPoolStore) ListMissedNotificationsForSSE(ctx context.Context, userID
 	return out, err
 }
 
+const defaultWriteTimeout = 10 * time.Second
+
 // Handler serves /v1/events/{id}/live, /v1/notifications/live, and /v1/sse/ticket.
 type Handler struct {
 	hub                  SubscriberHub
@@ -154,6 +162,7 @@ type Handler struct {
 	signer               *TicketSigner
 	heartbeatInterval    time.Duration
 	revalidationInterval time.Duration
+	writeTimeout         time.Duration
 	logger               *slog.Logger
 	metrics              *observability.Metrics
 }
@@ -162,6 +171,7 @@ type Handler struct {
 type Config struct {
 	HeartbeatInterval    time.Duration
 	RevalidationInterval time.Duration
+	WriteTimeout         time.Duration
 	TicketSigner         *TicketSigner
 }
 
@@ -182,6 +192,10 @@ func NewHandler(
 	if reval <= 0 {
 		reval = 60 * time.Second
 	}
+	wt := cfg.WriteTimeout
+	if wt <= 0 {
+		wt = defaultWriteTimeout
+	}
 	return &Handler{
 		hub:                  hub,
 		store:                store,
@@ -189,6 +203,7 @@ func NewHandler(
 		signer:               cfg.TicketSigner,
 		heartbeatInterval:    hb,
 		revalidationInterval: reval,
+		writeTimeout:         wt,
 		logger:               logger,
 		metrics:              metrics,
 	}
@@ -245,7 +260,7 @@ func (h *Handler) EventsLive(w http.ResponseWriter, r *http.Request) {
 	}
 
 	channel := realtime.BuildEventChannel(eventID)
-	sub, err := h.hub.Subscribe(r.Context(), channel)
+	sub, err := h.subscribe(r.Context(), channel, userID)
 	if err != nil {
 		h.writeSubscribeError(w, realtime.StreamTypeEventLive, err)
 		return
@@ -317,7 +332,7 @@ func (h *Handler) NotificationsLive(w http.ResponseWriter, r *http.Request) {
 	}
 
 	channel := realtime.BuildUserNotificationChannel(userID)
-	sub, err := h.hub.Subscribe(r.Context(), channel)
+	sub, err := h.subscribe(r.Context(), channel, userID)
 	if err != nil {
 		h.writeSubscribeError(w, realtime.StreamTypeNotificationsLive, err)
 		return
@@ -388,6 +403,13 @@ func (h *Handler) resyncRequiredFrame(reason string) []realtime.Event {
 	return []realtime.Event{{RawJSON: payload}}
 }
 
+func (h *Handler) subscribe(ctx context.Context, channel string, userID uuid.UUID) (*realtime.Subscriber, error) {
+	if uh, ok := h.hub.(UserSubscriberHub); ok {
+		return uh.SubscribeForUser(ctx, channel, userID)
+	}
+	return h.hub.Subscribe(ctx, channel)
+}
+
 func (h *Handler) writeSubscribeError(w http.ResponseWriter, streamType string, err error) {
 	if h.metrics != nil {
 		h.metrics.SSEConnectionsTotal.WithLabelValues(streamType, "rejected").Inc()
@@ -395,6 +417,8 @@ func (h *Handler) writeSubscribeError(w http.ResponseWriter, streamType string, 
 	switch {
 	case errors.Is(err, realtime.ErrShuttingDown), errors.Is(err, realtime.ErrListenerUnavailable):
 		writeProblem(w, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "Real-time stream temporarily unavailable")
+	case errors.Is(err, realtime.ErrTooManyUserConnections):
+		writeProblem(w, http.StatusTooManyRequests, "TOO_MANY_USER_CONNECTIONS", "Too many concurrent real-time connections for user")
 	case errors.Is(err, realtime.ErrTooManyConnections):
 		writeProblem(w, http.StatusServiceUnavailable, "TOO_MANY_CONNECTIONS", "Too many concurrent real-time connections")
 	default:
@@ -476,6 +500,10 @@ func (h *Handler) serveStream(
 }
 
 func (h *Handler) writeFrame(w http.ResponseWriter, rc *http.ResponseController, streamType, id string, rawJSON []byte) error {
+	if h.writeTimeout > 0 {
+		_ = rc.SetWriteDeadline(time.Now().Add(h.writeTimeout))
+		defer func() { _ = rc.SetWriteDeadline(time.Time{}) }()
+	}
 	if id != "" {
 		if _, err := fmt.Fprintf(w, "id: %s\n", id); err != nil {
 			h.recordWriteError(streamType)

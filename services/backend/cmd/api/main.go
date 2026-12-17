@@ -85,6 +85,9 @@ func run(logger *slog.Logger) error {
 	logger.InfoContext(ctx, "configuration validated", slog.Any("config", cfg))
 
 	dbCfg := database.DefaultConfig(cfg.DatabaseURL, cfg.DirectDatabaseURL)
+	if cfg.DBMaxConns > 0 {
+		dbCfg.MaxConns = cfg.DBMaxConns
+	}
 	if rawMode := os.Getenv("DB_QUERY_EXEC_MODE"); rawMode != "" {
 		mode, parseErr := database.ParseQueryExecMode(rawMode)
 		if parseErr != nil {
@@ -120,7 +123,24 @@ func run(logger *slog.Logger) error {
 	}()
 
 	metrics := observability.NewMetrics()
+	metrics.RegisterPoolStats(func() observability.PoolStatSnapshot {
+		st := appPool.Stat()
+		if st == nil {
+			return observability.PoolStatSnapshot{}
+		}
+		return observability.PoolStatSnapshot{
+			TotalConns:           st.TotalConns(),
+			AcquiredConns:        st.AcquiredConns(),
+			IdleConns:            st.IdleConns(),
+			MaxConns:             st.MaxConns(),
+			AcquireCount:         st.AcquireCount(),
+			AcquireDurationSec:   st.AcquireDuration().Seconds(),
+			EmptyAcquireCount:    st.EmptyAcquireCount(),
+			CanceledAcquireCount: st.CanceledAcquireCount(),
+		}
+	})
 	sseHub := realtime.NewHub(nil, cfg.SSEMaxPendingEvents, cfg.SSEMaxConnections, metrics)
+	sseHub.SetMaxConnectionsPerUser(cfg.SSEMaxConnectionsPerUser)
 	pgListener := realtime.NewPGListener(cfg.DirectDatabaseURL, sseHub, cfg.SSEReconnectMaxBackoff, logger, metrics)
 	sseHub.SetListener(pgListener)
 	bgWG.Add(1)
@@ -172,10 +192,16 @@ func run(logger *slog.Logger) error {
 
 	health := database.NewHealthChecker(appPool, nil)
 	deps := server.RouterDeps{
-		Config:      cfg,
-		Logger:      logger,
-		Metrics:     metrics,
-		Health:      health,
+		Config:  cfg,
+		Logger:  logger,
+		Metrics: metrics,
+		Health:  health,
+		RealtimeHealth: func() error {
+			if !pgListener.IsHealthy() {
+				return realtime.ErrListenerUnavailable
+			}
+			return nil
+		},
 		RateLimiter: rateLimiter,
 		Pool:        appPool,
 		AuthService: authSvc,

@@ -48,14 +48,15 @@ type ReadinessChecker interface {
 
 // RouterDeps bundles explicit dependencies for the API HTTP router.
 type RouterDeps struct {
-	Config      config.Config
-	Logger      *slog.Logger
-	Metrics     *observability.Metrics
-	Health      ReadinessChecker
-	RateLimiter middleware.RateLimiter
-	Pool        *database.AppPool
-	AuthService *auth.Service
-	SSEHub      *realtime.Hub
+	Config         config.Config
+	Logger         *slog.Logger
+	Metrics        *observability.Metrics
+	Health         ReadinessChecker
+	RealtimeHealth func() error
+	RateLimiter    middleware.RateLimiter
+	Pool           *database.AppPool
+	AuthService    *auth.Service
+	SSEHub         *realtime.Hub
 }
 
 // ValidateRouterDeps enforces production safety invariants before serving traffic.
@@ -97,7 +98,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 	})
 
 	r.Get("/health", handleHealth(deps.Health))
-	r.Get("/ready", handleReady(deps.Health))
+	r.Get("/ready", handleReady(deps.Health, deps.RealtimeHealth))
 	r.Get("/metrics", handleMetrics(deps.Config, deps.Metrics))
 
 	if deps.AuthService != nil {
@@ -153,12 +154,13 @@ func NewRouter(deps RouterDeps) http.Handler {
 						deps.Logger,
 						deps.Metrics,
 					)
+					ticketConsumer := sse.NewPoolTicketConsumer(deps.Pool)
 					v1.With(authn).Post("/sse/ticket", sseHandler.IssueTicket)
-					v1.Method(http.MethodGet, "/notifications/live", sse.AuthenticateSSEOrTicket(deps.AuthService, ticketSigner, http.HandlerFunc(sseHandler.NotificationsLive)))
-					v1.Method(http.MethodGet, "/events/{id}/live", sse.AuthenticateSSEOrTicket(deps.AuthService, ticketSigner, http.HandlerFunc(sseHandler.EventsLive)))
+					v1.Method(http.MethodGet, "/notifications/live", sse.AuthenticateSSEOrTicket(deps.AuthService, ticketSigner, http.HandlerFunc(sseHandler.NotificationsLive), ticketConsumer))
+					v1.Method(http.MethodGet, "/events/{id}/live", sse.AuthenticateSSEOrTicket(deps.AuthService, ticketSigner, http.HandlerFunc(sseHandler.EventsLive), ticketConsumer))
 				}
 				v1.With(authn).Get("/dashboard/summary", dashboard.NewHandler(deps.Pool).Summary)
-				v1.Mount("/students", students.NewHandler(deps.Pool).Routes(authn))
+				v1.Mount("/students", students.NewHandler(deps.Pool).Routes(authn, optAuthn))
 				v1.Mount("/projects", projHandler.Routes(authn, optAuthn))
 
 				v1.Route("/events", func(er chi.Router) {
@@ -207,7 +209,7 @@ func handleHealth(health ReadinessChecker) http.HandlerFunc {
 	}
 }
 
-func handleReady(health ReadinessChecker) http.HandlerFunc {
+func handleReady(health ReadinessChecker, realtimeHealth func() error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if health == nil {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]string{
@@ -222,6 +224,15 @@ func handleReady(health ReadinessChecker) http.HandlerFunc {
 				"message": "Database connection failed",
 			})
 			return
+		}
+		if realtimeHealth != nil {
+			if err := realtimeHealth(); err != nil {
+				writeJSON(w, http.StatusServiceUnavailable, map[string]string{
+					"status":  "error",
+					"message": "Realtime listener unavailable",
+				})
+				return
+			}
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
 	}

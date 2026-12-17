@@ -18,6 +18,10 @@ func SecurityHeaders(next http.Handler) http.Handler {
 		h.Set("X-DNS-Prefetch-Control", "off")
 		h.Set("X-Download-Options", "noopen")
 		h.Set("X-Permitted-Cross-Domain-Policies", "none")
+		h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+		if r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+			h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
 		next.ServeHTTP(w, r)
 	})
 }

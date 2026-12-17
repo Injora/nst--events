@@ -191,6 +191,15 @@ func mapPgError(pgErr *pgconn.PgError, orig error) *DomainError {
 			Detail:     "Referenced resource does not exist or cannot be removed",
 			Err:        orig,
 		}
+	case "22P02":
+		return &DomainError{
+			HTTPStatus: http.StatusBadRequest,
+			Type:       errTypeBadRequest,
+			Title:      "Bad Request",
+			Code:       "INVALID_INPUT",
+			Detail:     "Invalid input value or enum syntax",
+			Err:        orig,
+		}
 	case "23514":
 		return &DomainError{
 			HTTPStatus: http.StatusBadRequest,

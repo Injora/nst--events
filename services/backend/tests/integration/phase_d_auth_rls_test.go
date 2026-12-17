@@ -145,8 +145,10 @@ func TestPhaseDOAuthOIDCRefreshAndSecurityVersion(t *testing.T) {
 		AuthService: authSvc,
 	})
 
-	// 1. OAuth state & one-time nonce replay check
-	req := httptest.NewRequest(http.MethodGet, "/auth/google?platform=mobile", nil)
+	// 1. OAuth state, PKCE & one-time nonce replay check
+	const pkceVerifier = "phase-d-pkce-verifier-secret-at-least-43-characters-long-12345"
+	pkceChallenge := auth.ComputePKCES256Challenge(pkceVerifier)
+	req := httptest.NewRequest(http.MethodGet, "/auth/google?platform=mobile&code_challenge_method=S256&code_challenge="+url.QueryEscape(pkceChallenge), nil)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)
 	if rec.Code != http.StatusFound {
@@ -189,7 +191,7 @@ func TestPhaseDOAuthOIDCRefreshAndSecurityVersion(t *testing.T) {
 	mobileCode := strings.TrimPrefix(loc, "nst-events://(auth)/callback?code=")
 
 	// 2. Mobile single-use code exchange succeeds once, fails on replay
-	req = httptest.NewRequest(http.MethodPost, "/auth/mobile/exchange", strings.NewReader(`{"code":"`+mobileCode+`"}`))
+	req = httptest.NewRequest(http.MethodPost, "/auth/mobile/exchange", strings.NewReader(`{"code":"`+mobileCode+`","code_verifier":"`+pkceVerifier+`"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-App-Version", "1.0.0")
 	rec = httptest.NewRecorder()
@@ -208,7 +210,7 @@ func TestPhaseDOAuthOIDCRefreshAndSecurityVersion(t *testing.T) {
 		t.Fatalf("expected non-empty tokens in exchange response: %+v", exResp)
 	}
 
-	req = httptest.NewRequest(http.MethodPost, "/auth/mobile/exchange", strings.NewReader(`{"code":"`+mobileCode+`"}`))
+	req = httptest.NewRequest(http.MethodPost, "/auth/mobile/exchange", strings.NewReader(`{"code":"`+mobileCode+`","code_verifier":"`+pkceVerifier+`"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-App-Version", "1.0.0")
 	rec = httptest.NewRecorder()
@@ -468,10 +470,10 @@ func TestPhaseDDEC07AuthorizationMatrixAndTeamCompat(t *testing.T) {
 		{"club_member", http.MethodGet, "/clubs/" + clubA.String() + "/oversight", http.StatusForbidden},
 		{"club_member", http.MethodPatch, "/events/" + eventA.String() + "/edit", http.StatusForbidden},
 
-		// FACULTY_ADMIN vs PLATFORM_ADMIN boundaries
+		// FACULTY_ADMIN vs PLATFORM_ADMIN boundaries (Phase S H2: FACULTY_ADMIN reaches club member route for FACULTY_MENTOR/CLUB_ADMIN; handler & RLS block MEMBER/CORE)
 		{"global_faculty_admin", http.MethodGet, "/admin/faculty", http.StatusOK},
 		{"global_faculty_admin", http.MethodGet, "/admin/platform", http.StatusForbidden},
-		{"global_faculty_admin", http.MethodPost, "/clubs/" + clubA.String() + "/members", http.StatusForbidden},
+		{"global_faculty_admin", http.MethodPost, "/clubs/" + clubA.String() + "/members", http.StatusOK},
 		{"global_faculty_admin", http.MethodPost, "/events/" + eventA.String() + "/approve", http.StatusOK},
 		{"global_platform_admin", http.MethodGet, "/admin/platform", http.StatusOK},
 		{"global_platform_admin", http.MethodPost, "/clubs/" + clubA.String() + "/members", http.StatusOK},

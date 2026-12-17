@@ -86,6 +86,8 @@ func TestPhaseJ_SixReplicaTopologyAndDEC05RateLimiter(t *testing.T) {
 			"GOOGLE_CLIENT_SECRET=phase-j-secret",
 			fmt.Sprintf("GOOGLE_CALLBACK_URL=http://127.0.0.1:%d/auth/google/callback", port),
 			"WEB_APP_URL=http://127.0.0.1:3000",
+			"ALLOWED_ORIGINS=https://events.nstsdc.org",
+			"DB_MAX_CONNS=5",
 			"AUTH_EVENTS_IP_PEPPER=phase-j-pepper",
 		)
 		if err := cmd.Start(); err != nil {

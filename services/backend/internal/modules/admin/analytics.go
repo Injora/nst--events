@@ -103,15 +103,31 @@ func (h *Handler) analyticsOverview(w http.ResponseWriter, r *http.Request) {
 		}
 		var totalEvents, totalRegs, totalAtt, activeClubs int64
 		if sc.Scope == "GLOBAL" {
-			_ = tx.QueryRow(ctx, `SELECT COUNT(*) FROM events WHERE deleted_at IS NULL`).Scan(&totalEvents)
-			_ = tx.QueryRow(ctx, `SELECT COUNT(*) FROM event_registrations WHERE deleted_at IS NULL`).Scan(&totalRegs)
-			_ = tx.QueryRow(ctx, `SELECT COUNT(*) FROM attendance_records WHERE status = 'PRESENT'`).Scan(&totalAtt)
-			_ = tx.QueryRow(ctx, `SELECT COUNT(*) FROM clubs WHERE status = 'ACTIVE' AND deleted_at IS NULL`).Scan(&activeClubs)
+			if qErr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM events WHERE deleted_at IS NULL`).Scan(&totalEvents); qErr != nil {
+				return qErr
+			}
+			if qErr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM event_registrations WHERE deleted_at IS NULL`).Scan(&totalRegs); qErr != nil {
+				return qErr
+			}
+			if qErr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM attendance_records WHERE status = 'PRESENT'`).Scan(&totalAtt); qErr != nil {
+				return qErr
+			}
+			if qErr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM clubs WHERE status = 'ACTIVE' AND deleted_at IS NULL`).Scan(&activeClubs); qErr != nil {
+				return qErr
+			}
 		} else {
-			_ = tx.QueryRow(ctx, `SELECT COUNT(DISTINCT e.id) FROM events e JOIN event_clubs ec ON ec.event_id = e.id WHERE e.deleted_at IS NULL AND ec.club_id = ANY($1::uuid[])`, sc.ClubIDs).Scan(&totalEvents)
-			_ = tx.QueryRow(ctx, `SELECT COUNT(DISTINCT er.id) FROM event_registrations er JOIN event_clubs ec ON ec.event_id = er.event_id WHERE er.deleted_at IS NULL AND ec.club_id = ANY($1::uuid[])`, sc.ClubIDs).Scan(&totalRegs)
-			_ = tx.QueryRow(ctx, `SELECT COUNT(DISTINCT ar.id) FROM attendance_records ar JOIN attendance_sessions s ON s.id = ar.session_id JOIN event_clubs ec ON ec.event_id = s.event_id WHERE ar.status = 'PRESENT' AND ec.club_id = ANY($1::uuid[])`, sc.ClubIDs).Scan(&totalAtt)
-			_ = tx.QueryRow(ctx, `SELECT COUNT(*) FROM clubs WHERE id = ANY($1::uuid[]) AND status = 'ACTIVE' AND deleted_at IS NULL`, sc.ClubIDs).Scan(&activeClubs)
+			if qErr := tx.QueryRow(ctx, `SELECT COUNT(DISTINCT e.id) FROM events e JOIN event_clubs ec ON ec.event_id = e.id WHERE e.deleted_at IS NULL AND ec.club_id = ANY($1::uuid[])`, sc.ClubIDs).Scan(&totalEvents); qErr != nil {
+				return qErr
+			}
+			if qErr := tx.QueryRow(ctx, `SELECT COUNT(DISTINCT er.id) FROM event_registrations er JOIN event_clubs ec ON ec.event_id = er.event_id WHERE er.deleted_at IS NULL AND ec.club_id = ANY($1::uuid[])`, sc.ClubIDs).Scan(&totalRegs); qErr != nil {
+				return qErr
+			}
+			if qErr := tx.QueryRow(ctx, `SELECT COUNT(DISTINCT ar.id) FROM attendance_records ar JOIN attendance_sessions s ON s.id = ar.session_id JOIN event_clubs ec ON ec.event_id = s.event_id WHERE ar.status = 'PRESENT' AND ec.club_id = ANY($1::uuid[])`, sc.ClubIDs).Scan(&totalAtt); qErr != nil {
+				return qErr
+			}
+			if qErr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM clubs WHERE id = ANY($1::uuid[]) AND status = 'ACTIVE' AND deleted_at IS NULL`, sc.ClubIDs).Scan(&activeClubs); qErr != nil {
+				return qErr
+			}
 		}
 		rate := int64(0)
 		if totalRegs > 0 {
@@ -177,44 +193,66 @@ func (h *Handler) runScopedAnalyticsCount(w http.ResponseWriter, r *http.Request
 			start, _ := time.Parse(time.RFC3339, r.URL.Query().Get("start"))
 			end, _ := time.Parse(time.RFC3339, r.URL.Query().Get("end"))
 			if sc.Scope == "GLOBAL" {
-				_ = tx.QueryRow(ctx, `SELECT COUNT(*) FROM attendance_records WHERE status = 'PRESENT' AND marked_at BETWEEN $1 AND $2`, start, end).Scan(&count)
+				if qErr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM attendance_records WHERE status = 'PRESENT' AND marked_at BETWEEN $1 AND $2`, start, end).Scan(&count); qErr != nil {
+					return qErr
+				}
 			} else {
-				_ = tx.QueryRow(ctx, `SELECT COUNT(*) FROM attendance_records ar JOIN attendance_sessions s ON s.id = ar.session_id JOIN event_clubs ec ON ec.event_id = s.event_id WHERE ar.status = 'PRESENT' AND ar.marked_at BETWEEN $1 AND $2 AND ec.club_id = ANY($3::uuid[])`, start, end, sc.ClubIDs).Scan(&count)
+				if qErr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM attendance_records ar JOIN attendance_sessions s ON s.id = ar.session_id JOIN event_clubs ec ON ec.event_id = s.event_id WHERE ar.status = 'PRESENT' AND ar.marked_at BETWEEN $1 AND $2 AND ec.club_id = ANY($3::uuid[])`, start, end, sc.ClubIDs).Scan(&count); qErr != nil {
+					return qErr
+				}
 			}
 			payload = map[string]any{"total": count, "series": []any{}}
 		case "events":
 			if sc.Scope == "GLOBAL" {
-				_ = tx.QueryRow(ctx, `SELECT COUNT(*) FROM events WHERE deleted_at IS NULL`).Scan(&count)
+				if qErr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM events WHERE deleted_at IS NULL`).Scan(&count); qErr != nil {
+					return qErr
+				}
 			} else {
-				_ = tx.QueryRow(ctx, `SELECT COUNT(DISTINCT e.id) FROM events e JOIN event_clubs ec ON ec.event_id = e.id WHERE e.deleted_at IS NULL AND ec.club_id = ANY($1::uuid[])`, sc.ClubIDs).Scan(&count)
+				if qErr := tx.QueryRow(ctx, `SELECT COUNT(DISTINCT e.id) FROM events e JOIN event_clubs ec ON ec.event_id = e.id WHERE e.deleted_at IS NULL AND ec.club_id = ANY($1::uuid[])`, sc.ClubIDs).Scan(&count); qErr != nil {
+					return qErr
+				}
 			}
 			payload = map[string]any{"total": count}
 		case "registrations":
 			if sc.Scope == "GLOBAL" {
-				_ = tx.QueryRow(ctx, `SELECT COUNT(*) FROM event_registrations WHERE deleted_at IS NULL`).Scan(&count)
+				if qErr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM event_registrations WHERE deleted_at IS NULL`).Scan(&count); qErr != nil {
+					return qErr
+				}
 			} else {
-				_ = tx.QueryRow(ctx, `SELECT COUNT(DISTINCT er.id) FROM event_registrations er JOIN event_clubs ec ON ec.event_id = er.event_id WHERE er.deleted_at IS NULL AND ec.club_id = ANY($1::uuid[])`, sc.ClubIDs).Scan(&count)
+				if qErr := tx.QueryRow(ctx, `SELECT COUNT(DISTINCT er.id) FROM event_registrations er JOIN event_clubs ec ON ec.event_id = er.event_id WHERE er.deleted_at IS NULL AND ec.club_id = ANY($1::uuid[])`, sc.ClubIDs).Scan(&count); qErr != nil {
+					return qErr
+				}
 			}
 			payload = map[string]any{"total": count}
 		case "clubs":
 			if sc.Scope == "GLOBAL" {
-				_ = tx.QueryRow(ctx, `SELECT COUNT(*) FROM clubs WHERE deleted_at IS NULL`).Scan(&count)
+				if qErr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM clubs WHERE deleted_at IS NULL`).Scan(&count); qErr != nil {
+					return qErr
+				}
 			} else {
-				_ = tx.QueryRow(ctx, `SELECT COUNT(*) FROM clubs WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL`, sc.ClubIDs).Scan(&count)
+				if qErr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM clubs WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL`, sc.ClubIDs).Scan(&count); qErr != nil {
+					return qErr
+				}
 			}
 			payload = map[string]any{"total": count}
 		case "disputes":
 			if sc.Scope == "GLOBAL" {
-				_ = tx.QueryRow(ctx, `SELECT COUNT(*) FROM attendance_disputes`).Scan(&count)
+				if qErr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM attendance_disputes`).Scan(&count); qErr != nil {
+					return qErr
+				}
 			} else {
-				_ = tx.QueryRow(ctx, `SELECT COUNT(DISTINCT ad.id) FROM attendance_disputes ad JOIN attendance_sessions s ON s.id = ad.session_id JOIN event_clubs ec ON ec.event_id = s.event_id WHERE ec.club_id = ANY($1::uuid[])`, sc.ClubIDs).Scan(&count)
+				if qErr := tx.QueryRow(ctx, `SELECT COUNT(DISTINCT ad.id) FROM attendance_disputes ad JOIN attendance_sessions s ON s.id = ad.session_id JOIN event_clubs ec ON ec.event_id = s.event_id WHERE ec.club_id = ANY($1::uuid[])`, sc.ClubIDs).Scan(&count); qErr != nil {
+					return qErr
+				}
 			}
 			payload = map[string]any{"total": count}
 		case "users":
 			if sc.Scope != "GLOBAL" {
 				return httputil.Forbidden("User analytics require global admin role")
 			}
-			_ = tx.QueryRow(ctx, `SELECT COUNT(*) FROM users WHERE deleted_at IS NULL`).Scan(&count)
+			if qErr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM users WHERE deleted_at IS NULL`).Scan(&count); qErr != nil {
+				return qErr
+			}
 			payload = map[string]any{"total": count}
 		}
 		return nil

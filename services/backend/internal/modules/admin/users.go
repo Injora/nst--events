@@ -509,12 +509,27 @@ func (h *Handler) deleteStudent(w http.ResponseWriter, r *http.Request) {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
-		tag, dErr := tx.Exec(ctx, `DELETE FROM authorized_students WHERE id = $1`, sid)
+		var deletedEmail string
+		dErr := tx.QueryRow(ctx, `DELETE FROM authorized_students WHERE id = $1 RETURNING normalized_email`, sid).Scan(&deletedEmail)
+		if errors.Is(dErr, pgx.ErrNoRows) {
+			return httputil.NotFound("Authorized student not found")
+		}
 		if dErr != nil {
 			return dErr
 		}
-		if tag.RowsAffected() == 0 {
-			return httputil.NotFound("Authorized student not found")
+		// L3: Invalidate active sessions and increment security_version for the removed student.
+		var removedUID uuid.UUID
+		if uErr := tx.QueryRow(ctx, `
+			UPDATE users
+			SET security_version = security_version + 1, updated_at = now()
+			WHERE LOWER(email) = $1 AND deleted_at IS NULL
+			RETURNING id
+		`, strings.ToLower(strings.TrimSpace(deletedEmail))).Scan(&removedUID); uErr == nil {
+			if _, rErr := tx.Exec(ctx, `UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, removedUID); rErr != nil {
+				return rErr
+			}
+		} else if !errors.Is(uErr, pgx.ErrNoRows) {
+			return uErr
 		}
 		return nil
 	})

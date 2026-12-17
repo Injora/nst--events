@@ -1557,4 +1557,14 @@ model AuthEvent {
   @@map("auth_events")
 }
 
+model ConsumedSseTicket {
+  jti        String   @id @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(6)
+  consumedAt DateTime @default(now()) @map("consumed_at") @db.Timestamptz(6)
+
+  @@index([expiresAt])
+  @@map("consumed_sse_tickets")
+}
+
 

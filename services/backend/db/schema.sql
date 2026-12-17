@@ -4726,6 +4726,17 @@ CREATE TABLE public.clubs (
 ALTER TABLE ONLY public.clubs FORCE ROW LEVEL SECURITY;
 
 --
+-- Name: consumed_sse_tickets; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.consumed_sse_tickets (
+    jti uuid NOT NULL,
+    user_id uuid NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    consumed_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+--
 -- Name: event_audience_batches; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -5562,6 +5573,13 @@ ALTER TABLE ONLY public.clubs
     ADD CONSTRAINT clubs_pkey PRIMARY KEY (id);
 
 --
+-- Name: consumed_sse_tickets consumed_sse_tickets_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.consumed_sse_tickets
+    ADD CONSTRAINT consumed_sse_tickets_pkey PRIMARY KEY (jti);
+
+--
 -- Name: event_audience_batches event_audience_batches_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -6028,6 +6046,12 @@ CREATE INDEX award_recipients_team_id_idx ON public.award_recipients USING btree
 CREATE INDEX award_recipients_user_id_idx ON public.award_recipients USING btree (user_id);
 
 --
+-- Name: club_memberships_club_id_user_id_active_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX club_memberships_club_id_user_id_active_key ON public.club_memberships USING btree (club_id, user_id) WHERE (deleted_at IS NULL);
+
+--
 -- Name: club_memberships_club_id_user_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6050,6 +6074,12 @@ CREATE INDEX clubs_name_idx ON public.clubs USING btree (name);
 --
 
 CREATE UNIQUE INDEX clubs_name_key ON public.clubs USING btree (name);
+
+--
+-- Name: consumed_sse_tickets_expires_at_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX consumed_sse_tickets_expires_at_idx ON public.consumed_sse_tickets USING btree (expires_at);
 
 --
 -- Name: event_audience_batches_event_id_batch_id_key; Type: INDEX; Schema: public; Owner: -
@@ -6310,6 +6340,12 @@ CREATE INDEX project_moderation_actions_project_id_idx ON public.project_moderat
 CREATE INDEX project_reports_project_id_idx ON public.project_reports USING btree (project_id);
 
 --
+-- Name: project_reports_project_id_reporter_id_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX project_reports_project_id_reporter_id_key ON public.project_reports USING btree (project_id, reporter_id) WHERE (reporter_id IS NOT NULL);
+
+--
 -- Name: project_reports_status_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -6434,6 +6470,12 @@ CREATE INDEX result_notification_outbox_status_attempt_idx ON public.result_noti
 --
 
 CREATE INDEX result_reports_result_set_id_status_idx ON public.result_reports USING btree (result_set_id, status);
+
+--
+-- Name: result_reports_set_rev_reporter_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX result_reports_set_rev_reporter_key ON public.result_reports USING btree (result_set_id, revision_id, reporter_id) WHERE (reporter_id IS NOT NULL);
 
 --
 -- Name: student_achievements_event_id_is_active_idx; Type: INDEX; Schema: public; Owner: -
@@ -8073,15 +8115,17 @@ CREATE POLICY "Allow global admins to UPDATE users" ON public.users FOR UPDATE U
 
 CREATE POLICY "Allow members DELETE for Admins" ON public.club_memberships FOR DELETE USING (((EXISTS ( SELECT 1
    FROM public.users u
-  WHERE ((u.id = public.current_user_id()) AND (u.global_role = 'PLATFORM_ADMIN'::public."GlobalRole")))) OR public.has_club_role(club_id, public.current_user_id(), ARRAY['CLUB_ADMIN'::text])));
+  WHERE ((u.id = public.current_user_id()) AND (u.deleted_at IS NULL) AND (u.global_role = ANY (ARRAY['PLATFORM_ADMIN'::public."GlobalRole", 'FACULTY_ADMIN'::public."GlobalRole"]))))) OR (public.has_club_role(club_id, public.current_user_id(), ARRAY['CLUB_ADMIN'::text]) AND (role <> ALL (ARRAY['FACULTY_MENTOR'::public."ClubRole", 'CLUB_ADMIN'::public."ClubRole"])))));
 
 --
 -- Name: club_memberships Allow members INSERT for Admins; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY "Allow members INSERT for Admins" ON public.club_memberships FOR INSERT WITH CHECK (((EXISTS ( SELECT 1
+CREATE POLICY "Allow members INSERT for Admins" ON public.club_memberships FOR INSERT WITH CHECK ((((EXISTS ( SELECT 1
    FROM public.users u
-  WHERE ((u.id = public.current_user_id()) AND (u.global_role = 'PLATFORM_ADMIN'::public."GlobalRole")))) OR public.has_club_role(club_id, public.current_user_id(), ARRAY['CLUB_ADMIN'::text])));
+  WHERE ((u.id = public.current_user_id()) AND (u.deleted_at IS NULL) AND (u.global_role = ANY (ARRAY['PLATFORM_ADMIN'::public."GlobalRole", 'FACULTY_ADMIN'::public."GlobalRole"]))))) OR (public.has_club_role(club_id, public.current_user_id(), ARRAY['CLUB_ADMIN'::text]) AND (role <> ALL (ARRAY['FACULTY_MENTOR'::public."ClubRole", 'CLUB_ADMIN'::public."ClubRole"])))) AND ((role <> 'FACULTY_MENTOR'::public."ClubRole") OR (EXISTS ( SELECT 1
+   FROM public.users tu
+  WHERE ((tu.id = club_memberships.user_id) AND (tu.deleted_at IS NULL) AND (tu.global_role = ANY (ARRAY['FACULTY_MENTOR'::public."GlobalRole", 'FACULTY_ADMIN'::public."GlobalRole", 'PLATFORM_ADMIN'::public."GlobalRole"]))))))));
 
 --
 -- Name: club_memberships Allow members UPDATE for Admins; Type: POLICY; Schema: public; Owner: -
@@ -8089,9 +8133,11 @@ CREATE POLICY "Allow members INSERT for Admins" ON public.club_memberships FOR I
 
 CREATE POLICY "Allow members UPDATE for Admins" ON public.club_memberships FOR UPDATE USING (((EXISTS ( SELECT 1
    FROM public.users u
-  WHERE ((u.id = public.current_user_id()) AND (u.global_role = 'PLATFORM_ADMIN'::public."GlobalRole")))) OR public.has_club_role(club_id, public.current_user_id(), ARRAY['CLUB_ADMIN'::text]))) WITH CHECK (((EXISTS ( SELECT 1
+  WHERE ((u.id = public.current_user_id()) AND (u.deleted_at IS NULL) AND (u.global_role = ANY (ARRAY['PLATFORM_ADMIN'::public."GlobalRole", 'FACULTY_ADMIN'::public."GlobalRole"]))))) OR (public.has_club_role(club_id, public.current_user_id(), ARRAY['CLUB_ADMIN'::text]) AND (role <> ALL (ARRAY['FACULTY_MENTOR'::public."ClubRole", 'CLUB_ADMIN'::public."ClubRole"]))))) WITH CHECK ((((EXISTS ( SELECT 1
    FROM public.users u
-  WHERE ((u.id = public.current_user_id()) AND (u.global_role = 'PLATFORM_ADMIN'::public."GlobalRole")))) OR public.has_club_role(club_id, public.current_user_id(), ARRAY['CLUB_ADMIN'::text])));
+  WHERE ((u.id = public.current_user_id()) AND (u.deleted_at IS NULL) AND (u.global_role = ANY (ARRAY['PLATFORM_ADMIN'::public."GlobalRole", 'FACULTY_ADMIN'::public."GlobalRole"]))))) OR (public.has_club_role(club_id, public.current_user_id(), ARRAY['CLUB_ADMIN'::text]) AND (role <> ALL (ARRAY['FACULTY_MENTOR'::public."ClubRole", 'CLUB_ADMIN'::public."ClubRole"])))) AND ((role <> 'FACULTY_MENTOR'::public."ClubRole") OR (EXISTS ( SELECT 1
+   FROM public.users tu
+  WHERE ((tu.id = club_memberships.user_id) AND (tu.deleted_at IS NULL) AND (tu.global_role = ANY (ARRAY['FACULTY_MENTOR'::public."GlobalRole", 'FACULTY_ADMIN'::public."GlobalRole", 'PLATFORM_ADMIN'::public."GlobalRole"]))))))));
 
 --
 -- Name: club_memberships Allow members and admins to SELECT club_memberships; Type: POLICY; Schema: public; Owner: -

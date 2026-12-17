@@ -631,7 +631,7 @@ func (h *Handler) queryQueueJobs(w http.ResponseWriter, r *http.Request, statusF
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
-		q := `SELECT id, status::text, priority, attempts, last_error, next_run_at, created_at FROM notification_jobs`
+		q := `SELECT id, status::text, priority, attempt_count, last_error, available_at, created_at FROM notification_jobs`
 		args := []any{limit}
 		if statusFilter != "" {
 			q += ` WHERE status::text = $2`
@@ -689,7 +689,7 @@ func (h *Handler) queueJobByID(w http.ResponseWriter, r *http.Request) {
 		var attempts int32
 		var lastErr pgtype.Text
 		var nextRun, createdAt time.Time
-		if qErr := tx.QueryRow(ctx, `SELECT status::text, priority, attempts, last_error, payload::text, next_run_at, created_at FROM notification_jobs WHERE id = $1`, jid).
+		if qErr := tx.QueryRow(ctx, `SELECT status::text, priority, attempt_count, last_error, payload::text, available_at, created_at FROM notification_jobs WHERE id = $1`, jid).
 			Scan(&st, &prio, &attempts, &lastErr, &payloadRaw, &nextRun, &createdAt); qErr != nil {
 			if errors.Is(qErr, pgx.ErrNoRows) {
 				return httputil.NotFound("Job not found")
@@ -736,7 +736,7 @@ func (h *Handler) requeueJob(w http.ResponseWriter, r *http.Request, deadLetterO
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
-		sqlStr := `UPDATE notification_jobs SET status = 'PENDING', attempts = 0, next_run_at = now(), updated_at = now() WHERE id = $1`
+		sqlStr := `UPDATE notification_jobs SET status = 'PENDING', attempt_count = 0, available_at = now(), updated_at = now() WHERE id = $1`
 		if deadLetterOnly {
 			sqlStr += ` AND status = 'DEAD_LETTER'`
 		}

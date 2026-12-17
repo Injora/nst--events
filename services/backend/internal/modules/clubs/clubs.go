@@ -124,20 +124,35 @@ func (h *Handler) queryClubsList(w http.ResponseWriter, r *http.Request, uid uui
 			args = append(args, "%"+searchQ+"%")
 			idx++
 		}
-		if cursorID != uuid.Nil {
-			query += " AND c.id > $" + strconv.Itoa(idx)
-			args = append(args, cursorID)
-			idx++
-		}
 		col := "c.name"
 		if sortBy == "created_at" {
 			col = "c.created_at"
 		}
 		dir := "ASC"
+		cmp := ">"
 		if order == "desc" {
 			dir = "DESC"
+			cmp = "<"
 		}
-		query += " ORDER BY " + col + " " + dir + ", c.id ASC LIMIT $" + strconv.Itoa(idx)
+		if cursorID != uuid.Nil {
+			var curName string
+			var curCreatedAt time.Time
+			if cErr := tx.QueryRow(ctx, `SELECT name, created_at FROM clubs WHERE id = $1 AND deleted_at IS NULL`, cursorID).Scan(&curName, &curCreatedAt); cErr != nil {
+				if errors.Is(cErr, pgx.ErrNoRows) {
+					return httputil.BadRequest("Invalid cursor UUID")
+				}
+				return cErr
+			}
+			if sortBy == "created_at" {
+				query += " AND (c.created_at, c.id) " + cmp + " ($" + strconv.Itoa(idx) + ", $" + strconv.Itoa(idx+1) + ")"
+				args = append(args, curCreatedAt, cursorID)
+			} else {
+				query += " AND (c.name, c.id) " + cmp + " ($" + strconv.Itoa(idx) + ", $" + strconv.Itoa(idx+1) + ")"
+				args = append(args, curName, cursorID)
+			}
+			idx += 2
+		}
+		query += " ORDER BY " + col + " " + dir + ", c.id " + dir + " LIMIT $" + strconv.Itoa(idx)
 		args = append(args, limit+1)
 
 		rows, qErr := tx.Query(ctx, query, args...)
@@ -170,8 +185,8 @@ func (h *Handler) queryClubsList(w http.ResponseWriter, r *http.Request, uid uui
 		}
 		if len(items) > limit {
 			hasMore = true
-			nextCursor = items[limit]["id"]
 			items = items[:limit]
+			nextCursor = items[limit-1]["id"]
 		}
 		return nil
 	})
@@ -350,9 +365,19 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	}
 	body.Name = strings.TrimSpace(body.Name)
 	initAdminID, pErr := uuid.Parse(strings.TrimSpace(body.InitialAdminID))
-	if body.Name == "" || pErr != nil || initAdminID == uuid.Nil {
-		httputil.HandleError(w, httputil.BadRequest("name and valid initial_admin_id are required"))
+	if body.Name == "" || len(body.Name) > 120 || pErr != nil || initAdminID == uuid.Nil {
+		httputil.HandleError(w, httputil.BadRequest("name (1-120 chars) and valid initial_admin_id are required"))
 		return
+	}
+	if body.Description != nil && len(*body.Description) > 5000 {
+		httputil.HandleError(w, httputil.BadRequest("description must not exceed 5000 characters"))
+		return
+	}
+	if body.BannerURL != nil {
+		if uErr := httputil.ValidateHTTPURL(*body.BannerURL); uErr != nil {
+			httputil.HandleError(w, uErr)
+			return
+		}
 	}
 
 	ctx := r.Context()
@@ -412,6 +437,23 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	if err := httputil.DecodeJSON(r, &body); err != nil {
 		httputil.HandleError(w, err)
 		return
+	}
+	if body.Name != nil {
+		trimmed := strings.TrimSpace(*body.Name)
+		if trimmed == "" || len(trimmed) > 120 {
+			httputil.HandleError(w, httputil.BadRequest("name must be 1 to 120 characters"))
+			return
+		}
+	}
+	if body.Description != nil && len(*body.Description) > 5000 {
+		httputil.HandleError(w, httputil.BadRequest("description must not exceed 5000 characters"))
+		return
+	}
+	if body.BannerURL != nil {
+		if uErr := httputil.ValidateHTTPURL(*body.BannerURL); uErr != nil {
+			httputil.HandleError(w, uErr)
+			return
+		}
 	}
 	ctx := r.Context()
 	var resp map[string]any
@@ -489,6 +531,48 @@ func (h *Handler) updateStatus(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func isPrivilegedClubRole(role string) bool {
+	return role == "FACULTY_MENTOR" || role == "CLUB_ADMIN"
+}
+
+func isEligibleForFacultyMentor(globalRole string) bool {
+	return globalRole == "FACULTY_MENTOR" || globalRole == "FACULTY_ADMIN" || globalRole == "PLATFORM_ADMIN"
+}
+
+// ensureClubMembershipMutationAllowed enforces DEC-07 role boundaries in Go before DB mutation:
+// - Only PLATFORM_ADMIN or FACULTY_ADMIN may grant, modify, or remove FACULTY_MENTOR or CLUB_ADMIN.
+// - Granting club FACULTY_MENTOR requires the target user to hold a global faculty/admin role.
+func ensureClubMembershipMutationAllowed(ctx context.Context, tx pgx.Tx, actorUID, targetUID uuid.UUID, existingRole, targetRole string) error {
+	var actorGlobalRole string
+	if err := tx.QueryRow(ctx, `SELECT global_role::text FROM users WHERE id = $1 AND deleted_at IS NULL`, actorUID).Scan(&actorGlobalRole); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return httputil.Forbidden("Actor not found")
+		}
+		return err
+	}
+	if actorGlobalRole == "FACULTY_ADMIN" {
+		if !isPrivilegedClubRole(existingRole) && !isPrivilegedClubRole(targetRole) {
+			return httputil.Forbidden("FACULTY_ADMIN can only manage FACULTY_MENTOR or CLUB_ADMIN roles")
+		}
+	} else if actorGlobalRole != "PLATFORM_ADMIN" && (isPrivilegedClubRole(existingRole) || isPrivilegedClubRole(targetRole)) {
+		return httputil.Forbidden("Only PLATFORM_ADMIN or FACULTY_ADMIN can manage FACULTY_MENTOR or CLUB_ADMIN roles")
+	}
+
+	if targetRole == "FACULTY_MENTOR" {
+		var targetGlobalRole string
+		if err := tx.QueryRow(ctx, `SELECT global_role::text FROM users WHERE id = $1 AND deleted_at IS NULL`, targetUID).Scan(&targetGlobalRole); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return httputil.NotFound("Target user not found")
+			}
+			return err
+		}
+		if !isEligibleForFacultyMentor(targetGlobalRole) {
+			return httputil.UnprocessableEntity("Target user must hold a global FACULTY_MENTOR, FACULTY_ADMIN, or PLATFORM_ADMIN role")
+		}
+	}
+	return nil
+}
+
 func (h *Handler) addMember(w http.ResponseWriter, r *http.Request) {
 	uid, err := httputil.RequireUserID(r)
 	if err != nil {
@@ -515,7 +599,15 @@ func (h *Handler) addMember(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	var added sqlc.AddClubMembershipRow
-	err = database.WithUserContext(ctx, h.pool, uid, func(q *sqlc.Queries) error {
+	err = database.WithUserContextTx(ctx, h.pool, uid, func(tx pgx.Tx, q *sqlc.Queries) error {
+		if authErr := ensureClubMembershipMutationAllowed(ctx, tx, uid, targetUID, "", body.Role); authErr != nil {
+			return authErr
+		}
+		if _, gErr := q.GetActiveClubMembership(ctx, sqlc.GetActiveClubMembershipParams{ClubID: clubID, UserID: targetUID}); gErr == nil {
+			return httputil.Conflict("ALREADY_MEMBER", "User is already an active member of this club")
+		} else if !errors.Is(gErr, pgx.ErrNoRows) {
+			return gErr
+		}
 		m, mErr := q.AddClubMembership(ctx, sqlc.AddClubMembershipParams{
 			ClubID:  clubID,
 			UserID:  targetUID,
@@ -581,6 +673,9 @@ func (h *Handler) updateMemberRole(w http.ResponseWriter, r *http.Request) {
 			}
 			return mErr
 		}
+		if authErr := ensureClubMembershipMutationAllowed(ctx, tx, uid, targetUID, mem.Role, body.Role); authErr != nil {
+			return authErr
+		}
 		row, uErr := q.UpdateClubMembershipRole(ctx, sqlc.UpdateClubMembershipRoleParams{ID: mem.ID, Column2: sqlc.ClubRole(body.Role)})
 		if uErr != nil {
 			return uErr
@@ -642,13 +737,16 @@ func (h *Handler) removeMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	err = database.WithUserContext(ctx, h.pool, uid, func(q *sqlc.Queries) error {
+	err = database.WithUserContextTx(ctx, h.pool, uid, func(tx pgx.Tx, q *sqlc.Queries) error {
 		mem, mErr := q.GetActiveClubMembership(ctx, sqlc.GetActiveClubMembershipParams{ClubID: clubID, UserID: targetUID})
 		if mErr != nil {
 			if errors.Is(mErr, pgx.ErrNoRows) {
 				return httputil.NotFound("Membership not found")
 			}
 			return mErr
+		}
+		if authErr := ensureClubMembershipMutationAllowed(ctx, tx, uid, targetUID, mem.Role, ""); authErr != nil {
+			return authErr
 		}
 		if dErr := q.SoftDeleteClubMembership(ctx, mem.ID); dErr != nil {
 			return dErr

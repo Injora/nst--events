@@ -17,7 +17,7 @@ const (
 
 	// StandardDeadline is applied per-request via http.ResponseController for normal JSON routes.
 	StandardDeadline = 15 * time.Second
-	// UploadDeadline is applied for /v1/admin/students/import.
+	// UploadDeadline is applied for /v1/admin/students/import and CSV exports.
 	UploadDeadline = 60 * time.Second
 )
 
@@ -34,6 +34,8 @@ func RouteLimits(next http.Handler) http.Handler {
 		switch {
 		case strings.HasPrefix(path, "/v1/admin/students/import"):
 			limit = StudentImportBodyLimitBytes
+			deadline = UploadDeadline
+		case strings.HasSuffix(path, "/attendance/export"):
 			deadline = UploadDeadline
 		case strings.HasPrefix(path, "/v1/admin/policies"):
 			limit = PolicyBodyLimitBytes

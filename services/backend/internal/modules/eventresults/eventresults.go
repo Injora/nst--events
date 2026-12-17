@@ -37,7 +37,7 @@ func (h *Handler) Mount(
 	eventIDParam := func(r *http.Request) (uuid.UUID, error) { return httputil.ParseUUIDParam(r, "id") }
 
 	r.With(optAuthn).Get("/public/{slug}/results", h.getPublicResults)
-	r.With(optAuthn).Post("/{id}/results/report", h.reportResult)
+	r.With(authn).Post("/{id}/results/report", h.reportResult)
 	r.With(optAuthn).Get("/users/{id}/achievements", h.getUserAchievements)
 
 	r.With(authn, authz.CanManageEvent(eventIDParam)).Get("/{id}/results/manage", h.getManage)
@@ -87,6 +87,11 @@ func (h *Handler) getPublicResults(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) reportResult(w http.ResponseWriter, r *http.Request) {
+	uid, err := httputil.RequireUserID(r)
+	if err != nil {
+		httputil.HandleError(w, err)
+		return
+	}
 	eid, err := httputil.ParseUUIDParam(r, "id")
 	if err != nil {
 		httputil.HandleError(w, err)
@@ -100,27 +105,40 @@ func (h *Handler) reportResult(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, err)
 		return
 	}
-	if strings.TrimSpace(body.Reason) == "" || strings.TrimSpace(body.Details) == "" {
+	reason := strings.TrimSpace(body.Reason)
+	details := strings.TrimSpace(body.Details)
+	if reason == "" || details == "" {
 		httputil.HandleError(w, httputil.BadRequest("reason and details are required"))
+		return
+	}
+	if len(reason) > 100 || len(details) > 2000 {
+		httputil.HandleError(w, httputil.BadRequest("reason (max 100 chars) or details (max 2000 chars) exceeds maximum length"))
 		return
 	}
 	ctx := r.Context()
 	var reportID uuid.UUID
-	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
-		var reporter pgtype.UUID
-		if uid, ok := middleware.UserIDFromContext(ctx); ok {
-			_, _ = tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String())
-			reporter = pgtype.UUID{Bytes: uid, Valid: true}
-		}
+	err = database.WithUserContextTx(ctx, h.pool, uid, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		var rsID, revID pgtype.UUID
 		if qErr := tx.QueryRow(ctx, `SELECT id, active_published_revision_id FROM event_result_sets WHERE event_id = $1 LIMIT 1`, eid).Scan(&rsID, &revID); qErr != nil || !revID.Valid {
 			return httputil.NotFound("Published results not found for event")
+		}
+		var dupExists bool
+		if dErr := tx.QueryRow(ctx, `
+			SELECT EXISTS(
+				SELECT 1 FROM result_reports
+				WHERE result_set_id = $1 AND revision_id = $2 AND reporter_id = $3
+			)
+		`, rsID, revID, uid).Scan(&dupExists); dErr != nil {
+			return dErr
+		}
+		if dupExists {
+			return httputil.Conflict("DUPLICATE_REPORT", "You have already reported this result")
 		}
 		return tx.QueryRow(ctx, `
 			INSERT INTO result_reports (result_set_id, revision_id, reporter_id, reason, details)
 			VALUES ($1, $2, $3, $4, $5)
 			RETURNING id
-		`, rsID, revID, reporter, strings.TrimSpace(body.Reason), strings.TrimSpace(body.Details)).Scan(&reportID)
+		`, rsID, revID, uid, reason, details).Scan(&reportID)
 	})
 	if err != nil {
 		httputil.HandleError(w, err)
@@ -282,7 +300,7 @@ func (h *Handler) eligibleTeams(w http.ResponseWriter, r *http.Request) {
 		rows, qErr := tx.Query(ctx, `
 			SELECT id, name, leader_id
 			FROM teams
-			WHERE event_id = $1 AND deleted_at IS NULL AND status IN ('FORMING', 'LOCKED', 'REGISTERED')
+			WHERE event_id = $1 AND deleted_at IS NULL AND status IN ('FORMING', 'REGISTERED')
 			ORDER BY name ASC
 		`, eid)
 		if qErr != nil {

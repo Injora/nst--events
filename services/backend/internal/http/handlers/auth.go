@@ -2,6 +2,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -63,10 +64,17 @@ func (h *AuthHandler) handleGoogleInit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	platform := "web"
+	statePayload := state + ":" + platform
 	if r.URL.Query().Get("platform") == "mobile" {
 		platform = "mobile"
+		challenge := strings.TrimSpace(r.URL.Query().Get("code_challenge"))
+		method := strings.TrimSpace(r.URL.Query().Get("code_challenge_method"))
+		if method != "S256" || !auth.IsValidPKCEChallenge(challenge) {
+			writeAuthProblem(w, http.StatusBadRequest, "INVALID_PKCE_CHALLENGE", "Mobile OAuth requires code_challenge_method=S256 and a valid code_challenge")
+			return
+		}
+		statePayload = state + ":" + platform + ":" + challenge
 	}
-	statePayload := state + ":" + platform
 
 	http.SetCookie(w, h.cookies.NewOAuthStateCookie(auth.OAuthStateCookieName, statePayload))
 	http.SetCookie(w, h.cookies.NewOAuthStateCookie(auth.OAuthNonceCookieName, nonce))
@@ -77,7 +85,7 @@ func (h *AuthHandler) handleGoogleInit(w http.ResponseWriter, r *http.Request) {
 
 func (h *AuthHandler) handleGoogleCallback(w http.ResponseWriter, r *http.Request) {
 	platform := "web"
-	fail := func(err error, status int) {
+	fail := func(ctx context.Context, err error, status int) {
 		h.logEvent(r, auth.EventInput{
 			EventType:     "LOGIN_FAILED",
 			Platform:      platform,
@@ -89,12 +97,14 @@ func (h *AuthHandler) handleGoogleCallback(w http.ResponseWriter, r *http.Reques
 		http.SetCookie(w, h.cookies.ClearOAuthStateCookie(auth.OAuthNonceCookieName))
 
 		if strings.Contains(r.Header.Get("Accept"), "application/json") {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(status)
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"error":      err.Error(),
-				"statusCode": status,
-			})
+			if h.logger != nil {
+				h.logger.ErrorContext(ctx, "oauth callback failed",
+					slog.String("request_id", middleware.GetRequestID(ctx)),
+					slog.String("platform", platform),
+					slog.String("error", err.Error()),
+				)
+			}
+			writeAuthProblemWithRequestID(w, r, status, "AUTHENTICATION_FAILED", "Authentication failed")
 			return
 		}
 
@@ -118,32 +128,36 @@ func (h *AuthHandler) handleGoogleCallback(w http.ResponseWriter, r *http.Reques
 	code := strings.TrimSpace(r.URL.Query().Get("code"))
 	queryState := strings.TrimSpace(r.URL.Query().Get("state"))
 	if code == "" || queryState == "" {
-		fail(errors.New("authorization code and state are required"), http.StatusBadRequest)
+		fail(r.Context(), errors.New("authorization code and state are required"), http.StatusBadRequest)
 		return
 	}
 
 	stateCookie, err := r.Cookie(auth.OAuthStateCookieName)
 	if err != nil {
-		fail(errors.New("invalid OAuth state parameter"), http.StatusUnauthorized)
+		fail(r.Context(), errors.New("invalid OAuth state parameter"), http.StatusUnauthorized)
 		return
 	}
 	cookieState, ok := h.cookies.UnsignCookieValue(stateCookie.Value)
 	if !ok || cookieState == "" || cookieState != queryState {
-		fail(errors.New("invalid OAuth state parameter"), http.StatusUnauthorized)
+		fail(r.Context(), errors.New("invalid OAuth state parameter"), http.StatusUnauthorized)
 		return
 	}
-	if parts := strings.Split(cookieState, ":"); len(parts) > 0 && parts[len(parts)-1] == "mobile" {
+	var mobileCodeChallenge string
+	if parts := strings.Split(cookieState, ":"); len(parts) >= 2 && parts[1] == "mobile" {
 		platform = "mobile"
+		if len(parts) >= 3 {
+			mobileCodeChallenge = parts[2]
+		}
 	}
 
 	nonceCookie, err := r.Cookie(auth.OAuthNonceCookieName)
 	if err != nil {
-		fail(errors.New("missing OAuth nonce"), http.StatusUnauthorized)
+		fail(r.Context(), errors.New("missing OAuth nonce"), http.StatusUnauthorized)
 		return
 	}
 	cookieNonce, ok := h.cookies.UnsignCookieValue(nonceCookie.Value)
 	if !ok || cookieNonce == "" {
-		fail(errors.New("missing OAuth nonce"), http.StatusUnauthorized)
+		fail(r.Context(), errors.New("missing OAuth nonce"), http.StatusUnauthorized)
 		return
 	}
 
@@ -153,7 +167,7 @@ func (h *AuthHandler) handleGoogleCallback(w http.ResponseWriter, r *http.Reques
 
 	idToken, err := h.svc.Google().ExchangeCodeForIDToken(r.Context(), code)
 	if err != nil {
-		fail(err, http.StatusUnauthorized)
+		fail(r.Context(), err, http.StatusUnauthorized)
 		return
 	}
 
@@ -164,7 +178,7 @@ func (h *AuthHandler) handleGoogleCallback(w http.ResponseWriter, r *http.Reques
 		if errors.As(err, &aErr) {
 			status = aErr.Status
 		}
-		fail(err, status)
+		fail(r.Context(), err, status)
 		return
 	}
 
@@ -177,9 +191,13 @@ func (h *AuthHandler) handleGoogleCallback(w http.ResponseWriter, r *http.Reques
 	})
 
 	if platform == "mobile" {
-		mobileCode, cErr := h.svc.CreateMobileAuthCode(r.Context(), res)
+		if !auth.IsValidPKCEChallenge(mobileCodeChallenge) {
+			fail(r.Context(), errors.New("missing PKCE code_challenge"), http.StatusBadRequest)
+			return
+		}
+		mobileCode, cErr := h.svc.CreateMobileAuthCodeWithPKCE(r.Context(), res, mobileCodeChallenge, "S256")
 		if cErr != nil {
-			fail(cErr, http.StatusInternalServerError)
+			fail(r.Context(), cErr, http.StatusInternalServerError)
 			return
 		}
 		http.Redirect(w, r, "nst-events://(auth)/callback?code="+url.QueryEscape(mobileCode), http.StatusSeeOther)
@@ -243,21 +261,22 @@ func (h *AuthHandler) handleMobileLoginIDToken(w http.ResponseWriter, r *http.Re
 
 func (h *AuthHandler) handleMobileExchange(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Code string `json:"code"`
+		Code         string `json:"code"`
+		CodeVerifier string `json:"code_verifier"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.Code) == "" {
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.Code) == "" || strings.TrimSpace(body.CodeVerifier) == "" {
 		h.logEvent(r, auth.EventInput{
 			EventType:     "LOGIN_FAILED",
 			Platform:      "mobile",
 			IP:            middleware.ClientIP(r),
 			UserAgent:     r.UserAgent(),
-			FailureReason: "Missing or invalid authorization code",
+			FailureReason: "Missing authorization code or PKCE code_verifier",
 		})
-		writeAuthProblem(w, http.StatusUnauthorized, "UNAUTHORIZED", "Missing or invalid authorization code")
+		writeAuthProblem(w, http.StatusUnauthorized, "UNAUTHORIZED", "Missing authorization code or PKCE code_verifier")
 		return
 	}
 
-	res, err := h.svc.RedeemMobileAuthCode(r.Context(), body.Code)
+	res, err := h.svc.RedeemMobileAuthCodeWithPKCE(r.Context(), body.Code, body.CodeVerifier)
 	if err != nil || res == nil {
 		reason := "Invalid, expired, or already-used authorization code"
 		if err != nil {
@@ -383,6 +402,19 @@ func writeMappedAuthError(w http.ResponseWriter, err error) {
 		return
 	}
 	writeAuthProblem(w, http.StatusInternalServerError, "INTERNAL_SERVER_ERROR", "Authentication failed")
+}
+
+func writeAuthProblemWithRequestID(w http.ResponseWriter, r *http.Request, status int, code, detail string) {
+	w.Header().Set("Content-Type", "application/problem+json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"type":       "https://api.nstsdc.org/errors/unauthorized",
+		"title":      http.StatusText(status),
+		"status":     status,
+		"detail":     detail,
+		"code":       code,
+		"request_id": middleware.GetRequestID(r.Context()),
+	})
 }
 
 func writeAuthProblem(w http.ResponseWriter, status int, code, detail string) {
