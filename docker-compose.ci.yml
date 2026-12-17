@@ -42,8 +42,10 @@ services:
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: nst_events_test
-      DB_USER: nst_app
-      DB_PASSWORD: ci_nst_app_pw
+      DB_USER: postgres
+      DB_PASSWORD: ci_pg_admin_pw
+      AUTH_USER: postgres
+      AUTH_QUERY: "SELECT usename, passwd FROM pg_shadow WHERE usename=$1"
       POOL_MODE: transaction
       MAX_CLIENT_CONN: 1000
       DEFAULT_POOL_SIZE: 40

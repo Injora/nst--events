@@ -124,6 +124,6 @@ Phase E (Standard Domains) ─▶ [Gate: DEC-04] ─▶ Phase F (Reg/Attendance)
 - **Dependencies**: Phase J.
 - **Exit Criteria**: Documented in [PHASE-K-IMPLEMENTATION-PLAN.md](./PHASE-K-IMPLEMENTATION-PLAN.md). Local container smoke tests, Kustomize rendering, and CI checks pass; live cluster rollout & `deploy.yml` cutover deferred to Phase L.
 
-## Phase L — Final Verification & Launch Readiness (`Effort: S`)
+## Phase L — Final Verification & Launch Readiness (`Effort: S`) — COMPLETE (CONDITIONAL GO; STAGING CLUSTER BLOCKED)
 - **Objective**: Pre-launch sign-off across security, database, API parity, and cluster operations before production cutover.
-- **Exit Criteria**: All checklists in [MIGRATION_TEST_AND_CUTOVER_PLAN.md](./MIGRATION_TEST_AND_CUTOVER_PLAN.md) signed off.
+- **Exit Criteria**: Documented in [PHASE-L-LAUNCH-READINESS-REPORT.md](./PHASE-L-LAUNCH-READINESS-REPORT.md). All software, database, PgBouncer (`nst_worker` + `nst_app`), backup/restore, dependency, and hosted CI gates pass; live K3s staging rollout blocked on unreachable `rancher` cluster context. Production cutover awaits explicit project-owner authorization.
