@@ -204,7 +204,9 @@
       "phase": "node",
       "category": "typecheck",
       "toolchain": ["node", "pnpm"],
-      "env": {},
+      "env": {
+        "DATABASE_URL": "postgresql://postgres:postgres@127.0.0.1:5432/nst_events_test?schema=public"
+      },
       "services": [],
       "command": "pnpm --filter @nst/database db:validate && pnpm --filter @nst/database build && pnpm validate:local",
       "mandatory_pr": true,
