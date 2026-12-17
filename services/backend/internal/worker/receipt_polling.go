@@ -131,6 +131,9 @@ func (w *Worker) executeReceiptPolling(ctx context.Context, job claimedJob) erro
 
 func (w *Worker) completeReceiptJob(ctx context.Context, job claimedJob) error {
 	w.metrics.JobsProcessedTotal.WithLabelValues("COMPLETED", job.Payload.JobType).Inc()
+	if w.pool == nil {
+		return errors.New("worker: database pool is not initialized")
+	}
 	if err := w.queries().CompleteNotificationJob(ctx, job.ID); err != nil {
 		return err
 	}

@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -57,6 +58,9 @@ func (w *Worker) handleTransientError(ctx context.Context, job claimedJob, errMs
 			slog.String("reason", errMsg),
 		)
 	}
+	if w.pool == nil {
+		return errors.New("worker: database pool is not initialized")
+	}
 	return w.queries().SetNotificationJobRetryPending(ctx, sqlc.SetNotificationJobRetryPendingParams{
 		ID:           job.ID,
 		AttemptCount: newAttempt,
@@ -73,6 +77,9 @@ func (w *Worker) handlePermanentError(ctx context.Context, job claimedJob, errMs
 		)
 	}
 	w.metrics.JobsProcessedTotal.WithLabelValues("FAILED", job.Payload.JobType).Inc()
+	if w.pool == nil {
+		return errors.New("worker: database pool is not initialized")
+	}
 	if err := w.queries().FailNotificationJobPermanent(ctx, sqlc.FailNotificationJobPermanentParams{
 		ID:        job.ID,
 		LastError: pgtype.Text{String: errMsg, Valid: true},
@@ -90,6 +97,9 @@ func (w *Worker) handleArchived(ctx context.Context, job claimedJob, reason stri
 		)
 	}
 	w.metrics.JobsProcessedTotal.WithLabelValues("ARCHIVED", job.Payload.JobType).Inc()
+	if w.pool == nil {
+		return errors.New("worker: database pool is not initialized")
+	}
 	return w.queries().ArchiveNotificationJob(ctx, sqlc.ArchiveNotificationJobParams{
 		ID:        job.ID,
 		LastError: pgtype.Text{String: reason, Valid: true},
@@ -108,6 +118,9 @@ func (w *Worker) handleDeadLetter(ctx context.Context, job claimedJob, errMsg st
 		jobType = "unknown"
 	}
 	w.metrics.JobsProcessedTotal.WithLabelValues("DEAD_LETTER", jobType).Inc()
+	if w.pool == nil {
+		return errors.New("worker: database pool is not initialized")
+	}
 	if err := w.queries().DeadLetterNotificationJob(ctx, sqlc.DeadLetterNotificationJobParams{
 		ID:        job.ID,
 		LastError: pgtype.Text{String: errMsg, Valid: true},

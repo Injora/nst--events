@@ -115,3 +115,65 @@ func TestWorkerShutdownDrainsAndTimesOut(t *testing.T) {
 		t.Fatalf("expected Shutdown to return true after active batch completes")
 	}
 }
+
+func TestWorkerLifecycleAndErrorHandlingWithNilPool(t *testing.T) {
+	t.Parallel()
+	w := New(config.WorkerConfig{
+		WorkerMaxRetries:   3,
+		WorkerBatchSize:    5,
+		WorkerPollInterval: 10 * time.Millisecond,
+	}, nil, nil)
+
+	t.Run("ProcessBatch fails cleanly when pool is nil", func(t *testing.T) {
+		if err := w.ProcessBatch(t.Context()); err == nil {
+			t.Fatal("expected error when pool is nil")
+		}
+	})
+
+	t.Run("error handlers fail cleanly without panic when pool is nil", func(t *testing.T) {
+		nid := uuid.New()
+		job := claimedJob{
+			ID:             uuid.New(),
+			Status:         "PROCESSING",
+			UserUUID:       uuid.New(),
+			NotificationID: &nid,
+			AttemptCount:   0,
+			MaxAttempts:    3,
+			Payload:        jobPayload{JobType: "SEND_PUSH"},
+		}
+		if err := w.handleTransientError(t.Context(), job, "timeout"); err == nil {
+			t.Fatal("expected error from handleTransientError with nil pool")
+		}
+		job.AttemptCount = 3 // exceeds WorkerMaxRetries -> dead letter
+		if err := w.handleTransientError(t.Context(), job, "timeout"); err == nil {
+			t.Fatal("expected error from handleTransientError -> dead letter with nil pool")
+		}
+		if err := w.handlePermanentError(t.Context(), job, "invalid token"); err == nil {
+			t.Fatal("expected error from handlePermanentError with nil pool")
+		}
+		if err := w.handleArchived(t.Context(), job, "stale"); err == nil {
+			t.Fatal("expected error from handleArchived with nil pool")
+		}
+		if err := w.handleDeadLetter(t.Context(), job, "exhausted"); err == nil {
+			t.Fatal("expected error from handleDeadLetter with nil pool")
+		}
+		if err := w.executeReceiptPolling(t.Context(), job); err == nil {
+			t.Fatal("expected error from executeReceiptPolling with empty TicketIDs and nil pool")
+		}
+	})
+
+	t.Run("Run exits promptly on context cancellation", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		done := make(chan struct{})
+		go func() {
+			w.Run(ctx)
+			close(done)
+		}()
+		select {
+		case <-done:
+		case <-time.After(1 * time.Second):
+			t.Fatal("Worker.Run did not exit on cancelled context")
+		}
+	})
+}

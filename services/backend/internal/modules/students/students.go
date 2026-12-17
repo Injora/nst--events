@@ -135,10 +135,7 @@ func (h *Handler) getMe(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	var resp map[string]any
-	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
-		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
-			return sErr
-		}
+	err = database.WithUserContextTx(ctx, h.pool, uid, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		var id uuid.UUID
 		var slug, visRaw, linksRaw string
 		var headline, bio pgtype.Text
@@ -189,10 +186,7 @@ func (h *Handler) updateMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
-		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
-			return sErr
-		}
+	err = database.WithUserContextTx(ctx, h.pool, uid, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		tag, uErr := tx.Exec(ctx, `
 			UPDATE student_profiles
 			SET headline = COALESCE($2, headline),
@@ -241,10 +235,7 @@ func (h *Handler) updateVisibility(w http.ResponseWriter, r *http.Request) {
 		dirListed = pgtype.Bool{Bool: *body.DirectoryListed, Valid: true}
 	}
 	ctx := r.Context()
-	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
-		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
-			return sErr
-		}
+	err = database.WithUserContextTx(ctx, h.pool, uid, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		_, uErr := tx.Exec(ctx, `
 			UPDATE student_profiles
 			SET section_visibility = COALESCE($2::text::jsonb, section_visibility),
@@ -281,10 +272,7 @@ func (h *Handler) updateCuration(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
-		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
-			return sErr
-		}
+	err = database.WithUserContextTx(ctx, h.pool, uid, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		if _, dErr := tx.Exec(ctx, `DELETE FROM student_profile_curation WHERE user_id = $1`, uid); dErr != nil {
 			return dErr
 		}
@@ -328,10 +316,7 @@ func (h *Handler) claimHandle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
-		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
-			return sErr
-		}
+	err = database.WithUserContextTx(ctx, h.pool, uid, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		_, uErr := tx.Exec(ctx, `UPDATE student_profiles SET slug = $2, updated_at = now() WHERE user_id = $1`, uid, slug)
 		return uErr
 	})

@@ -72,10 +72,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	var nextCursor any
 	var hasMore bool
 
-	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
-		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
-			return sErr
-		}
+	err = database.WithUserContextTx(ctx, h.pool, uid, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		args := []any{uid, limit + 1}
 		query := "SELECT id, title, body, type::text, metadata::text, read_at, created_at FROM notifications WHERE user_id = $1"
 		idx := 3

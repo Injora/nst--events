@@ -573,10 +573,7 @@ func (h *Handler) updateMemberRole(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	var updated sqlc.UpdateClubMembershipRoleRow
-	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, q *sqlc.Queries) error {
-		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
-			return sErr
-		}
+	err = database.WithUserContextTx(ctx, h.pool, uid, func(tx pgx.Tx, q *sqlc.Queries) error {
 		mem, mErr := q.GetActiveClubMembership(ctx, sqlc.GetActiveClubMembershipParams{ClubID: clubID, UserID: targetUID})
 		if mErr != nil {
 			if errors.Is(mErr, pgx.ErrNoRows) {

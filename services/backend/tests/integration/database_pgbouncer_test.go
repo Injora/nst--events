@@ -337,4 +337,31 @@ func TestPgBouncerAndRLSMatrix(t *testing.T) {
 			t.Fatalf("pool saturation run failed: %v", err)
 		}
 	})
+
+	t.Run("bounded_50_goroutines_with_user_context", func(t *testing.T) {
+		g, gCtx := errgroup.WithContext(ctx)
+		g.SetLimit(50)
+		for i := 0; i < 50; i++ {
+			uid := userA
+			if i%2 == 1 {
+				uid = userB
+			}
+			g.Go(func() error {
+				return database.WithUserContextTx(gCtx, appPool, uid, func(tx pgx.Tx, q *sqlc.Queries) error {
+					var gotUID string
+					if err := tx.QueryRow(gCtx, "SELECT current_setting('app.user_id', true)").Scan(&gotUID); err != nil {
+						return err
+					}
+					if gotUID != uid.String() {
+						return fmt.Errorf("app.user_id mismatch: got %q, want %q", gotUID, uid.String())
+					}
+					_, err := q.Ping(gCtx)
+					return err
+				})
+			})
+		}
+		if err := g.Wait(); err != nil {
+			t.Fatalf("bounded 50-goroutine PgBouncer WithUserContextTx failed: %v", err)
+		}
+	})
 }

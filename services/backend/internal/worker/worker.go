@@ -53,6 +53,9 @@ func (w *Worker) queries() *sqlc.Queries {
 }
 
 func (w *Worker) withTx(ctx context.Context, fn func(pgx.Tx, *sqlc.Queries) error) error {
+	if w.pool == nil {
+		return errors.New("worker: database pool is not initialized")
+	}
 	tx, err := w.pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -252,6 +255,9 @@ func (w *Worker) dispatchRow(ctx context.Context, row sqlc.ClaimNotificationJobs
 
 // RefreshQueueDepth updates nst_queue_depth gauges from notification_jobs.
 func (w *Worker) RefreshQueueDepth(ctx context.Context) {
+	if w.pool == nil {
+		return
+	}
 	rows, err := w.queries().GetNotificationQueueDepth(ctx)
 	if err != nil {
 		return
