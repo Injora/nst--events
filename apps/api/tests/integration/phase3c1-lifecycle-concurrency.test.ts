@@ -300,24 +300,24 @@ describe('Phase 3C.1: Event Lifecycle Concurrency, Authorization, and Side-Effec
       }
     );
 
-    // PATH 4: Offline attendance sync must fail with EVENT_LOCKED
-    const offlineSyncResult = await attendanceService.syncOffline(clubAdminId, {
-      records: [
-        {
-          session_id: session.id,
-          scanned_token: 'valid_mock_token',
-          scan_timestamp: new Date().toISOString(),
-          gps_lat: 18.5204,
-          gps_lng: 73.8567,
-          gps_accuracy: 10,
-          device_id: 'offline-dev-1',
-          user_id: student1Id,
-        },
-      ],
-    });
-    assert.strictEqual(offlineSyncResult.processed, 0);
-    assert.ok(
-      offlineSyncResult.errors.some((e: any) => e.error_code === 'EVENT_LOCKED' || e.error_code === 'INVALID_SIGNATURE')
+    // PATH 4: Offline attendance sync must fail with OFFLINE_SYNC_DISABLED
+    await assert.rejects(
+      () =>
+        attendanceService.syncOffline(clubAdminId, {
+          records: [
+            {
+              session_id: session.id,
+              scanned_token: 'valid_mock_token',
+              scan_timestamp: new Date().toISOString(),
+              gps_lat: 18.5204,
+              gps_lng: 73.8567,
+              gps_accuracy: 10,
+              device_id: 'offline-dev-1',
+              user_id: student1Id,
+            },
+          ],
+        }),
+      (err: any) => err?.statusCode === 403 && err?.message === 'OFFLINE_SYNC_DISABLED',
     );
 
     // PATH 5: Adding a new session to a cancelled event must be rejected

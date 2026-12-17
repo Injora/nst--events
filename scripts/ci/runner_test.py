@@ -127,6 +127,98 @@ class RunnerTest(unittest.TestCase):
             )
 
 
+class SqlcDriftCheckerTest(unittest.TestCase):
+    VERIFY_SCRIPT = runner.REPO_ROOT / "scripts" / "ci" / "verify-sqlc-artifacts.sh"
+
+    def _init_temp_repo(self, tmp: str) -> tuple[Path, Path, Path]:
+        import subprocess
+
+        root = Path(tmp)
+        schema_file = root / "services" / "backend" / "db" / "schema.sql"
+        sqlc_dir = root / "services" / "backend" / "internal" / "database" / "sqlc"
+        schema_file.parent.mkdir(parents=True, exist_ok=True)
+        sqlc_dir.mkdir(parents=True, exist_ok=True)
+
+        # Commit an older baseline so the working tree has uncommitted changes vs HEAD.
+        schema_file.write_text("-- old schema\n", encoding="utf-8")
+        (sqlc_dir / "querier.go").write_text("package sqlc // old\n", encoding="utf-8")
+        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+        subprocess.run(["git", "config", "user.email", "ci@test.local"], cwd=root, check=True)
+        subprocess.run(["git", "config", "user.name", "CI"], cwd=root, check=True)
+        subprocess.run(["git", "add", "."], cwd=root, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "baseline"], cwd=root, check=True)
+        return root, schema_file, sqlc_dir
+
+    def _run_checker(self, root: Path, schema_cmd: str, gen_cmd: str):
+        import os
+        import subprocess
+
+        env = os.environ.copy()
+        env["REPO_ROOT"] = str(root)
+        env["SQLC_DRIFT_SCHEMA_CMD"] = schema_cmd
+        env["SQLC_DRIFT_GENERATE_CMD"] = gen_cmd
+        return subprocess.run(
+            ["bash", str(self.VERIFY_SCRIPT)],
+            cwd=root,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_uncommitted_deterministic_generated_files_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root, schema_file, sqlc_dir = self._init_temp_repo(tmp)
+            unrelated = root / "AGENTS.md"
+            unrelated.write_text("preserve me\n", encoding="utf-8")
+
+            # Working tree has legitimate uncommitted generated artifacts matching regeneration.
+            schema_file.write_text("-- canonical schema\n", encoding="utf-8")
+            (sqlc_dir / "querier.go").write_text("package sqlc // new\n", encoding="utf-8")
+            (sqlc_dir / "phase_f.sql.go").write_text("package sqlc // phase f\n", encoding="utf-8")
+
+            res = self._run_checker(
+                root,
+                f"printf -- '-- canonical schema\\n' > '{schema_file}'",
+                f"printf 'package sqlc // new\\n' > '{sqlc_dir}/querier.go' && printf 'package sqlc // phase f\\n' > '{sqlc_dir}/phase_f.sql.go'",
+            )
+            self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+            self.assertEqual(unrelated.read_text(encoding="utf-8"), "preserve me\n")
+
+    def test_stale_generated_file_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root, schema_file, sqlc_dir = self._init_temp_repo(tmp)
+            res = self._run_checker(
+                root,
+                f"printf -- '-- old schema\\n' > '{schema_file}'",
+                f"printf 'package sqlc // regenerated\\n' > '{sqlc_dir}/querier.go'",
+            )
+            self.assertNotEqual(res.returncode, 0)
+            self.assertIn("sqlc artifact drifted", res.stderr)
+
+    def test_missing_generated_file_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root, schema_file, sqlc_dir = self._init_temp_repo(tmp)
+            res = self._run_checker(
+                root,
+                f"printf -- '-- old schema\\n' > '{schema_file}'",
+                f"printf 'package sqlc // old\\n' > '{sqlc_dir}/querier.go' && printf 'package sqlc // new\\n' > '{sqlc_dir}/missing.sql.go'",
+            )
+            self.assertNotEqual(res.returncode, 0)
+            self.assertIn("missing.sql.go", res.stderr)
+
+    def test_unexpected_extra_file_removed_by_regeneration_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root, schema_file, sqlc_dir = self._init_temp_repo(tmp)
+            (sqlc_dir / "obsolete.sql.go").write_text("package sqlc // obsolete\n", encoding="utf-8")
+            res = self._run_checker(
+                root,
+                f"printf -- '-- old schema\\n' > '{schema_file}'",
+                f"rm -f '{sqlc_dir}/obsolete.sql.go' && printf 'package sqlc // old\\n' > '{sqlc_dir}/querier.go'",
+            )
+            self.assertNotEqual(res.returncode, 0)
+            self.assertIn("obsolete.sql.go", res.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
 

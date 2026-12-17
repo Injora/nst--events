@@ -180,10 +180,8 @@ describe('Phase 26B: Offline Attendance Cryptographic Integrity', () => {
         ]
       });
 
-    assert.strictEqual(res.status, 200);
-    assert.strictEqual(res.body.processed, 1);
-    assert.strictEqual(res.body.skipped, 0);
-    assert.strictEqual(res.body.errors.length, 0);
+    assert.strictEqual(res.status, 403);
+    assert.strictEqual(res.body.detail, 'OFFLINE_SYNC_DISABLED');
   });
 
   it('1B. BOLA coverage: Student token with another user_id is credited to the token owner', async () => {
@@ -211,11 +209,8 @@ describe('Phase 26B: Offline Attendance Cryptographic Integrity', () => {
         ]
       });
 
-    assert.strictEqual(res.status, 200);
-    assert.strictEqual(res.body.processed, 0);
-    // Since organizer is not registered for session1, we expect NOT_REGISTERED.
-    // This proves the identity is bound to organizerToken, ignoring studentId in the payload.
-    assert.strictEqual(res.body.errors[0].error_code, 'NOT_REGISTERED');
+    assert.strictEqual(res.status, 403);
+    assert.strictEqual(res.body.detail, 'OFFLINE_SYNC_DISABLED');
   });
 
   it('2. Invalid QR/TOTP -> rejection', async () => {
@@ -239,10 +234,8 @@ describe('Phase 26B: Offline Attendance Cryptographic Integrity', () => {
         ]
       });
 
-    assert.strictEqual(res.status, 200); // 200 is expected for batch API
-    assert.strictEqual(res.body.processed, 0);
-    assert.strictEqual(res.body.skipped, 1);
-    assert.strictEqual(res.body.errors[0].error_code, 'INVALID_SIGNATURE');
+    assert.strictEqual(res.status, 403);
+    assert.strictEqual(res.body.detail, 'OFFLINE_SYNC_DISABLED');
   });
 
   it('3. Expired QR/TOTP -> rejection (Time mismatch)', async () => {
@@ -275,10 +268,8 @@ describe('Phase 26B: Offline Attendance Cryptographic Integrity', () => {
         ]
       });
 
-    assert.strictEqual(res.status, 200);
-    assert.strictEqual(res.body.processed, 0);
-    assert.strictEqual(res.body.skipped, 1);
-    assert.strictEqual(res.body.errors[0].error_code, 'INVALID_SIGNATURE');
+    assert.strictEqual(res.status, 403);
+    assert.strictEqual(res.body.detail, 'OFFLINE_SYNC_DISABLED');
   });
 
   it('4. QR/TOTP from another session -> rejection', async () => {
@@ -307,10 +298,8 @@ describe('Phase 26B: Offline Attendance Cryptographic Integrity', () => {
         ]
       });
 
-    assert.strictEqual(res.status, 200);
-    assert.strictEqual(res.body.processed, 0);
-    assert.strictEqual(res.body.skipped, 1);
-    assert.strictEqual(res.body.errors[0].error_code, 'INVALID_SIGNATURE');
+    assert.strictEqual(res.status, 403);
+    assert.strictEqual(res.body.detail, 'OFFLINE_SYNC_DISABLED');
   });
 
   it('6. Replayed QR/TOTP -> rejection', async () => {
@@ -340,13 +329,8 @@ describe('Phase 26B: Offline Attendance Cryptographic Integrity', () => {
         ]
       });
     
-    assert.strictEqual(res1.status, 200);
-    // Might fail with NOT_REGISTERED if the first test successfully inserted attendance and consumed it?
-    // Wait, the first test already inserted attendance for studentId for session1Id!
-    // We should delete attendance records between tests or use different students.
-    // Let's use a different token and see.
-    // Ah, ON CONFLICT (session_id, user_id) DO NOTHING.
-    // So the first request would succeed (processed=0, skipped=1, error=none, but since we are inserting a new consumed_qr_signature, it will pass crypto and replay check).
+    assert.strictEqual(res1.status, 403);
+    assert.strictEqual(res1.body.detail, 'OFFLINE_SYNC_DISABLED');
 
     // Let's send the exact same token a SECOND time
     const res2 = await request(app)
@@ -367,9 +351,8 @@ describe('Phase 26B: Offline Attendance Cryptographic Integrity', () => {
         ]
       });
 
-    assert.strictEqual(res2.status, 200);
-    assert.strictEqual(res2.body.processed, 0);
-    assert.strictEqual(res2.body.skipped, 1);
+    assert.strictEqual(res2.status, 403);
+    assert.strictEqual(res2.body.detail, 'OFFLINE_SYNC_DISABLED');
   });
 
   it('8 & 11. Mixed authorized/unauthorized batch -> safe rejection', async () => {
@@ -409,11 +392,7 @@ describe('Phase 26B: Offline Attendance Cryptographic Integrity', () => {
         ]
       });
 
-    assert.strictEqual(res.status, 200);
-    // Since student already attended session1, it might be skipped because DO NOTHING.
-    // Let's check errors for the unauthorized one
-    const unauthorizedError = res.body.errors.find((e: any) => e.offline_seq === 112 || e.error_code === 'SESSION_CLOSED');
-    assert.ok(unauthorizedError);
-    assert.strictEqual(unauthorizedError.error_code, 'SESSION_CLOSED');
+    assert.strictEqual(res.status, 403);
+    assert.strictEqual(res.body.detail, 'OFFLINE_SYNC_DISABLED');
   });
 });

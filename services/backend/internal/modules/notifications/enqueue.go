@@ -98,7 +98,7 @@ func Enqueue(ctx context.Context, tx pgx.Tx, p EnqueueParams) error {
 	var notifID uuid.UUID
 	err := tx.QueryRow(ctx, `
 		INSERT INTO notifications (id, user_id, title, body, type, metadata, idempotency_key, created_at)
-		VALUES (gen_random_uuid(), $1, $2, $3, $4::"NotificationType", $5::text::jsonb, $6, now())
+		VALUES (gen_random_uuid(), $1, $2, $3, $4, $5::text::jsonb, $6, now())
 		ON CONFLICT (idempotency_key) DO NOTHING
 		RETURNING id
 	`, p.UserID, p.Title, p.Body, p.Type, metaJSON, idemKey).Scan(&notifID)
@@ -110,7 +110,7 @@ func Enqueue(ctx context.Context, tx pgx.Tx, p EnqueueParams) error {
 
 	if notifID != uuid.Nil && pushEnabled {
 		_, jErr := tx.Exec(ctx, `
-			INSERT INTO notification_jobs (id, status, priority, payload, idempotency_key, next_run_at, updated_at)
+			INSERT INTO notification_jobs (id, status, priority, payload, idempotency_key, available_at, updated_at)
 			VALUES (gen_random_uuid(), 'PENDING', $1, $2::text::jsonb, $3, now(), now())
 			ON CONFLICT (idempotency_key) DO NOTHING
 		`, p.Priority, `{"notification_id":"`+notifID.String()+`","user_id":"`+p.UserID.String()+`"}`, "job:"+idemKey)

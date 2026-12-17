@@ -136,9 +136,8 @@ describe('Phase 26G: GPS Consistency', () => {
         { user_id: student, session_id: sessionId, scanned_token: token, scan_timestamp: timestamp, device_id: 'd2', gps_lat: validLat, gps_lng: validLng, gps_accuracy: 5, mock_location_detected: true, offline_seq: 1 }
       ]
     });
-    assert.strictEqual(res.status, 200);
-    assert.strictEqual(res.body.processed, 0);
-    assert.strictEqual(res.body.errors[0].error_code, 'LOCATION_VERIFICATION_FAILED');
+    assert.strictEqual(res.status, 403);
+    assert.strictEqual(res.body.detail, 'OFFLINE_SYNC_DISABLED');
   });
 
   it('Offline: outside geofence -> rejected in batch', async () => {
@@ -149,12 +148,11 @@ describe('Phase 26G: GPS Consistency', () => {
         { user_id: student, session_id: sessionId, scanned_token: token, scan_timestamp: timestamp, device_id: 'd3', gps_lat: outsideLat, gps_lng: validLng, gps_accuracy: 5, mock_location_detected: false, offline_seq: 2 }
       ]
     });
-    assert.strictEqual(res.status, 200);
-    assert.strictEqual(res.body.processed, 0);
-    assert.strictEqual(res.body.errors[0].error_code, 'LOCATION_VERIFICATION_FAILED');
+    assert.strictEqual(res.status, 403);
+    assert.strictEqual(res.body.detail, 'OFFLINE_SYNC_DISABLED');
   });
 
-  it('Offline: valid coordinates inside geofence -> success', async () => {
+  it('Offline: valid coordinates inside geofence -> rejected when offline sync disabled', async () => {
     const timestamp = new Date().toISOString();
     const token = generateCustomQrPayload(sessionId, 'SECRET', 0);
     
@@ -166,7 +164,7 @@ describe('Phase 26G: GPS Consistency', () => {
         { user_id: student, session_id: sessionId, scanned_token: token, scan_timestamp: timestamp, device_id: 'd4', gps_lat: validLat, gps_lng: validLng, gps_accuracy: 5, mock_location_detected: false, offline_seq: 3 }
       ]
     });
-    assert.strictEqual(res.status, 200);
-    assert.strictEqual(res.body.processed, 1);
+    assert.strictEqual(res.status, 403);
+    assert.strictEqual(res.body.detail, 'OFFLINE_SYNC_DISABLED');
   });
 });

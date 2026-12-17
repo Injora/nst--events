@@ -188,21 +188,15 @@ describe('Phase 26E: Device Collision Race and Hardening', () => {
       .set('Authorization', `Bearer ${student4Token}`)
       .send({ records: [payload4] });
 
-    if (res3.status !== 200) console.log(res3.body);
-    if (res4.status !== 200) console.log(res4.body);
-    assert.strictEqual(res3.status, 200);
-    assert.strictEqual(res4.status, 200);
-    assert.strictEqual(res3.body.processed, 1);
-    assert.strictEqual(res4.body.processed, 1);
-    
+    assert.strictEqual(res3.status, 403);
+    assert.strictEqual(res4.status, 403);
+    assert.strictEqual(res3.body.detail, 'OFFLINE_SYNC_DISABLED');
+    assert.strictEqual(res4.body.detail, 'OFFLINE_SYNC_DISABLED');
+
     const rec3 = await adminPrisma.attendanceRecord.findUnique({ where: { sessionId_userId: { sessionId, userId: student3 } } });
     const rec4 = await adminPrisma.attendanceRecord.findUnique({ where: { sessionId_userId: { sessionId, userId: student4 } } });
-    
-    const flag3 = (rec3?.auditMetadata as any)?.device_collision_detected || false;
-    const flag4 = (rec4?.auditMetadata as any)?.device_collision_detected || false;
-
-    // First one should not be flagged, second should be flagged. Or vice versa because of ordering by device_id (both are batch-device, so order is random/stable).
-    assert.strictEqual(flag3 !== flag4, true);
+    assert.strictEqual(rec3, null);
+    assert.strictEqual(rec4, null);
 
     // Cleanup student 4
     await adminPrisma.attendanceRecord.deleteMany({ where: { userId: student4 } });

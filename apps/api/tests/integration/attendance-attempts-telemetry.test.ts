@@ -220,26 +220,27 @@ test('Phase 2: Attendance Attempt Telemetry Persistence', async (t) => {
     assert.strictEqual(duplicateAttempt.isSuccess, false);
   });
 
-  await t.test('Batch offline sync logs telemetry for failed records', async () => {
-    const offlineRes = await attendanceService.syncOffline(student.id, {
-      records: [
-        {
-          user_id: student.id,
-          session_id: session.id,
-          scanned_token: 'v1:invalid-offline-token',
-          scan_timestamp: new Date().toISOString(),
-          device_id: 'offline-phone-1',
-          gps_lat: 18.5204,
-          gps_lng: 73.8567,
-          gps_accuracy: 8,
-          mock_location_detected: false,
-          offline_seq: 1,
-        },
-      ],
-    });
-
-    assert.strictEqual(offlineRes.skipped, 1);
-    assert.strictEqual(offlineRes.errors[0].error_code, 'INVALID_SIGNATURE');
+  await t.test('Batch offline sync is disabled by DEC-04 V1 policy (OFFLINE_SYNC_DISABLED, no DB write)', async () => {
+    await assert.rejects(
+      () =>
+        attendanceService.syncOffline(student.id, {
+          records: [
+            {
+              user_id: student.id,
+              session_id: session.id,
+              scanned_token: 'v1:invalid-offline-token',
+              scan_timestamp: new Date().toISOString(),
+              device_id: 'offline-phone-1',
+              gps_lat: 18.5204,
+              gps_lng: 73.8567,
+              gps_accuracy: 8,
+              mock_location_detected: false,
+              offline_seq: 1,
+            },
+          ],
+        }),
+      (err: any) => err?.statusCode === 403 && err?.message === 'OFFLINE_SYNC_DISABLED'
+    );
 
     const offlineAttempt = await adminPrisma.attendanceAttempt.findFirst({
       where: {
@@ -249,8 +250,6 @@ test('Phase 2: Attendance Attempt Telemetry Persistence', async (t) => {
         isOfflineSync: true,
       },
     });
-    assert.ok(offlineAttempt, 'Expected offline attempt to be recorded');
-    assert.strictEqual(offlineAttempt.isSuccess, false);
-    assert.strictEqual(offlineAttempt.failureReason, 'INVALID_SIGNATURE');
+    assert.strictEqual(offlineAttempt, null, 'Expected no offline attempt row when offline sync is disabled');
   });
 });

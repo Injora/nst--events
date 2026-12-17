@@ -87,9 +87,8 @@ cmd_check_sqlc_drift() {
   cmd_prepare_db
   DATABASE_URL="postgresql://postgres:${CI_PG_ADMIN_PW}@127.0.0.1:5432/nst_events_test" \
   PG_DUMP_BIN="docker exec ${PG_CONTAINER} pg_dump" \
-    "${REPO_ROOT}/services/backend/db/generate-schema.sh" "${REPO_ROOT}/services/backend/db/schema.sql"
-  make -C "${REPO_ROOT}/services/backend" sqlc-generate build
-  git -C "${REPO_ROOT}" diff --exit-code -- services/backend/db/schema.sql services/backend/internal/database/sqlc/
+  REPO_ROOT="${REPO_ROOT}" \
+    "${REPO_ROOT}/scripts/ci/verify-sqlc-artifacts.sh"
 }
 
 cmd_run_pgbouncer_test() {

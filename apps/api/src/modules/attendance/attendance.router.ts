@@ -4,7 +4,7 @@ import { authenticate } from '../../middleware/authenticate';
 import { canManageEvent, requireRole } from '../../middleware/authorize';
 import { attendanceRateLimiter } from '../../middleware/rate-limit';
 import { validate } from '../../middleware/validate';
-import { NotFoundError } from '../../lib/errors';
+import { ForbiddenError, NotFoundError } from '../../lib/errors';
 import { 
   generateQrSchema, markAttendanceSchema, syncOfflineSchema,
   getEventAttendanceSchema, getMeAttendanceSchema, manualMarkSchema,
@@ -76,23 +76,9 @@ attendanceRouter.post(
 attendanceRouter.post(
   '/attendance/sync-offline',
   authenticate,
-  validate(syncOfflineSchema),
-  (req, res, next) => {
-    if (req.body && Array.isArray(req.body.records) && req.body.records.length === 0) {
-      return res.status(200).json({ processed: 0, skipped: 0, errors: [] });
-    }
-    next();
-  },
   attendanceRateLimiter,
-  async (req, res, next) => {
-    try {
-      const userId = req.user!.id; // from authenticate middleware
-      const payload = req.body;
-      const result = await attendanceService.syncOffline(userId, payload);
-      res.status(200).json(result);
-    } catch (error) {
-      next(error);
-    }
+  (_req, _res, next) => {
+    next(new ForbiddenError('OFFLINE_SYNC_DISABLED'));
   }
 );
 

@@ -64,6 +64,11 @@ func Conflict(code, detail string) *DomainError {
 	return &DomainError{Status: http.StatusConflict, Code: code, Detail: detail}
 }
 
+// UnprocessableEntity constructs a 422 DomainError.
+func UnprocessableEntity(detail string) *DomainError {
+	return &DomainError{Status: http.StatusUnprocessableEntity, Code: "UNPROCESSABLE_ENTITY", Detail: detail}
+}
+
 // WriteJSON writes a JSON response with status code.
 func WriteJSON(w http.ResponseWriter, status int, payload any) {
 	w.Header().Set("Content-Type", "application/json")

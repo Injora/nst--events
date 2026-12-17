@@ -24,22 +24,35 @@ type Querier interface {
 	CreateFieldDefinition(ctx context.Context, arg CreateFieldDefinitionParams) (CreateFieldDefinitionRow, error)
 	CreateMobileAuthCode(ctx context.Context, arg CreateMobileAuthCodeParams) error
 	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) error
+	CreateTeamAuditLog(ctx context.Context, arg CreateTeamAuditLogParams) error
 	CreateUserAcademicProfileIgnoreConflict(ctx context.Context, arg CreateUserAcademicProfileIgnoreConflictParams) error
 	CurrentUserID(ctx context.Context) (string, error)
 	GetActiveClubMembership(ctx context.Context, arg GetActiveClubMembershipParams) (GetActiveClubMembershipRow, error)
+	GetActiveTeamMemberIDs(ctx context.Context, teamID pgtype.UUID) ([]uuid.UUID, error)
 	GetAdminPolicyBySlug(ctx context.Context, slug string) (GetAdminPolicyBySlugRow, error)
 	GetAnyOrganizerClubMembership(ctx context.Context, arg GetAnyOrganizerClubMembershipParams) (uuid.UUID, error)
+	GetAttendanceDisputeContext(ctx context.Context, id uuid.UUID) (GetAttendanceDisputeContextRow, error)
 	GetClubAnalyticsCounts(ctx context.Context, clubID uuid.UUID) (GetClubAnalyticsCountsRow, error)
 	GetClubByID(ctx context.Context, id uuid.UUID) (GetClubByIDRow, error)
+	GetEventForTeams(ctx context.Context, id uuid.UUID) (GetEventForTeamsRow, error)
 	GetLastPolicyAuditActor(ctx context.Context) (GetLastPolicyAuditActorRow, error)
 	GetNotificationPreferences(ctx context.Context, userID uuid.UUID) (GetNotificationPreferencesRow, error)
 	GetNotificationReadAt(ctx context.Context, arg GetNotificationReadAtParams) (pgtype.Timestamptz, error)
 	GetPublicUserBasic(ctx context.Context, id uuid.UUID) (GetPublicUserBasicRow, error)
 	GetPublishedPolicyBySlug(ctx context.Context, slug string) (GetPublishedPolicyBySlugRow, error)
+	GetSessionEventID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+	GetSessionEventLifecycle(ctx context.Context, id uuid.UUID) (GetSessionEventLifecycleRow, error)
+	// Phase F Increment 3: Attendance
+	GetSessionForQR(ctx context.Context, id uuid.UUID) (GetSessionForQRRow, error)
+	// Phase F Increment 2: Teams & Admin Teams
+	GetTeamByID(ctx context.Context, id uuid.UUID) (GetTeamByIDRow, error)
+	GetTeamEventID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	GetTeamForInvitationsCheck(ctx context.Context, id uuid.UUID) (GetTeamForInvitationsCheckRow, error)
 	GetUnreadNotificationCount(ctx context.Context, userID uuid.UUID) (int64, error)
 	GetUserAcademicProfileByUserID(ctx context.Context, userID uuid.UUID) (GetUserAcademicProfileByUserIDRow, error)
 	GetUserAcademicProfileDetailed(ctx context.Context, userID uuid.UUID) (GetUserAcademicProfileDetailedRow, error)
+	GetUserActiveRegistrationForEvent(ctx context.Context, arg GetUserActiveRegistrationForEventParams) (GetUserActiveRegistrationForEventRow, error)
+	GetUserActiveTeamForEvent(ctx context.Context, arg GetUserActiveTeamForEventParams) (pgtype.UUID, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error)
 	// Phase E Slice 1: Users, Academics, Policies, Field Definitions, Notifications, Dashboard
 	GetUserFullProfile(ctx context.Context, id uuid.UUID) (GetUserFullProfileRow, error)
@@ -47,7 +60,9 @@ type Querier interface {
 	HasClubMembershipRole(ctx context.Context, arg HasClubMembershipRoleParams) (bool, error)
 	HasPrimaryEventClubRole(ctx context.Context, arg HasPrimaryEventClubRoleParams) (bool, error)
 	IncrementUserSecurityVersion(ctx context.Context, dollar_1 uuid.UUID) error
+	InsertAttendanceAttempt(ctx context.Context, arg InsertAttendanceAttemptParams) error
 	InsertAuditLog(ctx context.Context, arg InsertAuditLogParams) error
+	IsEventOrganizerForTeams(ctx context.Context, arg IsEventOrganizerForTeamsParams) (bool, error)
 	ListAcademicBatchesByAdmissionYear(ctx context.Context, admissionYear int32) ([]uuid.UUID, error)
 	ListAcademicBatchesByProgramAndYears(ctx context.Context, arg ListAcademicBatchesByProgramAndYearsParams) ([]uuid.UUID, error)
 	ListAcademicBatchesWithProgram(ctx context.Context) ([]ListAcademicBatchesWithProgramRow, error)
@@ -56,6 +71,8 @@ type Querier interface {
 	ListClubMembersWithProfile(ctx context.Context, clubID uuid.UUID) ([]ListClubMembersWithProfileRow, error)
 	ListClubPendingApprovalEvents(ctx context.Context, dollar_1 []uuid.UUID) ([]ListClubPendingApprovalEventsRow, error)
 	ListClubRecentEvents(ctx context.Context, clubID uuid.UUID) ([]ListClubRecentEventsRow, error)
+	ListEventSessionsForExport(ctx context.Context, eventID uuid.UUID) ([]ListEventSessionsForExportRow, error)
+	ListEventTeamsAsc(ctx context.Context, arg ListEventTeamsAscParams) ([]ListEventTeamsAscRow, error)
 	ListFieldDefinitions(ctx context.Context) ([]ListFieldDefinitionsRow, error)
 	ListUpcomingRegisteredEvents(ctx context.Context, userID uuid.UUID) ([]ListUpcomingRegisteredEventsRow, error)
 	ListUserClubMembershipsWithClub(ctx context.Context, userID uuid.UUID) ([]ListUserClubMembershipsWithClubRow, error)

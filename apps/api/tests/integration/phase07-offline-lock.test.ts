@@ -129,30 +129,35 @@ describe('ATTENDANCE-07: Offline Attendance 24-Hour Lock Time Correction', () =>
     });
   };
 
-  it('1. Valid Late Sync (Primary Bug Fix): Scan < event_end + 24h, Sync > event_end + 24h -> ACCEPTED', async () => {
-    // Scan occurred 20 hours after event end (so it's BEFORE the 24h lock)
-    // But the current db time (sync time) is 30 hours after event end (AFTER the 24h lock)
-    const scanTimeMs = eventEndTimeMs + 20 * 60 * 60 * 1000; 
-    
-    const res = await runSync(studentAId, scanTimeMs);
-    assert.strictEqual(res.errors.length, 0);
-    assert.strictEqual(res.processed, 1);
+  it('1. DEC-04 V1 policy: syncOffline rejects with OFFLINE_SYNC_DISABLED before opening a DB transaction or invoking any RPC', async () => {
+    const txSpy = sinon.spy(adminPrisma, '$transaction');
+    const rawSpy = sinon.spy(adminPrisma, '$queryRaw');
+    const scanTimeMs = eventEndTimeMs + 20 * 60 * 60 * 1000;
+
+    await assert.rejects(
+      () => runSync(studentAId, scanTimeMs),
+      (err: any) => err?.statusCode === 403 && err?.message === 'OFFLINE_SYNC_DISABLED'
+    );
+    assert.strictEqual(txSpy.called, false, 'syncOffline must not open a database transaction when disabled');
+    assert.strictEqual(rawSpy.called, false, 'syncOffline must not invoke any offline RPC when disabled');
   });
 
-  it('2. Scan exactly at 24h boundary: Scan = event_end + 24h -> EVENT_LOCKED', async () => {
+  it('2. DEC-04 V1 policy: boundary-timed syncOffline also rejects with OFFLINE_SYNC_DISABLED', async () => {
     const scanTimeMs = eventEndTimeMs + 24 * 60 * 60 * 1000;
-    
-    const res = await runSync(studentBId, scanTimeMs);
-    assert.strictEqual(res.processed, 0);
-    assert.strictEqual(res.errors[0].error_code, 'EVENT_LOCKED', 'Exact boundary must follow >= semantics and reject');
+
+    await assert.rejects(
+      () => runSync(studentBId, scanTimeMs),
+      (err: any) => err?.statusCode === 403 && err?.message === 'OFFLINE_SYNC_DISABLED'
+    );
   });
 
-  it('3. Scan after 24h boundary: Scan > event_end + 24h -> EVENT_LOCKED', async () => {
+  it('3. DEC-04 V1 policy: late syncOffline also rejects with OFFLINE_SYNC_DISABLED', async () => {
     const scanTimeMs = eventEndTimeMs + 25 * 60 * 60 * 1000;
-    
-    const res = await runSync(studentBId, scanTimeMs);
-    assert.strictEqual(res.processed, 0);
-    assert.strictEqual(res.errors[0].error_code, 'EVENT_LOCKED');
+
+    await assert.rejects(
+      () => runSync(studentBId, scanTimeMs),
+      (err: any) => err?.statusCode === 403 && err?.message === 'OFFLINE_SYNC_DISABLED'
+    );
   });
 
   // Note: Test 4 (Valid On-Time Sync) would require a sync time BEFORE event_end + 24h.

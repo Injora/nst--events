@@ -457,6 +457,42 @@
       "enabled": true
     },
     {
+      "id": "go-phase-f-unit",
+      "description": "Run Phase F Go config, registrations, teams, and attendance unit tests with race detector",
+      "targets": ["services/backend"],
+      "phase": "F",
+      "category": "unit",
+      "toolchain": ["go"],
+      "env": {},
+      "services": [],
+      "command": "cd services/backend && go test -race -count=1 ./internal/config/... ./internal/modules/registrations/... ./internal/modules/teams/... ./internal/modules/attendance/...",
+      "mandatory_pr": true,
+      "profile": "fast",
+      "paths": ["services/backend/internal/config/**", "services/backend/internal/modules/registrations/**", "services/backend/internal/modules/teams/**", "services/backend/internal/modules/attendance/**"],
+      "timeout_seconds": 120,
+      "requires_docker": false,
+      "enabled": true
+    },
+    {
+      "id": "go-phase-f-integration",
+      "description": "Run Phase F DB privilege revocation, registrations concurrency, waitlist, and notification integration tests via PgBouncer",
+      "targets": ["services/backend"],
+      "phase": "F",
+      "category": "integration",
+      "toolchain": ["docker", "go"],
+      "env": {
+        "DB_QUERY_EXEC_MODE": "exec"
+      },
+      "services": ["postgres", "pgbouncer"],
+      "command": "./scripts/ci/services.sh run-pgbouncer-test exec",
+      "mandatory_pr": true,
+      "profile": "pr",
+      "paths": ["services/backend/internal/modules/registrations/**", "services/backend/internal/modules/teams/**", "services/backend/internal/modules/attendance/**", "services/backend/tests/integration/**", "packages/database/prisma/migrations/**"],
+      "timeout_seconds": 240,
+      "requires_docker": true,
+      "enabled": true
+    },
+    {
       "id": "infra-unit-scripts",
       "description": "Run active infrastructure unit tests (ci-schema-drift, deploy-rollout, ensure-dev-roles)",
       "targets": ["tests/unit"],

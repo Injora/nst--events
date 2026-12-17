@@ -213,15 +213,23 @@ $$;
 SELECT plan(14);
 
 -- Clean up
+DELETE FROM attendance_records;
+DELETE FROM attendance_sessions;
+DELETE FROM event_registration_responses;
+DELETE FROM event_form_fields;
+DELETE FROM event_clubs;
 DELETE FROM event_audience_batches;
 DELETE FROM club_memberships;
 
 DELETE FROM event_registrations;
 DELETE FROM teams;
 DELETE FROM events;
+DELETE FROM student_profile_values;
+DELETE FROM student_profiles;
 DELETE FROM public_profiles;
 DELETE FROM user_academic_profiles;
 DELETE FROM notifications;
+DELETE FROM audit_logs;
 DELETE FROM users;
 DELETE FROM academic_batches;
 DELETE FROM academic_programs;

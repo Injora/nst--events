@@ -166,6 +166,29 @@ export class AttendanceService {
    * Syncs offline attendance records via batch RPC.
    */
   async syncOffline(
+    _userId: string,
+    _payload: {
+      records: Array<{
+        user_id: string;
+        session_id: string;
+        scanned_token: string;
+        scan_timestamp: string;
+        device_id: string;
+        gps_lat: number;
+        gps_lng: number;
+        gps_accuracy: number;
+        mock_location_detected: boolean;
+        offline_seq: number;
+      }>;
+    }
+  ): Promise<never> {
+    throw new ForbiddenError('OFFLINE_SYNC_DISABLED');
+  }
+
+  /**
+   * Legacy offline sync implementation retained only for reference; disabled by DEC-04 V1 policy.
+   */
+  private async legacySyncOfflineDisabled(
     userId: string,
     payload: {
       records: Array<{

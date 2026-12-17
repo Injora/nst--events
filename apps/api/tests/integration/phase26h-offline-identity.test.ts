@@ -109,35 +109,41 @@ describe('ATTENDANCE-06: Offline Identity Binding BOLA Protection', () => {
     });
   };
 
-  it('Student A + payload user_id B -> Attendance credited to A (BOLA protection)', async () => {
+  it('Student A + payload user_id B -> rejected with OFFLINE_SYNC_DISABLED (V1)', async () => {
     const scanTimeMs = Date.now();
-    const res = await runSync(studentAId, studentBId, scanTimeMs);
-    console.log('SYNC RES:', res);
+    await assert.rejects(
+      () => runSync(studentAId, studentBId, scanTimeMs),
+      (err: any) => err?.statusCode === 403 && err?.message === 'OFFLINE_SYNC_DISABLED',
+    );
 
-    // Verify A got attendance
+    // Verify neither A nor B got attendance
     const recordsA = await adminPrisma.attendanceRecord.findMany({ where: { sessionId, userId: studentAId } });
-    assert.strictEqual(recordsA.length, 1, 'Student A should receive the attendance record');
-
-    // Verify B did NOT get attendance
-    const recordsB = await adminPrisma.attendanceRecord.findMany({ where: { sessionId, userId: studentBId } });
-    assert.strictEqual(recordsB.length, 0, 'Student B MUST NOT receive attendance (Vulnerability closed)');
-  });
-
-  it('Student A + malformed user_id -> Attendance credited to A', async () => {
-    const scanTimeMs = Date.now();
-    await runSync(studentAId, 'not-a-uuid', scanTimeMs);
-
-    // Should still succeed and not throw UUID cast error because the field is ignored
-    const recordsA = await adminPrisma.attendanceRecord.findMany({ where: { sessionId, userId: studentAId } });
-    assert.strictEqual(recordsA.length, 1, 'Student A still receives attendance despite malformed payload field');
-  });
-
-  it('Student B + normal sync -> Attendance credited to B', async () => {
-    const scanTimeMs = Date.now();
-    await runSync(studentBId, studentBId, scanTimeMs);
+    assert.strictEqual(recordsA.length, 0, 'Student A must not receive attendance when offline sync is disabled');
 
     const recordsB = await adminPrisma.attendanceRecord.findMany({ where: { sessionId, userId: studentBId } });
-    assert.strictEqual(recordsB.length, 1, 'Student B receives attendance');
+    assert.strictEqual(recordsB.length, 0, 'Student B MUST NOT receive attendance');
+  });
+
+  it('Student A + malformed user_id -> rejected with OFFLINE_SYNC_DISABLED (V1)', async () => {
+    const scanTimeMs = Date.now();
+    await assert.rejects(
+      () => runSync(studentAId, 'not-a-uuid', scanTimeMs),
+      (err: any) => err?.statusCode === 403 && err?.message === 'OFFLINE_SYNC_DISABLED',
+    );
+
+    const recordsA = await adminPrisma.attendanceRecord.findMany({ where: { sessionId, userId: studentAId } });
+    assert.strictEqual(recordsA.length, 0);
+  });
+
+  it('Student B + normal sync -> rejected with OFFLINE_SYNC_DISABLED (V1)', async () => {
+    const scanTimeMs = Date.now();
+    await assert.rejects(
+      () => runSync(studentBId, studentBId, scanTimeMs),
+      (err: any) => err?.statusCode === 403 && err?.message === 'OFFLINE_SYNC_DISABLED',
+    );
+
+    const recordsB = await adminPrisma.attendanceRecord.findMany({ where: { sessionId, userId: studentBId } });
+    assert.strictEqual(recordsB.length, 0);
   });
 
   it('STUDENT / unrelated CLUB_ADMIN cannot call manual POST /attendance/manual -> 403', async () => {

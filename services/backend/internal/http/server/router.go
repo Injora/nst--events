@@ -21,6 +21,7 @@ import (
 	"github.com/nst-sdc/nst--events/services/backend/internal/http/problem"
 	"github.com/nst-sdc/nst--events/services/backend/internal/modules/academics"
 	"github.com/nst-sdc/nst--events/services/backend/internal/modules/admin"
+	"github.com/nst-sdc/nst--events/services/backend/internal/modules/attendance"
 	"github.com/nst-sdc/nst--events/services/backend/internal/modules/clubs"
 	"github.com/nst-sdc/nst--events/services/backend/internal/modules/dashboard"
 	"github.com/nst-sdc/nst--events/services/backend/internal/modules/eventforms"
@@ -30,7 +31,9 @@ import (
 	"github.com/nst-sdc/nst--events/services/backend/internal/modules/notifications"
 	"github.com/nst-sdc/nst--events/services/backend/internal/modules/policies"
 	"github.com/nst-sdc/nst--events/services/backend/internal/modules/projects"
+	"github.com/nst-sdc/nst--events/services/backend/internal/modules/registrations"
 	"github.com/nst-sdc/nst--events/services/backend/internal/modules/students"
+	"github.com/nst-sdc/nst--events/services/backend/internal/modules/teams"
 	"github.com/nst-sdc/nst--events/services/backend/internal/modules/users"
 	"github.com/nst-sdc/nst--events/services/backend/internal/observability"
 )
@@ -109,6 +112,14 @@ func NewRouter(deps RouterDeps) http.Handler {
 			authz := middleware.NewAuthorizer(deps.Pool, deps.Logger)
 
 			// Phase E: Users (DEC-07 retained /users/* compatibility alongside /v1/users/*)
+			regHandler := registrations.NewHandler(deps.Pool)
+			regHandler.MountUserRoutes(r, authn)
+			attHandler := attendance.NewHandler(deps.Pool, deps.Logger, deps.Config.TOTPWindowSeconds)
+			attHandler.MountUserRoutes(r, authn)
+			attLimiter := func(next http.Handler) http.Handler { return next }
+			if deps.RateLimiter != nil {
+				attLimiter = deps.RateLimiter.Middleware("attendance")
+			}
 			usersHandler := users.NewHandler(deps.Pool)
 			r.Mount("/users", usersHandler.Routes(authn))
 			r.Mount("/v1/users", usersHandler.Routes(authn))
@@ -123,6 +134,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 			evHandler := events.NewHandler(deps.Pool)
 			evFormsHandler := eventforms.NewHandler(deps.Pool)
 			evResultsHandler := eventresults.NewHandler(deps.Pool)
+			teamsHandler := teams.NewHandler(deps.Pool)
 			adminHandler := admin.NewHandler(deps.Pool)
 
 			r.Route("/v1", func(v1 chi.Router) {
@@ -139,16 +151,29 @@ func NewRouter(deps RouterDeps) http.Handler {
 					evHandler.Mount(er, authn, optAuthn, authz)
 					evFormsHandler.Mount(er, authn, authz)
 					evResultsHandler.Mount(er, authn, optAuthn, authz)
+					regHandler.MountEventRoutes(er, authn, authz)
+					teamsHandler.MountEventRoutes(er, authn)
+					attHandler.MountEventRoutes(er, authn, authz)
+				})
+
+				v1.Route("/attendance", func(atr chi.Router) {
+					attHandler.MountAttendanceRoutes(atr, authn, authz, attLimiter)
+				})
+
+				v1.Route("/teams", func(tr chi.Router) {
+					// DEC-07 approved deprecated compatibility stub (returns [] for team leader)
+					tr.With(authn).Get("/{id}/invitations", handlers.TeamInvitationsCompat(deps.Pool))
+					teamsHandler.MountTeamRoutes(tr, authn)
 				})
 
 				v1.Route("/admin", func(ar chi.Router) {
 					ar.Mount("/policies", polHandler.AdminRoutes(authn, authz))
 					ar.Mount("/projects", projHandler.AdminRoutes(authn, authz))
+					ar.Route("/teams", func(atr chi.Router) {
+						teamsHandler.MountAdminRoutes(atr, authn, authz)
+					})
 					adminHandler.Mount(ar, authn, authz)
 				})
-
-				// DEC-07 approved deprecated compatibility stub (returns [] for team leader)
-				v1.With(authn).Get("/teams/{id}/invitations", handlers.TeamInvitationsCompat(deps.Pool))
 			})
 		}
 	}

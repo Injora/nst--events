@@ -39,6 +39,21 @@ func TestLoadFromEnvValid(t *testing.T) {
 	if cfg.MinAppVersion != "1.0.0" {
 		t.Fatalf("expected MinAppVersion 1.0.0, got %q", cfg.MinAppVersion)
 	}
+	if cfg.TOTPWindowSeconds != 30 {
+		t.Fatalf("expected TOTPWindowSeconds 30, got %d", cfg.TOTPWindowSeconds)
+	}
+	if cfg.AttendanceOfflineSyncEnabled {
+		t.Fatalf("expected AttendanceOfflineSyncEnabled false by default")
+	}
+}
+
+func TestRejectsOfflineSyncEnabled(t *testing.T) {
+	t.Parallel()
+	env := baseTestEnv()
+	env["ATTENDANCE_OFFLINE_SYNC_ENABLED"] = "true"
+	if _, err := LoadFromEnv(mapGetenv(env)); err == nil || !strings.Contains(err.Error(), "DEC-04") {
+		t.Fatalf("expected DEC-04 startup error when ATTENDANCE_OFFLINE_SYNC_ENABLED=true, got %v", err)
+	}
 }
 
 func TestAssertProductionConfig(t *testing.T) {

@@ -15,28 +15,30 @@ const defaultIPPepper = "nst-events-auth-ip-pepper-default-salt"
 
 // Config holds validated API runtime configuration.
 type Config struct {
-	NodeEnv                   string
-	Port                      int
-	DatabaseURL               string
-	DirectDatabaseURL         string
-	JWTSecret                 string
-	CookieSecret              string
-	GoogleClientID            string
-	GoogleClientSecret        string
-	GoogleCallbackURL         string
-	AllowedEmailDomains       []string
-	AllowedOrigins            []string
-	WebAppURL                 string
-	AllowInsecureCookiesLocal bool
-	EnableStoreReviewerLogin  bool
-	CampusCIDRBlocks          string
-	MinAppVersion             string
-	AuthEventsIPPepper        string
-	MetricsToken              string
-	RateLimitReplicas         int
-	RateLimitWindowSeconds    int
-	RateLimitUserMax          int
-	RateLimitUnauthMax        int
+	NodeEnv                      string
+	Port                         int
+	DatabaseURL                  string
+	DirectDatabaseURL            string
+	JWTSecret                    string
+	CookieSecret                 string
+	GoogleClientID               string
+	GoogleClientSecret           string
+	GoogleCallbackURL            string
+	AllowedEmailDomains          []string
+	AllowedOrigins               []string
+	WebAppURL                    string
+	AllowInsecureCookiesLocal    bool
+	EnableStoreReviewerLogin     bool
+	CampusCIDRBlocks             string
+	MinAppVersion                string
+	AuthEventsIPPepper           string
+	MetricsToken                 string
+	RateLimitReplicas            int
+	RateLimitWindowSeconds       int
+	RateLimitUserMax             int
+	RateLimitUnauthMax           int
+	TOTPWindowSeconds            int
+	AttendanceOfflineSyncEnabled bool
 }
 
 // LogValue redacts all sensitive credentials and tokens when Config is logged.
@@ -53,6 +55,8 @@ func (c Config) LogValue() slog.Value {
 		slog.String("metrics_token", "[REDACTED]"),
 		slog.String("min_app_version", c.MinAppVersion),
 		slog.Int("rate_limit_replicas", c.RateLimitReplicas),
+		slog.Int("totp_window_seconds", c.TOTPWindowSeconds),
+		slog.Bool("attendance_offline_sync_enabled", c.AttendanceOfflineSyncEnabled),
 	)
 }
 
@@ -136,28 +140,34 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 	}
 
 	cfg := Config{
-		NodeEnv:                   nodeEnv,
-		Port:                      port,
-		DatabaseURL:               dbURL,
-		DirectDatabaseURL:         directDBURL,
-		JWTSecret:                 jwtSecret,
-		CookieSecret:              cookieSecret,
-		GoogleClientID:            googleClientID,
-		GoogleClientSecret:        googleClientSecret,
-		GoogleCallbackURL:         googleCallbackURL,
-		AllowedEmailDomains:       splitCSV(getenv("ALLOWED_EMAIL_DOMAINS"), []string{"adypu.edu.in", "newtonschool.co"}),
-		AllowedOrigins:            splitCSV(getenv("ALLOWED_ORIGINS"), []string{"http://localhost:3000", "http://localhost:3001"}),
-		WebAppURL:                 webAppURL,
-		AllowInsecureCookiesLocal: parseBool(getenv("ALLOW_INSECURE_COOKIES_LOCAL_DEV"), false),
-		EnableStoreReviewerLogin:  parseBool(getenv("ENABLE_STORE_REVIEWER_LOGIN"), false),
-		CampusCIDRBlocks:          campusCIDRs(getenv),
-		MinAppVersion:             minAppVersion,
-		AuthEventsIPPepper:        ipPepper,
-		MetricsToken:              strings.TrimSpace(getenv("METRICS_TOKEN")),
-		RateLimitReplicas:         parsePositiveInt(getenv("RATE_LIMIT_REPLICAS"), 2),
-		RateLimitWindowSeconds:    parsePositiveInt(getenv("RATE_LIMIT_WINDOW_MS"), 15*60*1000) / 1000,
-		RateLimitUserMax:          parsePositiveInt(getenv("RATE_LIMIT_USER_MAX"), 2000),
-		RateLimitUnauthMax:        parsePositiveInt(getenv("RATE_LIMIT_UNAUTH_MAX"), 2000),
+		NodeEnv:                      nodeEnv,
+		Port:                         port,
+		DatabaseURL:                  dbURL,
+		DirectDatabaseURL:            directDBURL,
+		JWTSecret:                    jwtSecret,
+		CookieSecret:                 cookieSecret,
+		GoogleClientID:               googleClientID,
+		GoogleClientSecret:           googleClientSecret,
+		GoogleCallbackURL:            googleCallbackURL,
+		AllowedEmailDomains:          splitCSV(getenv("ALLOWED_EMAIL_DOMAINS"), []string{"adypu.edu.in", "newtonschool.co"}),
+		AllowedOrigins:               splitCSV(getenv("ALLOWED_ORIGINS"), []string{"http://localhost:3000", "http://localhost:3001"}),
+		WebAppURL:                    webAppURL,
+		AllowInsecureCookiesLocal:    parseBool(getenv("ALLOW_INSECURE_COOKIES_LOCAL_DEV"), false),
+		EnableStoreReviewerLogin:     parseBool(getenv("ENABLE_STORE_REVIEWER_LOGIN"), false),
+		CampusCIDRBlocks:             campusCIDRs(getenv),
+		MinAppVersion:                minAppVersion,
+		AuthEventsIPPepper:           ipPepper,
+		MetricsToken:                 strings.TrimSpace(getenv("METRICS_TOKEN")),
+		RateLimitReplicas:            parsePositiveInt(getenv("RATE_LIMIT_REPLICAS"), 2),
+		RateLimitWindowSeconds:       parsePositiveInt(getenv("RATE_LIMIT_WINDOW_MS"), 15*60*1000) / 1000,
+		RateLimitUserMax:             parsePositiveInt(getenv("RATE_LIMIT_USER_MAX"), 2000),
+		RateLimitUnauthMax:           parsePositiveInt(getenv("RATE_LIMIT_UNAUTH_MAX"), 2000),
+		TOTPWindowSeconds:            parsePositiveInt(getenv("TOTP_WINDOW_SECONDS"), 30),
+		AttendanceOfflineSyncEnabled: parseBool(getenv("ATTENDANCE_OFFLINE_SYNC_ENABLED"), false),
+	}
+
+	if cfg.AttendanceOfflineSyncEnabled {
+		return Config{}, errors.New("config: [DEC-04] ATTENDANCE_OFFLINE_SYNC_ENABLED=true is unsupported in V1; unverified offline sync is disabled")
 	}
 
 	if err := AssertProductionConfig(cfg); err != nil {

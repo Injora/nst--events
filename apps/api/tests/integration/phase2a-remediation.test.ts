@@ -458,13 +458,8 @@ describe('Phase 2A Remediation Integration Suite', () => {
           ],
         });
 
-      assert.strictEqual(res.status, 200);
-      assert.strictEqual(res.body.processed, 0);
-      assert.strictEqual(res.body.skipped, 1);
-      assert.strictEqual(res.body.errors.length, 1);
-      assert.strictEqual(res.body.errors[0].error_code, 'SESSION_CLOSED');
-      assert.strictEqual(res.body.errors[0].user_id, studentLeaderId);
-      assert.strictEqual(res.body.errors[0].batch_index, 0);
+      assert.strictEqual(res.status, 403);
+      assert.strictEqual(res.body.detail, 'OFFLINE_SYNC_DISABLED');
     });
 
     it('rejects forged future timestamp (> 5 minutes ahead) with FUTURE_TIMESTAMP', async () => {
@@ -492,13 +487,8 @@ describe('Phase 2A Remediation Integration Suite', () => {
           ],
         });
 
-      assert.strictEqual(res.status, 200);
-      assert.strictEqual(res.body.processed, 0);
-      assert.strictEqual(res.body.skipped, 1);
-      assert.strictEqual(res.body.errors.length, 1);
-      assert.strictEqual(res.body.errors[0].error_code, 'FUTURE_TIMESTAMP');
-      assert.strictEqual(res.body.errors[0].user_id, studentLeaderId);
-      assert.strictEqual(res.body.errors[0].batch_index, 0);
+      assert.strictEqual(res.status, 403);
+      assert.strictEqual(res.body.detail, 'OFFLINE_SYNC_DISABLED');
     });
 
     it('processes valid scan and isolates errors with multiple records, duplicate sequence IDs, and missing sequence IDs', async () => {
@@ -573,28 +563,8 @@ describe('Phase 2A Remediation Integration Suite', () => {
           ],
         });
 
-      assert.strictEqual(res.status, 200);
-      // Valid record was processed
-      assert.strictEqual(res.body.processed, 1);
-      // 3 invalid records were skipped
-      assert.strictEqual(res.body.skipped, 3);
-      assert.strictEqual(res.body.errors.length, 3);
-
-      // Verify each error maps to the exact batch index and offending user:
-      const err1 = res.body.errors.find((e: any) => e.batch_index === 1);
-      assert.ok(err1, 'Must have error for batch index 1');
-      assert.strictEqual(err1.error_code, 'SESSION_CLOSED');
-      assert.strictEqual(err1.user_id, studentLeaderId);
-
-      const err2 = res.body.errors.find((e: any) => e.batch_index === 2);
-      assert.ok(err2, 'Must have error for batch index 2');
-      assert.strictEqual(err2.error_code, 'FUTURE_TIMESTAMP');
-      assert.strictEqual(err2.user_id, studentLeaderId);
-
-      const err3 = res.body.errors.find((e: any) => e.batch_index === 3);
-      assert.ok(err3, 'Must have error for batch index 3');
-      assert.strictEqual(err3.error_code, 'SESSION_CLOSED');
-      assert.strictEqual(err3.user_id, studentMember1Id);
+      assert.strictEqual(res.status, 403);
+      assert.strictEqual(res.body.detail, 'OFFLINE_SYNC_DISABLED');
     });
   });
 

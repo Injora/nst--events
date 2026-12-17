@@ -329,7 +329,7 @@ describe('Phase 3C: Event Lifecycle Integrity, Cancellation, Archival, and Histo
       /U0006/ // 'EVENT_LOCKED'
     );
 
-    // 3. sync_offline_attendance_v9 must reject
+    // 3. sync_offline_attendance_v9 must be blocked at the DB boundary for nst_app (DEC-04)
     const offlinePayload = [
       {
         session_id: session.id,
@@ -346,12 +346,14 @@ describe('Phase 3C: Event Lifecycle Integrity, Cancellation, Archival, and Histo
       },
     ];
 
-    const syncRes: any = await withUserContext(studentId, async (tx) => {
-      return tx.$queryRaw`SELECT sync_offline_attendance_v9(${JSON.stringify(offlinePayload)}::jsonb) as res`;
-    });
-    const syncErrors = syncRes[0]?.res?.errors;
-    assert.ok(syncErrors && syncErrors.length > 0, 'Offline sync returned error');
-    assert.strictEqual(syncErrors[0].error_code, 'U0006', 'Error code was U0006 (EVENT_LOCKED)');
+    await assert.rejects(
+      async () => {
+        await withUserContext(studentId, async (tx) => {
+          return tx.$queryRaw`SELECT sync_offline_attendance_v9(${JSON.stringify(offlinePayload)}::jsonb) as res`;
+        });
+      },
+      /42501|permission denied/
+    );
   });
 
   it('4. Event archival lifecycle invariants and permissions', async () => {

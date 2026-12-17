@@ -2,6 +2,8 @@
 package events
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -791,9 +793,15 @@ func (h *Handler) createSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Title     string `json:"title"`
-		StartTime string `json:"start_time"`
-		EndTime   string `json:"end_time"`
+		Title            string   `json:"title"`
+		StartTime        string   `json:"start_time"`
+		EndTime          string   `json:"end_time"`
+		OpenAt           string   `json:"open_at"`
+		CloseAt          string   `json:"close_at"`
+		GeofenceRadius   *float64 `json:"geofence_radius"`
+		VenueLatitude    *float64 `json:"venue_latitude"`
+		VenueLongitude   *float64 `json:"venue_longitude"`
+		LocationAccuracy *float64 `json:"location_accuracy"`
 	}
 	if err := httputil.DecodeJSON(r, &body); err != nil {
 		httputil.HandleError(w, err)
@@ -805,17 +813,81 @@ func (h *Handler) createSession(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, httputil.BadRequest("title and valid start_time < end_time are required"))
 		return
 	}
+	openAt := st
+	if strings.TrimSpace(body.OpenAt) != "" {
+		parsed, pErr := time.Parse(time.RFC3339, body.OpenAt)
+		if pErr != nil {
+			httputil.HandleError(w, httputil.BadRequest("invalid open_at"))
+			return
+		}
+		openAt = parsed
+	}
+	closeAt := et
+	if strings.TrimSpace(body.CloseAt) != "" {
+		parsed, pErr := time.Parse(time.RFC3339, body.CloseAt)
+		if pErr != nil {
+			httputil.HandleError(w, httputil.BadRequest("invalid close_at"))
+			return
+		}
+		closeAt = parsed
+	}
+	if !closeAt.After(openAt) {
+		httputil.HandleError(w, httputil.BadRequest("open_at must be before close_at"))
+		return
+	}
+	geofenceRadius := 50.0
+	if body.GeofenceRadius != nil && *body.GeofenceRadius > 0 {
+		geofenceRadius = *body.GeofenceRadius
+	}
+
+	secretBytes := make([]byte, 32)
+	if _, rErr := rand.Read(secretBytes); rErr != nil {
+		httputil.HandleError(w, rErr)
+		return
+	}
+	qrSecret := hex.EncodeToString(secretBytes)
+
 	ctx := r.Context()
 	var sid uuid.UUID
 	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
+		var state, attType string
+		var isLocked bool
+		var evEndTime, dbNow time.Time
+		var sessionCount int
+		if qErr := tx.QueryRow(ctx, `
+			SELECT e.state::text, e.attendance_type::text, e.is_locked, e.end_time, now(),
+			       (SELECT COUNT(*)::int FROM attendance_sessions s WHERE s.event_id = e.id AND s.deleted_at IS NULL)
+			FROM events e
+			WHERE e.id = $1 AND e.deleted_at IS NULL
+		`, eid).Scan(&state, &attType, &isLocked, &evEndTime, &dbNow, &sessionCount); qErr != nil {
+			if errors.Is(qErr, pgx.ErrNoRows) {
+				return httputil.NotFound("Event not found")
+			}
+			return qErr
+		}
+		if state != "PUBLISHED" {
+			return httputil.UnprocessableEntity("Cannot add sessions to non-published events")
+		}
+		if attType == "SINGLE" && sessionCount > 0 {
+			return httputil.UnprocessableEntity("Event is configured for a single attendance session only.")
+		}
+		if isLocked || !evEndTime.Add(24*time.Hour).After(dbNow) {
+			return httputil.UnprocessableEntity("EVENT_LOCKED")
+		}
+
 		return tx.QueryRow(ctx, `
-			INSERT INTO attendance_sessions (id, event_id, title, start_time, end_time, updated_at)
-			VALUES (gen_random_uuid(), $1, $2, $3, $4, now())
+			INSERT INTO attendance_sessions (
+				id, event_id, title, start_time, end_time,
+				open_at, close_at, geofence_radius,
+				venue_latitude, venue_longitude, location_accuracy,
+				qr_secret, created_by, updated_at
+			)
+			VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now())
 			RETURNING id
-		`, eid, strings.TrimSpace(body.Title), st, et).Scan(&sid)
+		`, eid, strings.TrimSpace(body.Title), st, et, openAt, closeAt, geofenceRadius, body.VenueLatitude, body.VenueLongitude, body.LocationAccuracy, qrSecret, uid).Scan(&sid)
 	})
 	if err != nil {
 		httputil.HandleError(w, err)

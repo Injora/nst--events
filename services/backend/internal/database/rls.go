@@ -21,6 +21,15 @@ const rollbackTimeout = 2 * time.Second
 // app.user_id set via set_config('app.user_id', $1, true) (is_local = true).
 // Safe under PgBouncer transaction pooling: guarantees rollback on error, cancellation, or panic.
 func WithUserContext(ctx context.Context, pool *AppPool, userID uuid.UUID, fn func(q *sqlc.Queries) error) error {
+	return WithUserContextTx(ctx, pool, userID, func(_ pgx.Tx, q *sqlc.Queries) error {
+		return fn(q)
+	})
+}
+
+// WithUserContextTx executes fn inside a PostgreSQL transaction with transaction-local
+// app.user_id set via set_config('app.user_id', $1, true) (is_local = true), exposing both tx and sqlc Queries.
+// Safe under PgBouncer transaction pooling: guarantees rollback on error, cancellation, or panic.
+func WithUserContextTx(ctx context.Context, pool *AppPool, userID uuid.UUID, fn func(tx pgx.Tx, q *sqlc.Queries) error) error {
 	if pool == nil || pool.pool == nil {
 		return errors.New("database: AppPool is not initialized")
 	}
@@ -51,7 +60,7 @@ func WithUserContext(ctx context.Context, pool *AppPool, userID uuid.UUID, fn fu
 	}
 
 	q := sqlc.New(tx)
-	if err := fn(q); err != nil {
+	if err := fn(tx, q); err != nil {
 		return err
 	}
 
