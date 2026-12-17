@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -209,7 +210,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		args := []any{}
 		idx := 1
 		if stateFilter != "" {
-			q += ` AND e.state::text = $` + itoa(idx)
+			q += ` AND e.state::text = $` + strconv.Itoa(idx)
 			args = append(args, stateFilter)
 			idx++
 		}
@@ -218,11 +219,11 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 			if pErr != nil {
 				return httputil.BadRequest("invalid club_id")
 			}
-			q += ` AND ec.club_id = $` + itoa(idx)
+			q += ` AND ec.club_id = $` + strconv.Itoa(idx)
 			args = append(args, cid)
 			idx++
 		}
-		q += ` ORDER BY e.start_time DESC LIMIT $` + itoa(idx)
+		q += ` ORDER BY e.start_time DESC LIMIT $` + strconv.Itoa(idx)
 		args = append(args, limit)
 		rows, qErr := tx.Query(ctx, q, args...)
 		if qErr != nil {
@@ -1006,12 +1007,4 @@ func optText(p *string) pgtype.Text {
 		return pgtype.Text{}
 	}
 	return pgtype.Text{String: *p, Valid: true}
-}
-
-func itoa(v int) string {
-	const digits = "0123456789"
-	if v < 10 {
-		return string(digits[v])
-	}
-	return itoa(v/10) + string(digits[v%10])
 }

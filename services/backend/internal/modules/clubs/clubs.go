@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -119,12 +120,12 @@ func (h *Handler) queryClubsList(w http.ResponseWriter, r *http.Request, uid uui
 		args := []any{}
 		idx := 1
 		if searchQ != "" {
-			query += " AND c.name ILIKE $" + itoa(idx)
+			query += " AND c.name ILIKE $" + strconv.Itoa(idx)
 			args = append(args, "%"+searchQ+"%")
 			idx++
 		}
 		if cursorID != uuid.Nil {
-			query += " AND c.id > $" + itoa(idx)
+			query += " AND c.id > $" + strconv.Itoa(idx)
 			args = append(args, cursorID)
 			idx++
 		}
@@ -136,7 +137,7 @@ func (h *Handler) queryClubsList(w http.ResponseWriter, r *http.Request, uid uui
 		if order == "desc" {
 			dir = "DESC"
 		}
-		query += " ORDER BY " + col + " " + dir + ", c.id ASC LIMIT $" + itoa(idx)
+		query += " ORDER BY " + col + " " + dir + ", c.id ASC LIMIT $" + strconv.Itoa(idx)
 		args = append(args, limit+1)
 
 		rows, qErr := tx.Query(ctx, query, args...)
@@ -717,12 +718,4 @@ func nullableText(t pgtype.Text) any {
 		return nil
 	}
 	return t.String
-}
-
-func itoa(v int) string {
-	const digits = "0123456789"
-	if v < 10 {
-		return string(digits[v])
-	}
-	return itoa(v/10) + string(digits[v%10])
 }

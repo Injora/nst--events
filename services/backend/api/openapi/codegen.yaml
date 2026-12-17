@@ -3,7 +3,6 @@ package: openapi
 output: internal/http/openapi/openapi.gen.go
 generate:
   models: true
-  std-http-server: true
   embedded-spec: true
 output-options:
   skip-prune: true
