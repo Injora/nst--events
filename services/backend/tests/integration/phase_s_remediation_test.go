@@ -476,4 +476,24 @@ func TestPhaseSRemediationSuite(t *testing.T) {
 			t.Fatalf("expected valid PKCE redeem to succeed, got res=%v err=%v", res2, rErr2)
 		}
 	})
+
+	t.Run("E4_DynamicSQLBranchesAgainstPostgres", func(t *testing.T) {
+		// Exercise dynamic SQL filter/search/cursor branches across admin, clubs, events, registrations, and students.
+		endpoints := []string{
+			"/v1/admin/queue/jobs?status=PENDING&limit=5",
+			"/v1/admin/users?role=STUDENT&search=phase&limit=5",
+			"/v1/admin/students?status=ACTIVE&search=test&limit=5",
+			"/clubs?status=ACTIVE&search=PhaseS&limit=5",
+			"/v1/events?state=PUBLISHED&search=PhaseS&limit=5",
+			"/v1/events/public?search=PhaseS&limit=5",
+			"/v1/users/me/registrations?filter_status=REGISTERED&limit=5",
+			"/v1/students?search=stud&limit=5",
+		}
+		for _, ep := range endpoints {
+			rec := doReq(http.MethodGet, ep, platformAdminTok, nil)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("E4 dynamic SQL %s: got %d (%s)", ep, rec.Code, rec.Body.String())
+			}
+		}
+	})
 }

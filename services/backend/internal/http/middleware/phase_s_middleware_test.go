@@ -142,3 +142,25 @@ func TestSecurityHeadersHSTSAndCSPAndRecoverRedaction(t *testing.T) {
 		t.Fatalf("expected structured panic & stack log, got: %s", logOut)
 	}
 }
+
+func TestRequestLoggerRedactsSSETicketQueryParam(t *testing.T) {
+	t.Parallel()
+
+	var logBuf bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
+	mw := RequestLoggerAndMetrics(logger, nil)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/v1/notifications/live?ticket=sse_v1.supersecret.ticketvalue&token=jwt_abc", nil)
+	rec := httptest.NewRecorder()
+	mw.ServeHTTP(rec, req)
+
+	logOut := logBuf.String()
+	if strings.Contains(logOut, "supersecret") || strings.Contains(logOut, "sse_v1.") || strings.Contains(logOut, "jwt_abc") || strings.Contains(logOut, "ticket=") {
+		t.Fatalf("sensitive query parameter leaked into HTTP request log: %s", logOut)
+	}
+	if !strings.Contains(logOut, "http request completed") {
+		t.Fatalf("expected request completion log, got: %s", logOut)
+	}
+}
