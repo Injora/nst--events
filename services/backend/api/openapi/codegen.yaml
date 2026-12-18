@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/HEAD/configuration-schema.json
+package: openapi
+output: internal/http/openapi/openapi.gen.go
+generate:
+  models: true
+  embedded-spec: true
+output-options:
+  skip-prune: true
+

@@ -2,7 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: nst-n6-runner
-  namespace: nst-events
+  namespace: nst-ci-runners
   labels:
     app: nst-n6-runner
 spec:
@@ -30,7 +30,7 @@ spec:
       serviceAccountName: github-actions-deployer
       initContainers:
         - name: install-kubectl
-          image: bitnami/kubectl:latest
+          image: bitnami/kubectl:1.31.4
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh
@@ -41,7 +41,7 @@ spec:
               mountPath: /custom-bin
       containers:
         - name: dind
-          image: docker:dind
+          image: docker:27.4.1-dind
           securityContext:
             privileged: true
           args:

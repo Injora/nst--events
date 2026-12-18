@@ -24,7 +24,8 @@ export const useEventLive = (eventId: string) => {
       return;
     }
 
-    const sseUrl = `${API_BASE_URL}/v1/events/${eventId}/live?token=${token}`;
+    // SSEManager sends Authorization: Bearer <token> and Last-Event-ID headers; avoid putting JWTs in the URL.
+    const sseUrl = `${API_BASE_URL}/v1/events/${eventId}/live`;
 
     let manager = sseManagers.get(eventId);
     if (!manager) {

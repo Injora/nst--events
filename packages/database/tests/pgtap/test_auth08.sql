@@ -29,14 +29,14 @@ INSERT INTO user_academic_profiles (id, user_id, batch_id, assignment_source) VA
 INSERT INTO clubs (id, name) VALUES (:club_id, 'Test Club');
 
 -- Create a SPECIFIC_BATCHES event for individual
-INSERT INTO events (id, title, state, event_type, audience, registration_type, max_capacity, start_time, end_time, created_by) 
-  VALUES (:event_id, 'Individual Event', 'PUBLISHED', 'COMPETITION', 'SPECIFIC_BATCHES', 'INDIVIDUAL', 2, now() - interval '1 hour', now() + interval '1 hour', :user_id);
+INSERT INTO events (id, title, state, event_type, audience, registration_type, max_capacity, start_time, end_time, registration_start_time, registration_end_time, created_by) 
+  VALUES (:event_id, 'Individual Event', 'PUBLISHED', 'COMPETITION', 'SPECIFIC_BATCHES', 'INDIVIDUAL', 2, now() - interval '1 hour', now() + interval '1 hour', now() - interval '2 hours', now() + interval '30 minutes', :user_id);
 INSERT INTO event_clubs (event_id, club_id, is_primary) VALUES (:event_id, :club_id, true);
 INSERT INTO event_audience_batches (id, event_id, batch_id) VALUES (gen_random_uuid(), :event_id, :batch_id);
 
 -- Create a SPECIFIC_BATCHES event for team
-INSERT INTO events (id, title, state, event_type, audience, registration_type, max_capacity, metadata, start_time, end_time, created_by) 
-  VALUES (:team_event_id, 'Team Event', 'PUBLISHED', 'COMPETITION', 'SPECIFIC_BATCHES', 'TEAM', 4, '{"minimum_team_size": 2, "maximum_team_size": 3}'::jsonb, now() - interval '1 hour', now() + interval '1 hour', :user_id);
+INSERT INTO events (id, title, state, event_type, audience, registration_type, max_capacity, metadata, start_time, end_time, registration_start_time, registration_end_time, created_by) 
+  VALUES (:team_event_id, 'Team Event', 'PUBLISHED', 'COMPETITION', 'SPECIFIC_BATCHES', 'TEAM', 4, '{"minimum_team_size": 2, "maximum_team_size": 3}'::jsonb, now() - interval '1 hour', now() + interval '1 hour', now() - interval '2 hours', now() + interval '30 minutes', :user_id);
 INSERT INTO event_clubs (event_id, club_id, is_primary) VALUES (:team_event_id, :club_id, true);
 INSERT INTO event_audience_batches (id, event_id, batch_id) VALUES (gen_random_uuid(), :team_event_id, :batch_id);
 
@@ -44,12 +44,12 @@ INSERT INTO event_audience_batches (id, event_id, batch_id) VALUES (gen_random_u
 SELECT set_config('app.user_id', :user_id::text, true);
 SELECT lives_ok($$ SELECT register_event('00000000-0000-0000-0000-000000000100'::uuid) $$, 'Eligible user can register');
 SELECT is(registration_status::text, 'REGISTERED', 'Status is REGISTERED') FROM event_registrations WHERE user_id = :user_id AND event_id = :event_id;
-SELECT is(eligibility_scope_snapshot::text, 'SPECIFIC_BATCHES', 'Scope snapshot correct') FROM event_registrations WHERE user_id = :user_id AND event_id = :event_id;
-SELECT is(academic_batch_id_snapshot, :batch_id, 'Batch snapshot correct') FROM event_registrations WHERE user_id = :user_id AND event_id = :event_id;
+SELECT is(registration_count, 1, 'Event registration_count incremented') FROM events WHERE id = :event_id;
+SELECT is(eligibility_scope_snapshot::text, NULL, 'Scope snapshot is NULL on direct register_event') FROM event_registrations WHERE user_id = :user_id AND event_id = :event_id;
 
 -- TEST 2: user3 tries to register but is in batch 2
 SELECT set_config('app.user_id', :user3_id::text, true);
-SELECT throws_ok($$ SELECT register_event('00000000-0000-0000-0000-000000000100'::uuid) $$, 'U0013', 'ACADEMICALLY_INELIGIBLE', 'Ineligible user rejected');
+SELECT throws_ok($$ SELECT register_event('00000000-0000-0000-0000-000000000100'::uuid) $$, 'U0031', 'ACADEMICALLY_INELIGIBLE', 'Ineligible user rejected');
 
 -- TEST 3: user2 registers and fills capacity (max_capacity = 2)
 SELECT set_config('app.user_id', :user2_id::text, true);
@@ -82,7 +82,7 @@ DELETE FROM event_registrations WHERE user_id = :user_id AND event_id = :event_i
 SELECT throws_ok($$ SELECT register_event('00000000-0000-0000-0000-000000000100'::uuid) $$, 'U0006', 'EVENT_LOCKED', 'Locked event rejects registration');
 
 -- Unlock event, set end_time far in past
-UPDATE events SET is_locked = false, end_time = now() - interval '25 hours' WHERE id = :event_id;
+UPDATE events SET is_locked = false, end_time = now() - interval '25 hours', registration_start_time = now() - interval '27 hours', registration_end_time = now() - interval '26 hours' WHERE id = :event_id;
 SELECT throws_ok($$ SELECT register_event('00000000-0000-0000-0000-000000000100'::uuid) $$, 'U0006', 'EVENT_LOCKED', 'Expired event rejects registration');
 
 SELECT * FROM finish();

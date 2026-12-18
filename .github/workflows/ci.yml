@@ -31,7 +31,7 @@ jobs:
 
     services:
       postgres:
-        image: postgis/postgis:16-3.4
+        image: postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -47,24 +47,18 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v6.0.9
+        uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          version: 9.0.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: 'pnpm'
-
-      - name: Cache Turbo build outputs
-        uses: actions/cache@v4
-        with:
-          path: .turbo
-          key: ${{ runner.os }}-turbo-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-turbo-
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -73,7 +67,6 @@ jobs:
         env:
           SHADOW_DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/nst_events_shadow"
         run: |
-          # Prepare dedicated, isolated shadow database on disposable CI PostgreSQL instance
           PGPASSWORD=postgres psql -h localhost -p 5432 -U postgres -d postgres -c "DROP DATABASE IF EXISTS nst_events_shadow;"
           PGPASSWORD=postgres psql -h localhost -p 5432 -U postgres -d postgres -c "CREATE DATABASE nst_events_shadow;"
           PGPASSWORD=postgres psql -h localhost -p 5432 -U postgres -d postgres -c "DROP DATABASE IF EXISTS nst_events_test;"
@@ -101,113 +94,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
-    env:
-      DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/nst_events_test"
-      JWT_SECRET: "ci_test_jwt_secret_minimum_32_characters_long_xxxx"
-      COOKIE_SECRET: "ci_test_cookie_secret_min_32_characters_long_xx"
-      AUTH_EVENTS_IP_PEPPER: "ci_test_ip_pepper_minimum_32_characters_long_xxxx"
-      METRICS_TOKEN: "ci_test_metrics_token_minimum_32_characters_long_xxxx"
-
-    services:
-      postgres:
-        image: postgis/postgis:16-3.4
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: nst_events_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d nst_events_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 5
-
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      - name: Run canonical Docker smoke suite
+        run: python3 scripts/ci/runner.py --suite docker-smoke-node
 
-      - name: Build API Production Docker Image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: docker/Dockerfile.api
-          tags: nst-api:ci
-          load: true
-          push: false
-          cache-from: type=gha,scope=api
-          cache-to: type=gha,mode=max,scope=api
-
-      - name: Build Worker Production Docker Image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: docker/Dockerfile.worker
-          tags: nst-worker:ci
-          load: true
-          push: false
-          cache-from: type=gha,scope=worker
-          cache-to: type=gha,mode=max,scope=worker
-
-      - name: Smoke Testing API & Worker Container Startup
-        run: |
-          echo "=== Smoke Testing API Container Startup ==="
-          docker run -d --name ci-api-smoke \
-            --network host \
-            -e DATABASE_URL="${{ env.DATABASE_URL }}?schema=public" \
-            -e JWT_SECRET="${{ env.JWT_SECRET }}" \
-            -e COOKIE_SECRET="${{ env.COOKIE_SECRET }}" \
-            -e GOOGLE_CLIENT_ID="ci-dummy" \
-            -e GOOGLE_CLIENT_SECRET="ci-dummy" \
-            -e GOOGLE_CALLBACK_URL="http://localhost:3001/auth/google/callback" \
-            -e AUTH_EVENTS_IP_PEPPER="${{ env.AUTH_EVENTS_IP_PEPPER }}" \
-            -e METRICS_TOKEN="${{ env.METRICS_TOKEN }}" \
-            -e PORT=3001 \
-            nst-api:ci
-
-          API_HEALTHY=0
-          for i in $(seq 1 30); do
-            if curl -sf http://localhost:3001/health > /dev/null; then
-              echo "✅ API container started successfully and passed health check"
-              API_HEALTHY=1
-              break
-            fi
-            sleep 1
-          done
-
-          if [ "$API_HEALTHY" -ne 1 ]; then
-            echo "❌ API container failed to pass health check. Logs:"
-            docker logs ci-api-smoke
-            docker rm -f ci-api-smoke
-            exit 1
-          fi
-          docker rm -f ci-api-smoke
-
-          echo "=== Smoke Testing Worker Container Startup ==="
-          docker run -d --name ci-worker-smoke \
-            --network host \
-            -e DATABASE_URL="${{ env.DATABASE_URL }}?schema=public" \
-            -e WORKER_DATABASE_URL="${{ env.DATABASE_URL }}?schema=public" \
-            -e EXPO_ACCESS_TOKEN="dummy" \
-            nst-worker:ci
-
-          WORKER_HEALTHY=0
-          for i in $(seq 1 30); do
-            if curl -sf http://localhost:3002/health > /dev/null; then
-              echo "✅ Worker container started successfully and passed health check"
-              WORKER_HEALTHY=1
-              break
-            fi
-            sleep 1
-          done
-
-          if [ "$WORKER_HEALTHY" -ne 1 ]; then
-            echo "❌ Worker container failed to pass health check. Logs:"
-            docker logs ci-worker-smoke
-            docker rm -f ci-worker-smoke
-            exit 1
-          fi
-          docker rm -f ci-worker-smoke
+      - name: Cleanup CI-owned containers
+        if: always()
+        run: ./scripts/ci/services.sh clean

@@ -97,7 +97,8 @@ export function useNotificationInbox() {
       if (globalNotificationSSE) {
         globalNotificationSSE.disconnect();
       }
-      const sseUrl = `${API_BASE_URL}/v1/notifications/live?token=${token}`;
+      // SSEManager sends Authorization: Bearer <token> and Last-Event-ID headers; avoid putting JWTs in the URL.
+      const sseUrl = `${API_BASE_URL}/v1/notifications/live`;
       const manager = new SSEManager(sseUrl, token);
       globalNotificationSSE = manager;
       globalNotificationSSEToken = token;
@@ -110,6 +111,7 @@ export function useNotificationInbox() {
       manager.on('NOTIFICATION_CREATED', invalidateNotificationQueries);
       manager.on('NOTIFICATION_READ', invalidateNotificationQueries);
       manager.on('NOTIFICATIONS_READ_ALL', invalidateNotificationQueries);
+      manager.on('RESYNC_REQUIRED', invalidateNotificationQueries);
 
       manager.connect();
     }

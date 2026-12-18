@@ -1,0 +1,12 @@
+# Redocly CLI configuration for Phase A initial OpenAPI 3.1 contract.
+extends:
+  - recommended
+
+rules:
+  # Phase A only defines /health (200) and /ready (200, 503) infrastructure probes,
+  # which do not return 4XX responses in apps/api/src/app.ts.
+  operation-4xx-response: off
+  # DEC-04: POST /v1/attendance/sync-offline is intentionally disabled in V1 and always returns 403 OFFLINE_SYNC_DISABLED.
+  operation-2xx-response: off
+  # Chi prioritizes literal segments (e.g., /v1/events/public/{slug}, /v1/attendance/disputes/{id}) over parameterized siblings.
+  no-ambiguous-paths: off

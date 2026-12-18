@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { getWebAuthStore } from '../lib/auth-store';
-import { API_BASE_URL } from '../lib/api';
+import { apiClient, API_BASE_URL, ApiError } from '../lib/api';
 import { EventDetail } from './useEventDetail';
 
 export function useEventLiveUpdates(eventId: string) {
@@ -11,35 +11,61 @@ export function useEventLiveUpdates(eventId: string) {
     const authStore = getWebAuthStore();
     const token = authStore.accessToken;
 
-    if (!token) return;
+    if (!token || typeof EventSource === 'undefined') return;
 
-    // Do NOT log the tokenized URL to console or telemetry.
-    const sseUrl = `${API_BASE_URL}/v1/events/${eventId}/live?token=${token}`;
-    const eventSource = new EventSource(sseUrl);
+    let cancelled = false;
+    let eventSource: EventSource | null = null;
 
-    eventSource.onmessage = (e) => {
+    const connect = async () => {
+      let queryParam = `token=${encodeURIComponent(token)}`;
       try {
-        const data = JSON.parse(e.data);
-        
-        if (data.type === 'registration_count' && data.payload && typeof data.payload.count === 'number') {
-          // Immutably update the query cache, preserving other fields
-          queryClient.setQueryData<EventDetail>(['event', eventId], (oldEvent) => {
-            if (!oldEvent) return oldEvent;
-            return {
-              ...oldEvent,
-              registrationCount: data.payload.count,
-            };
-          });
+        const res = await apiClient<{ ticket: string }>('/v1/sse/ticket', {
+          method: 'POST',
+          body: JSON.stringify({ stream: 'event_live', event_id: eventId }),
+        });
+        if (res?.ticket) {
+          queryParam = `ticket=${encodeURIComponent(res.ticket)}`;
         }
-        
-        // waitlist_update and heartbeat are acknowledged per contract but require no UX change here.
       } catch (err) {
-        // Silent catch for JSON parse errors
+        // Only fall back to token query param if talking to a pre-ticket Node instance (404).
+        if (!(err instanceof ApiError && err.status === 404)) {
+          return;
+        }
       }
+
+      if (cancelled) return;
+
+      const sseUrl = `${API_BASE_URL}/v1/events/${eventId}/live?${queryParam}`;
+      eventSource = new EventSource(sseUrl);
+
+      eventSource.onmessage = (e) => {
+        try {
+          const data = JSON.parse(e.data);
+
+          if (data.type === 'registration_count' && data.payload && typeof data.payload.count === 'number') {
+            // Immutably update the query cache, preserving other fields
+            queryClient.setQueryData<EventDetail>(['event', eventId], (oldEvent) => {
+              if (!oldEvent) return oldEvent;
+              return {
+                ...oldEvent,
+                registrationCount: data.payload.count,
+              };
+            });
+          } else if (data.type === 'RESYNC_REQUIRED') {
+            queryClient.invalidateQueries({ queryKey: ['event', eventId] });
+          }
+          // waitlist_update and heartbeat are acknowledged per contract but require no UX change here.
+        } catch {
+          // Silent catch for JSON parse errors
+        }
+      };
     };
 
+    void connect();
+
     return () => {
-      eventSource.close();
+      cancelled = true;
+      eventSource?.close();
     };
   }, [eventId, queryClient]);
 }

@@ -1,0 +1,112 @@
+name: nst-events-ci
+
+services:
+  postgres:
+    # postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5 + postgresql-16-pgtap
+    build:
+      context: .
+      dockerfile: docker/ci/Dockerfile.postgres
+    image: nst-events-ci-postgres:local
+    platform: linux/amd64
+    container_name: nst-ci-postgres
+    labels:
+      com.nst-events.ci: "true"
+      com.nst-events.ci.role: "postgres"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ci_pg_admin_pw
+      POSTGRES_DB: nst_events
+    ports:
+      - "127.0.0.1:${CI_POSTGRES_HOST_PORT:-15432}:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d nst_events"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+    networks:
+      - ci-net
+
+  pgbouncer:
+    # edoburu/pgbouncer:v1.23.1-p3 (multi-arch: linux/amd64, linux/arm64)
+    image: edoburu/pgbouncer:v1.23.1-p3@sha256:377dec3c0e4a66a1077ec043e16a26ed5702a6d954011a7983a1457c2e070b1d
+    container_name: nst-ci-pgbouncer
+    labels:
+      com.nst-events.ci: "true"
+      com.nst-events.ci.role: "pgbouncer"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: nst_events_test
+      DB_USER: postgres
+      DB_PASSWORD: ci_pg_admin_pw
+      AUTH_USER: postgres
+      AUTH_QUERY: "SELECT usename, passwd FROM pg_shadow WHERE usename=$1"
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: 1000
+      DEFAULT_POOL_SIZE: 40
+      RESERVE_POOL_SIZE: 10
+      SERVER_RESET_QUERY: "DISCARD ALL"
+      AUTH_TYPE: scram-sha-256
+      LISTEN_PORT: 6432
+    ports:
+      - "127.0.0.1:${CI_PGBOUNCER_HOST_PORT:-16432}:6432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 6432 -U nst_app -d nst_events_test || exit 1"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+    networks:
+      - ci-net
+
+  ci-runner:
+    profiles: ["runner"]
+    build:
+      context: .
+      dockerfile: docker/ci/Dockerfile
+    image: nst-events-ci:local
+    container_name: nst-ci-runner
+    labels:
+      com.nst-events.ci: "true"
+      com.nst-events.ci.role: "runner"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      pgbouncer:
+        condition: service_started
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      - ci-node-modules:/workspace/node_modules
+      - ci-pnpm-store:/root/.local/share/pnpm/store
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      CI: "true"
+      CI_EXTERNAL_SERVICES: "1"
+      CI_POSTGRES_HOST: postgres
+      CI_POSTGRES_PORT: "5432"
+      CI_PGBOUNCER_HOST: pgbouncer
+      CI_PGBOUNCER_PORT: "6432"
+      CI_CONTAINER_EXEC: "1"
+    networks:
+      - ci-net
+
+networks:
+  ci-net:
+    name: nst-events-ci-net
+    labels:
+      com.nst-events.ci: "true"
+
+volumes:
+  ci-node-modules:
+    name: nst-events-ci-node-modules
+    labels:
+      com.nst-events.ci: "true"
+  ci-pnpm-store:
+    name: nst-events-ci-pnpm-store
+    labels:
+      com.nst-events.ci: "true"

@@ -1,0 +1,89 @@
+name: Go Backend Deploy (Gated)
+
+# Never triggered automatically on push or merge to main.
+# Deployment requires explicit workflow_dispatch and protected GitHub Environment approval.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target Kubernetes overlay environment'
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+      target_sha:
+        description: 'Immutable Git commit SHA whose GHCR images are already published'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: go-deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy-go:
+    name: Deploy Go Stack (${{ inputs.environment }})
+    runs-on: [self-hosted, linux, x64, n6]
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Checkout repository at target_sha
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_sha }}
+
+      - name: Validate immutable SHA format
+        env:
+          TARGET_SHA: ${{ inputs.target_sha }}
+        run: |
+          if ! printf '%s' "${TARGET_SHA}" | grep -Eq '^[a-fA-F0-9]{40}$'; then
+            echo "target_sha must be a full 40-char commit SHA (never latest)" >&2
+            exit 1
+          fi
+
+      - name: Render Kustomize overlay with immutable commit-SHA images
+        env:
+          OVERLAY: infrastructure/kubernetes/go/overlays/${{ inputs.environment }}
+          TARGET_SHA: ${{ inputs.target_sha }}
+        run: |
+          set -euo pipefail
+          cd "${OVERLAY}"
+          kustomize edit set image \
+            "ghcr.io/nst-sdc/nst-go-api=ghcr.io/nst-sdc/nst-go-api:${TARGET_SHA}" \
+            "ghcr.io/nst-sdc/nst-go-worker=ghcr.io/nst-sdc/nst-go-worker:${TARGET_SHA}"
+          kustomize build . > /tmp/go-deploy-rendered.yaml
+          if grep -q ':latest' /tmp/go-deploy-rendered.yaml; then
+            echo "Refusing deployment with :latest image tag" >&2
+            exit 1
+          fi
+
+      - name: Run forward-only Prisma migration Job
+        env:
+          TARGET_SHA: ${{ inputs.target_sha }}
+          TARGET_ENV: ${{ inputs.environment }}
+        run: |
+          set -euo pipefail
+          NS="nst-events"
+          if [ "${TARGET_ENV}" = "staging" ]; then
+            NS="nst-events-staging"
+          fi
+          SHORT_SHA="$(printf '%.8s' "${TARGET_SHA}")"
+          ./scripts/deploy-migration.sh "nst-db-migrate-${SHORT_SHA}" "ghcr.io/nst-sdc/nst-migrate:${TARGET_SHA}" "${NS}" 300s
+
+      - name: Apply Kustomize manifests and verify rollout
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+        run: |
+          set -euo pipefail
+          NS="nst-events"
+          if [ "${TARGET_ENV}" = "staging" ]; then
+            NS="nst-events-staging"
+          fi
+          kubectl apply -f /tmp/go-deploy-rendered.yaml
+          ./scripts/deploy-rollout.sh nst-api "${NS}" 300s --migration-applied
+          ./scripts/deploy-rollout.sh nst-worker "${NS}" 300s --migration-applied
+
