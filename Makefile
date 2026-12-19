@@ -54,7 +54,7 @@ ci-act:
 		echo "ERROR: Docker daemon is not running; 'act' requires Docker." >&2; \
 		exit 1; \
 	fi
-	act pull_request -W .github/workflows/go-backend-ci.yml
+	act pull_request -W .github/workflows/ci.yml
 
 ## ci-status: Report tool versions, Docker status, CI service health, and registered suites
 ci-status:

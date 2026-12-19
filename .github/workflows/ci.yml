@@ -88,3 +88,190 @@ jobs:
           ADMIN_DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/nst_events_test?schema=public"
           WORKER_DATABASE_URL: "postgresql://nst_worker:worker_password@localhost:5432/nst_events_test?schema=public"
         run: pnpm validate:ci
+
+  go-backend-validate:
+    name: Go Build, Vet, Test (-race), Lint & OpenAPI Codegen
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Go 1.27.5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: services/backend/go.sum
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          version: 9.0.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install pnpm workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install pinned actionlint (v1.7.7)
+        run: |
+          curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz" \
+            | tar -xz -C /usr/local/bin actionlint
+
+      - name: Run canonical Phase A & registry validation suites
+        run: |
+          python3 scripts/ci/runner.py --suite ci-registry-verify,ci-runner-self-test,workflows-actionlint,go-fmt-check,go-vet,go-build,go-test-race,openapi-lint,openapi-codegen-drift,shared-typecheck-and-test,infra-unit-scripts
+
+      - name: Run golangci-lint (v2.16.0)
+        uses: golangci/golangci-lint-action@9fae48acfc02a90574d7c304a1758ef9895495fa # v7
+        with:
+          version: v2.16.0
+          working-directory: services/backend
+
+  go-backend-integration:
+    name: Phase B PostgreSQL 16 + PostGIS + PgBouncer + pgTAP Integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Go 1.27.5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: services/backend/go.sum
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          version: 9.0.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install pnpm workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Start canonical CI PostgreSQL & PgBouncer services
+        run: docker compose -p nst-events-ci -f docker-compose.ci.yml up -d postgres pgbouncer
+
+      - name: Run canonical Phase B database, sqlc, and PgBouncer matrix suites
+        env:
+          CI_EXTERNAL_SERVICES: "1"
+        run: |
+          python3 scripts/ci/runner.py --suite prisma-validate-and-drift,sqlc-schema-and-drift,go-pgbouncer-exec,go-pgbouncer-simple
+
+      - name: Upload canonical normalized schema.sql & sqlc output artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: canonical-sqlc-schema
+          path: |
+            services/backend/db/schema.sql
+            services/backend/internal/database/sqlc/
+          retention-days: 1
+
+      - name: Run existing pgTAP test suite (baseline e05dbeb vs feature branch)
+        env:
+          PGTAP_COMPARE_BASELINE: "1"
+        run: ./scripts/ci/pgtap.sh
+
+      - name: Cleanup CI-owned containers
+        if: always()
+        run: ./scripts/ci/services.sh clean
+
+  node-workspace-validate:
+    name: Node.js & TypeScript Workspace CI (Turbo Lint, Typecheck, Test, Build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          version: 9.0.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install pnpm workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Start canonical CI PostgreSQL service
+        run: docker compose -p nst-events-ci -f docker-compose.ci.yml up -d postgres
+
+      - name: Run canonical Node.js/TypeScript workspace suites
+        env:
+          CI_EXTERNAL_SERVICES: "1"
+        run: |
+          python3 scripts/ci/runner.py --suite node-turbo-lint-typecheck,node-turbo-ci-full
+
+      - name: Cleanup CI-owned containers
+        if: always()
+        run: ./scripts/ci/services.sh clean
+
+  go-container-and-k8s:
+    name: Go Container Build, Trivy Scan, SBOM & Kustomize
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@b5ca514318bd6ebac0fb2aedd5d36ec1b5c232a2 # v3
+
+      - name: Validate Kustomize base and overlays
+        run: |
+          for dir in base overlays/dev overlays/staging overlays/production; do
+            echo "Validating infrastructure/kubernetes/go/${dir}"
+            kubectl kustomize "infrastructure/kubernetes/go/${dir}" >/dev/null
+          done
+
+      - name: Build Go API & Worker container images
+        run: |
+          docker buildx build --load \
+            -f docker/Dockerfile.go-api \
+            --build-arg GIT_COMMIT="${{ github.sha }}" \
+            -t "ghcr.io/nst-sdc/nst-go-api:${{ github.sha }}" .
+          docker buildx build --load \
+            -f docker/Dockerfile.go-worker \
+            --build-arg GIT_COMMIT="${{ github.sha }}" \
+            -t "ghcr.io/nst-sdc/nst-go-worker:${{ github.sha }}" .
+
+      - name: Scan Go API & Worker images with Trivy and generate CycloneDX SBOMs
+        run: |
+          for svc in nst-go-api nst-go-worker; do
+            IMG="ghcr.io/nst-sdc/${svc}:${{ github.sha }}"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              aquasec/trivy:0.58.1 image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "${IMG}"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "${{ github.workspace }}:/out" \
+              aquasec/trivy:0.58.1 image --format cyclonedx --output "/out/${svc}.sbom.cdx.json" "${IMG}"
+          done
+
+      - name: Upload SBOM artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: go-container-sboms
+          path: |
+            nst-go-api.sbom.cdx.json
+            nst-go-worker.sbom.cdx.json
+          retention-days: 7

@@ -2,7 +2,7 @@ name: Go Backend Deploy
 
 on:
   workflow_run:
-    workflows: ["Go Backend Images (Build & Publish)"]
+    workflows: ["CI"]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -21,34 +21,141 @@ on:
 
 permissions:
   contents: read
-  packages: read
+  packages: write
 
 concurrency:
-  group: go-deploy-${{ inputs.environment || 'production' }}
+  group: go-deploy-${{ github.event.workflow_run.head_sha || inputs.target_sha || github.ref }}
   cancel-in-progress: false
 
 jobs:
-  deploy-go:
-    name: Deploy Go Stack (${{ inputs.environment || 'production' }})
-    outputs:
-      target_env: ${{ steps.vars.outputs.target_env }}
-      target_sha: ${{ steps.vars.outputs.target_sha }}
-      short_sha: ${{ steps.vars.outputs.short_sha }}
+  build-images:
+    name: Build & Push Immutable Go Images
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'workflow_run' &&
-       github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_branch == 'main')
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    outputs:
+      target_sha: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Checkout repository at CI commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push nst-go-api (commit SHA tag)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.go-api
+          push: true
+          tags: ghcr.io/nst-sdc/nst-go-api:${{ github.event.workflow_run.head_sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push nst-go-worker (commit SHA tag)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.go-worker
+          push: true
+          tags: ghcr.io/nst-sdc/nst-go-worker:${{ github.event.workflow_run.head_sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push nst-migrate (commit SHA tag)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.migrate
+          push: true
+          tags: ghcr.io/nst-sdc/nst-migrate:${{ github.event.workflow_run.head_sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy-staging:
+    name: Deploy Go Stack (staging)
+    needs: [build-images]
+    if: >-
+      always() &&
+      ((github.event_name == 'workflow_dispatch' && inputs.environment == 'staging') ||
+       (github.event_name == 'workflow_run' && needs.build-images.result == 'success'))
     runs-on: [self-hosted, linux, x64, n6]
-    environment: ${{ inputs.environment || 'production' }}
+    environment: staging
     env:
-      TARGET_ENV: ${{ inputs.environment || 'production' }}
-      TARGET_SHA: ${{ inputs.target_sha || github.event.workflow_run.head_sha }}
+      TARGET_ENV: staging
+      TARGET_SHA: ${{ inputs.target_sha || needs.build-images.outputs.target_sha }}
     steps:
       - name: Checkout repository at target_sha
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.target_sha || github.event.workflow_run.head_sha }}
+          ref: ${{ inputs.target_sha || needs.build-images.outputs.target_sha }}
+
+      - name: Validate immutable SHA format
+        id: vars
+        run: |
+          if ! printf '%s' "${TARGET_SHA}" | grep -Eq '^[a-fA-F0-9]{40}$'; then
+            echo "target_sha must be a full 40-char commit SHA (never latest)" >&2
+            exit 1
+          fi
+
+      - name: Render Kustomize overlay with immutable commit-SHA images
+        run: |
+          set -euo pipefail
+          OVERLAY="infrastructure/kubernetes/go/overlays/${TARGET_ENV}"
+          kubectl kustomize "${OVERLAY}" \
+            | sed \
+              -e "s|ghcr.io/nst-sdc/nst-go-api:commit-sha|ghcr.io/nst-sdc/nst-go-api:${TARGET_SHA}|g" \
+              -e "s|ghcr.io/nst-sdc/nst-go-worker:commit-sha|ghcr.io/nst-sdc/nst-go-worker:${TARGET_SHA}|g" \
+            > /tmp/go-deploy-staging-rendered.yaml
+          if grep -Eq ':(latest|commit-sha)($|[^A-Za-z0-9_.-])' /tmp/go-deploy-staging-rendered.yaml; then
+            echo "Refusing deployment with unresolved :latest or :commit-sha image tag" >&2
+            exit 1
+          fi
+
+      - name: Run forward-only Prisma migration Job
+        run: |
+          set -euo pipefail
+          SHORT_SHA="$(printf '%.8s' "${TARGET_SHA}")"
+          ./scripts/deploy-migration.sh "nst-db-migrate-${SHORT_SHA}" "ghcr.io/nst-sdc/nst-migrate:${TARGET_SHA}" "nst-events-staging" 300s
+
+      - name: Apply Kustomize manifests and verify rollout
+        run: |
+          set -euo pipefail
+          kubectl apply -f /tmp/go-deploy-staging-rendered.yaml
+          ./scripts/deploy-rollout.sh nst-api "nst-events-staging" 300s --migration-applied
+          ./scripts/deploy-rollout.sh nst-worker "nst-events-staging" 300s --migration-applied
+
+  deploy-production:
+    name: Deploy Go Stack (production)
+    needs: [build-images, deploy-staging]
+    outputs:
+      target_sha: ${{ steps.vars.outputs.target_sha }}
+      short_sha: ${{ steps.vars.outputs.short_sha }}
+    if: >-
+      always() &&
+      ((github.event_name == 'workflow_dispatch' && inputs.environment == 'production') ||
+       (github.event_name == 'workflow_run' && needs.build-images.result == 'success' && needs.deploy-staging.result == 'success'))
+    runs-on: [self-hosted, linux, x64, n6]
+    environment: production
+    env:
+      TARGET_ENV: production
+      TARGET_SHA: ${{ inputs.target_sha || needs.build-images.outputs.target_sha }}
+    steps:
+      - name: Checkout repository at target_sha
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_sha || needs.build-images.outputs.target_sha }}
 
       - name: Validate immutable SHA format
         id: vars
@@ -59,7 +166,6 @@ jobs:
           fi
           SHORT_SHA="$(printf '%.8s' "${TARGET_SHA}")"
           {
-            echo "target_env=${TARGET_ENV}"
             echo "target_sha=${TARGET_SHA}"
             echo "short_sha=${SHORT_SHA}"
           } >> "$GITHUB_OUTPUT"
@@ -81,34 +187,26 @@ jobs:
       - name: Run forward-only Prisma migration Job
         run: |
           set -euo pipefail
-          NS="nst-events"
-          if [ "${TARGET_ENV}" = "staging" ]; then
-            NS="nst-events-staging"
-          fi
           SHORT_SHA="$(printf '%.8s' "${TARGET_SHA}")"
-          ./scripts/deploy-migration.sh "nst-db-migrate-${SHORT_SHA}" "ghcr.io/nst-sdc/nst-migrate:${TARGET_SHA}" "${NS}" 300s
+          ./scripts/deploy-migration.sh "nst-db-migrate-${SHORT_SHA}" "ghcr.io/nst-sdc/nst-migrate:${TARGET_SHA}" "nst-events" 300s
 
       - name: Apply Kustomize manifests and verify rollout
         run: |
           set -euo pipefail
-          NS="nst-events"
-          if [ "${TARGET_ENV}" = "staging" ]; then
-            NS="nst-events-staging"
-          fi
           kubectl apply -f /tmp/go-deploy-rendered.yaml
-          ./scripts/deploy-rollout.sh nst-api "${NS}" 300s --migration-applied
-          ./scripts/deploy-rollout.sh nst-worker "${NS}" 300s --migration-applied
+          ./scripts/deploy-rollout.sh nst-api "nst-events" 300s --migration-applied
+          ./scripts/deploy-rollout.sh nst-worker "nst-events" 300s --migration-applied
 
   update-mobile:
     name: Mobile Over-The-Air (OTA) Production Update
-    needs: deploy-go
-    if: ${{ needs.deploy-go.result == 'success' && needs.deploy-go.outputs.target_env == 'production' }}
+    needs: deploy-production
+    if: ${{ needs.deploy-production.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.deploy-go.outputs.target_sha }}
+          ref: ${{ needs.deploy-production.outputs.target_sha }}
 
       - name: Install pnpm
         uses: pnpm/action-setup@v6.0.9
@@ -142,7 +240,7 @@ jobs:
           EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: 319324933029-901cuprefv2br5qtdradc7e8t5vij3or.apps.googleusercontent.com
         run: |
           cd apps/mobile
-          eas update --channel production --environment production --message "Deploy ${{ needs.deploy-go.outputs.short_sha }}: auto-update" --non-interactive
+          eas update --channel production --environment production --message "Deploy ${{ needs.deploy-production.outputs.short_sha }}: auto-update" --non-interactive
 
       - name: Mobile OTA Summary
         if: always()
@@ -156,7 +254,7 @@ jobs:
             echo "| **Status** | **${STATUS}** |"
             echo "| **Channel** | \`production\` |"
             echo "| **Environment** | \`production\` |"
-            echo "| **Target Commit** | \`${{ needs.deploy-go.outputs.target_sha }}\` (\`${{ needs.deploy-go.outputs.short_sha }}\`) |"
+            echo "| **Target Commit** | \`${{ needs.deploy-production.outputs.target_sha }}\` (\`${{ needs.deploy-production.outputs.short_sha }}\`) |"
             echo ""
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$STATUS" = "success" ]; then
@@ -168,4 +266,3 @@ jobs:
           else
             echo "::error title=Mobile OTA Failed::EAS update publishing failed. Verify EXPO_TOKEN secret in GitHub settings."
           fi
-
