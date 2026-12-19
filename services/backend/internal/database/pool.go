@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -19,6 +20,22 @@ type AppPool struct {
 	queryExecMode pgx.QueryExecMode
 }
 
+// sanitizeDatabaseURL strips Prisma-only query parameters (such as "schema")
+// that PostgreSQL rejects as unrecognized startup configuration parameters in pgx.
+func sanitizeDatabaseURL(raw string) string {
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.RawQuery == "" {
+		return raw
+	}
+	q := parsed.Query()
+	if !q.Has("schema") {
+		return raw
+	}
+	q.Del("schema")
+	parsed.RawQuery = q.Encode()
+	return parsed.String()
+}
+
 // NewAppPool validates cfg, creates a pgxpool.Pool configured for PgBouncer transaction pooling,
 // and verifies startup connectivity with Ping.
 func NewAppPool(ctx context.Context, cfg Config) (*AppPool, error) {
@@ -26,7 +43,7 @@ func NewAppPool(ctx context.Context, cfg Config) (*AppPool, error) {
 		return nil, err
 	}
 
-	poolCfg, err := pgxpool.ParseConfig(cfg.DatabaseURL)
+	poolCfg, err := pgxpool.ParseConfig(sanitizeDatabaseURL(cfg.DatabaseURL))
 	if err != nil {
 		return nil, fmt.Errorf("database: parse DATABASE_URL (%s): %w", RedactedURL(cfg.DatabaseURL), err)
 	}
@@ -99,7 +116,7 @@ func NewDirectConn(ctx context.Context, cfg Config) (*DirectConn, error) {
 		cfg.ConnectTimeout = DefaultConnectTimeout
 	}
 
-	connCfg, err := pgx.ParseConfig(cfg.DirectDatabaseURL)
+	connCfg, err := pgx.ParseConfig(sanitizeDatabaseURL(cfg.DirectDatabaseURL))
 	if err != nil {
 		return nil, fmt.Errorf("database: parse DIRECT_DATABASE_URL (%s): %w", RedactedURL(cfg.DirectDatabaseURL), err)
 	}

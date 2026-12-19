@@ -43,3 +43,35 @@ func TestPoolInitializationErrorsAndNilShutdown(t *testing.T) {
 		t.Fatalf("nil DirectConn.Close() = %v, want nil", err)
 	}
 }
+
+func TestSanitizeDatabaseURL(t *testing.T) {
+	tests := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{
+			name: "strips prisma schema param only",
+			in:   "postgresql://user:pass@host:5432/nst_events?schema=public",
+			want: "postgresql://user:pass@host:5432/nst_events",
+		},
+		{
+			name: "preserves non-prisma params",
+			in:   "postgresql://user:pass@host:5432/nst_events?schema=public&sslmode=disable",
+			want: "postgresql://user:pass@host:5432/nst_events?sslmode=disable",
+		},
+		{
+			name: "leaves url without schema untouched",
+			in:   "postgresql://user:pass@host:5432/nst_events?sslmode=require",
+			want: "postgresql://user:pass@host:5432/nst_events?sslmode=require",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := sanitizeDatabaseURL(tc.in); got != tc.want {
+				t.Fatalf("sanitizeDatabaseURL(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+		})
+	}
+}

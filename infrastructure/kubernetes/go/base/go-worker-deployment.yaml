@@ -49,6 +49,12 @@ spec:
                 name: nst-go-config
             - secretRef:
                 name: nst-worker-secrets
+          env:
+            - name: METRICS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: nst-api-secrets
+                  key: METRICS_TOKEN
           startupProbe:
             httpGet:
               path: /ready
