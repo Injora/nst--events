@@ -1,8 +1,10 @@
-name: Go Backend Deploy (Gated)
+name: Go Backend Deploy
 
-# Never triggered automatically on push or merge to main.
-# Deployment requires explicit workflow_dispatch and protected GitHub Environment approval.
 on:
+  workflow_run:
+    workflows: ["Go Backend Images (Build & Publish)"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       environment:
@@ -22,23 +24,29 @@ permissions:
   packages: read
 
 concurrency:
-  group: go-deploy-${{ inputs.environment }}
+  group: go-deploy-${{ inputs.environment || 'production' }}
   cancel-in-progress: false
 
 jobs:
   deploy-go:
-    name: Deploy Go Stack (${{ inputs.environment }})
+    name: Deploy Go Stack (${{ inputs.environment || 'production' }})
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main')
     runs-on: [self-hosted, linux, x64, n6]
-    environment: ${{ inputs.environment }}
+    environment: ${{ inputs.environment || 'production' }}
+    env:
+      TARGET_ENV: ${{ inputs.environment || 'production' }}
+      TARGET_SHA: ${{ inputs.target_sha || github.event.workflow_run.head_sha }}
     steps:
       - name: Checkout repository at target_sha
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.target_sha }}
+          ref: ${{ inputs.target_sha || github.event.workflow_run.head_sha }}
 
       - name: Validate immutable SHA format
-        env:
-          TARGET_SHA: ${{ inputs.target_sha }}
         run: |
           if ! printf '%s' "${TARGET_SHA}" | grep -Eq '^[a-fA-F0-9]{40}$'; then
             echo "target_sha must be a full 40-char commit SHA (never latest)" >&2
@@ -46,25 +54,20 @@ jobs:
           fi
 
       - name: Render Kustomize overlay with immutable commit-SHA images
-        env:
-          OVERLAY: infrastructure/kubernetes/go/overlays/${{ inputs.environment }}
-          TARGET_SHA: ${{ inputs.target_sha }}
         run: |
           set -euo pipefail
-          cd "${OVERLAY}"
-          kustomize edit set image \
-            "ghcr.io/nst-sdc/nst-go-api=ghcr.io/nst-sdc/nst-go-api:${TARGET_SHA}" \
-            "ghcr.io/nst-sdc/nst-go-worker=ghcr.io/nst-sdc/nst-go-worker:${TARGET_SHA}"
-          kustomize build . > /tmp/go-deploy-rendered.yaml
-          if grep -q ':latest' /tmp/go-deploy-rendered.yaml; then
-            echo "Refusing deployment with :latest image tag" >&2
+          OVERLAY="infrastructure/kubernetes/go/overlays/${TARGET_ENV}"
+          kubectl kustomize "${OVERLAY}" \
+            | sed \
+              -e "s|ghcr.io/nst-sdc/nst-go-api:commit-sha|ghcr.io/nst-sdc/nst-go-api:${TARGET_SHA}|g" \
+              -e "s|ghcr.io/nst-sdc/nst-go-worker:commit-sha|ghcr.io/nst-sdc/nst-go-worker:${TARGET_SHA}|g" \
+            > /tmp/go-deploy-rendered.yaml
+          if grep -Eq ':(latest|commit-sha)($|[^A-Za-z0-9_.-])' /tmp/go-deploy-rendered.yaml; then
+            echo "Refusing deployment with unresolved :latest or :commit-sha image tag" >&2
             exit 1
           fi
 
       - name: Run forward-only Prisma migration Job
-        env:
-          TARGET_SHA: ${{ inputs.target_sha }}
-          TARGET_ENV: ${{ inputs.environment }}
         run: |
           set -euo pipefail
           NS="nst-events"
@@ -75,8 +78,6 @@ jobs:
           ./scripts/deploy-migration.sh "nst-db-migrate-${SHORT_SHA}" "ghcr.io/nst-sdc/nst-migrate:${TARGET_SHA}" "${NS}" 300s
 
       - name: Apply Kustomize manifests and verify rollout
-        env:
-          TARGET_ENV: ${{ inputs.environment }}
         run: |
           set -euo pipefail
           NS="nst-events"
