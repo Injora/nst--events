@@ -30,6 +30,10 @@ concurrency:
 jobs:
   deploy-go:
     name: Deploy Go Stack (${{ inputs.environment || 'production' }})
+    outputs:
+      target_env: ${{ steps.vars.outputs.target_env }}
+      target_sha: ${{ steps.vars.outputs.target_sha }}
+      short_sha: ${{ steps.vars.outputs.short_sha }}
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'workflow_run' &&
@@ -47,11 +51,18 @@ jobs:
           ref: ${{ inputs.target_sha || github.event.workflow_run.head_sha }}
 
       - name: Validate immutable SHA format
+        id: vars
         run: |
           if ! printf '%s' "${TARGET_SHA}" | grep -Eq '^[a-fA-F0-9]{40}$'; then
             echo "target_sha must be a full 40-char commit SHA (never latest)" >&2
             exit 1
           fi
+          SHORT_SHA="$(printf '%.8s' "${TARGET_SHA}")"
+          {
+            echo "target_env=${TARGET_ENV}"
+            echo "target_sha=${TARGET_SHA}"
+            echo "short_sha=${SHORT_SHA}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Render Kustomize overlay with immutable commit-SHA images
         run: |
@@ -87,4 +98,74 @@ jobs:
           kubectl apply -f /tmp/go-deploy-rendered.yaml
           ./scripts/deploy-rollout.sh nst-api "${NS}" 300s --migration-applied
           ./scripts/deploy-rollout.sh nst-worker "${NS}" 300s --migration-applied
+
+  update-mobile:
+    name: Mobile Over-The-Air (OTA) Production Update
+    needs: deploy-go
+    if: ${{ needs.deploy-go.result == 'success' && needs.deploy-go.outputs.target_env == 'production' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.deploy-go.outputs.target_sha }}
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6.0.9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Workspace Packages
+        run: |
+          pnpm --filter @nst/database build
+          pnpm --filter @nst/shared build
+
+      - name: Setup EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Publish Production EAS Update
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_PUBLIC_API_URL: https://events.nstsdc.org
+          EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 319324933029-4pnrpvheq5iglvtru53o10sduhovpfav.apps.googleusercontent.com
+          EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: 319324933029-85akm9aa4vt8vnscj69sdlt1lbv5rr0f.apps.googleusercontent.com
+          EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: 319324933029-901cuprefv2br5qtdradc7e8t5vij3or.apps.googleusercontent.com
+        run: |
+          cd apps/mobile
+          eas update --channel production --environment production --message "Deploy ${{ needs.deploy-go.outputs.short_sha }}: auto-update" --non-interactive
+
+      - name: Mobile OTA Summary
+        if: always()
+        run: |
+          STATUS="${{ job.status }}"
+          {
+            echo ""
+            echo "## 📱 Mobile OTA Update Summary"
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| **Status** | **${STATUS}** |"
+            echo "| **Channel** | \`production\` |"
+            echo "| **Environment** | \`production\` |"
+            echo "| **Target Commit** | \`${{ needs.deploy-go.outputs.target_sha }}\` (\`${{ needs.deploy-go.outputs.short_sha }}\`) |"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$STATUS" = "success" ]; then
+            echo "::notice title=Mobile OTA Succeeded::Production EAS update published to channel production."
+            {
+              echo "> [!NOTE]"
+              echo "> Mobile update successfully published to EAS \`production\` channel. Connected devices on version 1.0.0 will fetch it on load."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error title=Mobile OTA Failed::EAS update publishing failed. Verify EXPO_TOKEN secret in GitHub settings."
+          fi
 
