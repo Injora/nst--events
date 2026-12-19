@@ -88,8 +88,8 @@ jobs:
     needs: [build-images]
     if: >-
       always() &&
-      ((github.event_name == 'workflow_dispatch' && inputs.environment == 'staging') ||
-       (github.event_name == 'workflow_run' && needs.build-images.result == 'success'))
+      github.event_name == 'workflow_dispatch' &&
+      inputs.environment == 'staging'
     runs-on: [self-hosted, linux, x64, n6]
     environment: staging
     env:
@@ -138,14 +138,14 @@ jobs:
 
   deploy-production:
     name: Deploy Go Stack (production)
-    needs: [build-images, deploy-staging]
+    needs: [build-images]
     outputs:
       target_sha: ${{ steps.vars.outputs.target_sha }}
       short_sha: ${{ steps.vars.outputs.short_sha }}
     if: >-
       always() &&
       ((github.event_name == 'workflow_dispatch' && inputs.environment == 'production') ||
-       (github.event_name == 'workflow_run' && needs.build-images.result == 'success' && needs.deploy-staging.result == 'success'))
+       (github.event_name == 'workflow_run' && needs.build-images.result == 'success'))
     runs-on: [self-hosted, linux, x64, n6]
     environment: production
     env:
