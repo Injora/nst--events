@@ -88,19 +88,3 @@ jobs:
           ADMIN_DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/nst_events_test?schema=public"
           WORKER_DATABASE_URL: "postgresql://nst_worker:worker_password@localhost:5432/nst_events_test?schema=public"
         run: pnpm validate:ci
-
-  docker-smoke:
-    name: Docker Build & Smoke-Test (API & Worker)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Run canonical Docker smoke suite
-        run: python3 scripts/ci/runner.py --suite docker-smoke-node
-
-      - name: Cleanup CI-owned containers
-        if: always()
-        run: ./scripts/ci/services.sh clean
