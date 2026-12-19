@@ -69,8 +69,8 @@ func TestSanitizeDatabaseURL(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := sanitizeDatabaseURL(tc.in); got != tc.want {
-				t.Fatalf("sanitizeDatabaseURL(%q) = %q, want %q", tc.in, got, tc.want)
+			if got := SanitizeDatabaseURL(tc.in); got != tc.want {
+				t.Fatalf("SanitizeDatabaseURL(%q) = %q, want %q", tc.in, got, tc.want)
 			}
 		})
 	}

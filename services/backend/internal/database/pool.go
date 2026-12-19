@@ -20,9 +20,9 @@ type AppPool struct {
 	queryExecMode pgx.QueryExecMode
 }
 
-// sanitizeDatabaseURL strips Prisma-only query parameters (such as "schema")
+// SanitizeDatabaseURL strips Prisma-only query parameters (such as "schema")
 // that PostgreSQL rejects as unrecognized startup configuration parameters in pgx.
-func sanitizeDatabaseURL(raw string) string {
+func SanitizeDatabaseURL(raw string) string {
 	parsed, err := url.Parse(raw)
 	if err != nil || parsed.RawQuery == "" {
 		return raw
@@ -43,7 +43,7 @@ func NewAppPool(ctx context.Context, cfg Config) (*AppPool, error) {
 		return nil, err
 	}
 
-	poolCfg, err := pgxpool.ParseConfig(sanitizeDatabaseURL(cfg.DatabaseURL))
+	poolCfg, err := pgxpool.ParseConfig(SanitizeDatabaseURL(cfg.DatabaseURL))
 	if err != nil {
 		return nil, fmt.Errorf("database: parse DATABASE_URL (%s): %w", RedactedURL(cfg.DatabaseURL), err)
 	}
@@ -116,7 +116,7 @@ func NewDirectConn(ctx context.Context, cfg Config) (*DirectConn, error) {
 		cfg.ConnectTimeout = DefaultConnectTimeout
 	}
 
-	connCfg, err := pgx.ParseConfig(sanitizeDatabaseURL(cfg.DirectDatabaseURL))
+	connCfg, err := pgx.ParseConfig(SanitizeDatabaseURL(cfg.DirectDatabaseURL))
 	if err != nil {
 		return nil, fmt.Errorf("database: parse DIRECT_DATABASE_URL (%s): %w", RedactedURL(cfg.DirectDatabaseURL), err)
 	}

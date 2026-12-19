@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nst-sdc/nst--events/services/backend/internal/config"
+	"github.com/nst-sdc/nst--events/services/backend/internal/database"
 	"github.com/nst-sdc/nst--events/services/backend/internal/observability"
 	"github.com/nst-sdc/nst--events/services/backend/internal/worker"
 )
@@ -37,7 +38,7 @@ func run(logger *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	poolCfg, err := pgxpool.ParseConfig(cfg.WorkerDatabaseURL)
+	poolCfg, err := pgxpool.ParseConfig(database.SanitizeDatabaseURL(cfg.WorkerDatabaseURL))
 	if err != nil {
 		return fmt.Errorf("parse WORKER_DATABASE_URL: %w", err)
 	}

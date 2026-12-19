@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/nst-sdc/nst--events/services/backend/internal/database"
 )
 
 // RateLimitBucket identifies one of the 6 canonical NST-Events rate-limit buckets.
@@ -331,7 +332,7 @@ func (c *RateLimitSettingsCache) RunSyncLoop(ctx context.Context, directDSN stri
 }
 
 func (c *RateLimitSettingsCache) listenOnce(ctx context.Context, directDSN string) error {
-	conn, err := pgx.Connect(ctx, directDSN)
+	conn, err := pgx.Connect(ctx, database.SanitizeDatabaseURL(directDSN))
 	if err != nil {
 		return err
 	}

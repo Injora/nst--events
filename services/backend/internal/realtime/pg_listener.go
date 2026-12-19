@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/nst-sdc/nst--events/services/backend/internal/database"
 	"github.com/nst-sdc/nst--events/services/backend/internal/observability"
 )
 
@@ -312,7 +313,7 @@ func (l *PGListener) runOnceSafe(ctx context.Context) (panicked bool, err error)
 }
 
 func (l *PGListener) runOnce(ctx context.Context) error {
-	conn, err := pgx.Connect(ctx, l.directDSN)
+	conn, err := pgx.Connect(ctx, database.SanitizeDatabaseURL(l.directDSN))
 	if err != nil {
 		return err
 	}
