@@ -84,8 +84,18 @@ const executeFetch = async (url: string, init: RequestInit): Promise<Response> =
   }
 };
 
+const isPublicAuthEndpoint = (endpoint: string): boolean => {
+  const path = endpoint.split('?')[0];
+  return (
+    path === '/auth/mobile/login-id-token' ||
+    path === '/auth/mobile/exchange' ||
+    path === '/auth/refresh'
+  );
+};
+
 export const apiClient = async (endpoint: string, options: RequestInit = {}) => {
-  const token = useAuthStore.getState().accessToken;
+  const skipAuthRefresh = isPublicAuthEndpoint(endpoint);
+  const token = skipAuthRefresh ? null : useAuthStore.getState().accessToken;
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'X-App-Version': APP_VERSION,
@@ -177,6 +187,7 @@ export const apiClient = async (endpoint: string, options: RequestInit = {}) => 
           errorBody.detail ||
           errorBody.message ||
           errorBody.error ||
+          errorBody.title ||
           'API Request Failed';
         throw { status: retryResponse.status, message, body: errorBody };
       }
@@ -221,6 +232,7 @@ export const apiClient = async (endpoint: string, options: RequestInit = {}) => 
       errorBody.detail ||
       errorBody.message ||
       errorBody.error ||
+      errorBody.title ||
       'API Request Failed';
     const retryHeader = response.headers?.get?.('retry-after');
     const retryAfter = retryHeader ? parseInt(retryHeader, 10) : errorBody?.retryAfter;
