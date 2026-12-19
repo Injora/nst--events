@@ -34,6 +34,19 @@ spec:
       ports:
         - protocol: TCP
           port: 5432
+    # Cluster DNS (CoreDNS) so Service names such as nst-postgres-service resolve
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
     # External HTTPS for Google OIDC JWKS / token exchange
     - ports:
         - protocol: TCP
@@ -133,6 +146,19 @@ spec:
       ports:
         - protocol: TCP
           port: 5432
+    # Cluster DNS (CoreDNS) so Service names such as nst-postgres-service resolve
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
     # External HTTPS for Expo Push API v2
     - ports:
         - protocol: TCP
