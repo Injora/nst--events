@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { getWebAuthStore } from '../lib/auth-store';
-import { apiClient, API_BASE_URL, ApiError } from '../lib/api';
+import { apiClient, API_BASE_URL } from '../lib/api';
 
 export function useRealtimeNotifications() {
   const queryClient = useQueryClient();
@@ -22,21 +22,27 @@ export function useRealtimeNotifications() {
 
     let cancelled = false;
 
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let retries = 0;
+    const reconnect = () => {
+      if (cancelled || timer !== undefined) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        void connect();
+      }, Math.min(30000, 1000 * 2 ** retries++));
+    };
     const connect = async () => {
-      let queryParam = `token=${encodeURIComponent(accessToken)}`;
+      let queryParam: string;
       try {
         const res = await apiClient<{ ticket: string }>('/v1/sse/ticket', {
           method: 'POST',
           body: JSON.stringify({ stream: 'notifications_live' }),
         });
-        if (res?.ticket) {
-          queryParam = `ticket=${encodeURIComponent(res.ticket)}`;
-        }
-      } catch (err) {
-        // Only fall back to token query param if talking to a pre-ticket Node instance (404).
-        if (!(err instanceof ApiError && err.status === 404)) {
-          return;
-        }
+        if (!res?.ticket) return reconnect();
+        queryParam = `ticket=${encodeURIComponent(res.ticket)}`;
+      } catch {
+        if (getWebAuthStore().accessToken) reconnect();
+        return;
       }
 
       if (cancelled) return;
@@ -49,6 +55,7 @@ export function useRealtimeNotifications() {
       // When the connection opens (or reconnects natively), we fetch from REST
       // to ensure no notifications were missed while the connection was down.
       es.onopen = () => {
+        retries = 0;
         queryClient.invalidateQueries({ queryKey: ['notifications'] });
       };
 
@@ -93,12 +100,9 @@ export function useRealtimeNotifications() {
       };
 
       es.onerror = () => {
-        // EventSource automatically attempts to reconnect on error.
-        // We don't implement a custom reconnect loop to avoid aggressive polling.
-        // However, if authentication fails (401), we should close it to prevent infinite loops.
-        if (es.readyState === EventSource.CLOSED) {
-          eventSourceRef.current = null;
-        }
+        es.close();
+        eventSourceRef.current = null;
+        reconnect();
       };
     };
 
@@ -106,6 +110,7 @@ export function useRealtimeNotifications() {
 
     return () => {
       cancelled = true;
+      clearTimeout(timer);
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
         eventSourceRef.current = null;

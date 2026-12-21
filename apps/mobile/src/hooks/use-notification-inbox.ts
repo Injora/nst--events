@@ -99,7 +99,7 @@ export function useNotificationInbox() {
       }
       // SSEManager sends Authorization: Bearer <token> and Last-Event-ID headers; avoid putting JWTs in the URL.
       const sseUrl = `${API_BASE_URL}/v1/notifications/live`;
-      const manager = new SSEManager(sseUrl, token);
+      const manager = new SSEManager(sseUrl, () => useAuthStore.getState().accessToken);
       globalNotificationSSE = manager;
       globalNotificationSSEToken = token;
 

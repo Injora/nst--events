@@ -29,7 +29,7 @@ export const useEventLive = (eventId: string) => {
 
     let manager = sseManagers.get(eventId);
     if (!manager) {
-      manager = new SSEManager(sseUrl, token);
+      manager = new SSEManager(sseUrl, () => useAuthStore.getState().accessToken);
       sseManagers.set(eventId, manager);
     }
 

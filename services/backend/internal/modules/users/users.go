@@ -59,6 +59,7 @@ func (h *Handler) Routes(authn func(http.Handler) http.Handler) chi.Router {
 	r.Patch("/me", h.updateMe)
 	r.Get("/{id}/profile", h.getPublicProfile)
 	r.Post("/me/push-token", h.registerPushToken)
+	r.Delete("/me/push-token", h.removePushToken)
 	return r
 }
 
@@ -221,6 +222,35 @@ func (h *Handler) getPublicProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, resp)
+}
+
+func (h *Handler) removePushToken(w http.ResponseWriter, r *http.Request) {
+	uid, err := httputil.RequireUserID(r)
+	if err != nil {
+		httputil.HandleError(w, err)
+		return
+	}
+	var body struct {
+		DeviceID string `json:"device_id"`
+	}
+	if err := httputil.DecodeJSON(r, &body); err != nil {
+		httputil.HandleError(w, err)
+		return
+	}
+	if body.DeviceID == "" || len(body.DeviceID) > 128 {
+		httputil.HandleError(w, httputil.BadRequest("invalid device_id"))
+		return
+	}
+	ctx := r.Context()
+	err = database.WithUserContextTx(ctx, h.pool, uid, func(tx pgx.Tx, _ *sqlc.Queries) error {
+		_, err := tx.Exec(ctx, "DELETE FROM push_tokens WHERE user_id=$1 AND device_id=$2", uid, body.DeviceID)
+		return err
+	})
+	if err != nil {
+		httputil.HandleError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) registerPushToken(w http.ResponseWriter, r *http.Request) {

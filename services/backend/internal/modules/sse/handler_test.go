@@ -181,6 +181,14 @@ func TestSSEAuthValidationAndHeaders(t *testing.T) {
 	}
 }
 
+func TestFullReplayRequestsInboxResync(t *testing.T) {
+	h := Handler{store: &mockStore{missed: make([]MissedNotification, 50)}}
+	frames := h.buildNotificationCatchUp(t.Context(), uuid.New(), uuid.NewString())
+	if len(frames) != 1 || !strings.Contains(string(frames[0].RawJSON), "RESYNC_REQUIRED") {
+		t.Fatal("full replay must resync")
+	}
+}
+
 func TestSSENotificationsLastEventIDReplayAndRevocation(t *testing.T) {
 	userID := uuid.New()
 	cursorID := uuid.New()

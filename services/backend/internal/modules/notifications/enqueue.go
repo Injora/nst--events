@@ -42,19 +42,23 @@ func Enqueue(ctx context.Context, tx pgx.Tx, p EnqueueParams) error {
 		metaJSON = string(raw)
 	}
 
-	var originalUID string
-	_ = tx.QueryRow(ctx, "SELECT COALESCE(current_setting('app.user_id', true), '')").Scan(&originalUID)
+	return pgx.BeginFunc(ctx, tx, func(inner pgx.Tx) error {
+		var originalUID string
+		if err := inner.QueryRow(ctx, "SELECT COALESCE(current_setting('app.user_id', true), '')").Scan(&originalUID); err != nil {
+			return fmt.Errorf("read caller: %w", err)
+		}
+		if err := enqueueRecipient(ctx, inner, p, metaJSON); err != nil {
+			return err
+		}
+		if _, err := inner.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", originalUID); err != nil {
+			return fmt.Errorf("restore caller: %w", err)
+		}
+		return nil
+	})
+}
 
-	if _, err := tx.Exec(ctx, "SAVEPOINT nst_enqueue_notif"); err != nil {
-		return err
-	}
-	restore := func() {
-		_, _ = tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", originalUID)
-	}
-
+func enqueueRecipient(ctx context.Context, tx pgx.Tx, p EnqueueParams, metaJSON string) error {
 	if _, err := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", p.UserID.String()); err != nil {
-		_, _ = tx.Exec(ctx, "ROLLBACK TO SAVEPOINT nst_enqueue_notif")
-		restore()
 		return err
 	}
 
@@ -82,8 +86,6 @@ func Enqueue(ctx context.Context, tx pgx.Tx, p EnqueueParams) error {
 				}
 			}
 		} else if !errors.Is(err, pgx.ErrNoRows) {
-			_, _ = tx.Exec(ctx, "ROLLBACK TO SAVEPOINT nst_enqueue_notif")
-			restore()
 			return err
 		}
 	}
@@ -103,25 +105,26 @@ func Enqueue(ctx context.Context, tx pgx.Tx, p EnqueueParams) error {
 		RETURNING id
 	`, p.UserID, p.Title, p.Body, p.Type, metaJSON, idemKey).Scan(&notifID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		_, _ = tx.Exec(ctx, "ROLLBACK TO SAVEPOINT nst_enqueue_notif")
-		restore()
 		return err
 	}
 
+	if notifID != uuid.Nil {
+		if _, err := tx.Exec(ctx, `SELECT pg_notify('user_'||$1::text||'_notifications_live',
+			json_build_object('type','NOTIFICATION_CREATED','notification',json_build_object('id',$2::text,'type',$3::text))::text)`, p.UserID.String(), notifID.String(), p.Type); err != nil {
+			return fmt.Errorf("publish notification: %w", err)
+		}
+	}
 	if notifID != uuid.Nil && pushEnabled {
 		_, jErr := tx.Exec(ctx, `
 			INSERT INTO notification_jobs (id, status, priority, payload, idempotency_key, available_at, updated_at)
-			VALUES (gen_random_uuid(), 'PENDING', $1, $2::text::jsonb, $3, now(), now())
+			VALUES (gen_random_uuid(), 'PENDING', $1, jsonb_build_object('version',1,'job_type','SEND_PUSH',
+				'notification_id',$2::text,'user_id',$4::text,'title',$5::text,'body',$6::text,'metadata',$7::text::jsonb,'notification_type',$8::text), $3, now(), now())
 			ON CONFLICT (idempotency_key) DO NOTHING
-		`, p.Priority, `{"notification_id":"`+notifID.String()+`","user_id":"`+p.UserID.String()+`"}`, "job:"+idemKey)
+		`, p.Priority, notifID.String(), "job:"+idemKey, p.UserID.String(), p.Title, p.Body, metaJSON, p.Type)
 		if jErr != nil {
-			_, _ = tx.Exec(ctx, "ROLLBACK TO SAVEPOINT nst_enqueue_notif")
-			restore()
 			return jErr
 		}
 	}
 
-	_, _ = tx.Exec(ctx, "RELEASE SAVEPOINT nst_enqueue_notif")
-	restore()
 	return nil
 }

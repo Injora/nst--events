@@ -550,7 +550,7 @@ export const studentsApi = {
       portfolio?: string;
       other?: string;
     };
-  }): Promise<EditableProfileData> {
+  }): Promise<{ status: 'updated' }> {
     const backendPayload: Record<string, unknown> = { ...payload };
     if (payload.externalLinks) {
       const extLinksList: Array<{ type: string; url: string }> = [];
@@ -561,7 +561,7 @@ export const studentsApi = {
       }
       backendPayload.external_links = extLinksList;
     }
-    return apiClient<EditableProfileData>('/v1/students/me/profile', {
+    return apiClient<{ status: 'updated' }>('/v1/students/me/profile', {
       method: 'PATCH',
       body: JSON.stringify(backendPayload),
     });
@@ -573,7 +573,7 @@ export const studentsApi = {
   async updateMyVisibility(payload: {
     section_visibility?: Partial<SectionVisibility>;
     directory_listed?: boolean;
-  }): Promise<{ message: string; section_visibility: SectionVisibility; directory_listed: boolean }> {
+  }): Promise<{ status: 'updated' }> {
     return apiClient('/v1/students/me/visibility', {
       method: 'PATCH',
       body: JSON.stringify(payload),
@@ -594,11 +594,11 @@ export const studentsApi = {
       item_type: payload.item_type,
       source_id: payload.source_record_id,
       source_record_id: payload.source_record_id,
-      is_visible: payload.hidden !== undefined ? !payload.hidden : true,
-      is_featured: payload.featured !== undefined ? payload.featured : false,
-      featured: payload.featured !== undefined ? payload.featured : false,
+      is_visible: payload.hidden !== undefined ? !payload.hidden : undefined,
+      is_featured: payload.featured,
+      featured: payload.featured,
       hidden: payload.hidden,
-      display_order: payload.display_order ?? 0,
+      display_order: payload.display_order,
     };
     return apiClient('/v1/students/me/curation', {
       method: 'POST',

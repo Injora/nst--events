@@ -145,6 +145,24 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
   /v1/users/me/push-token:
+    delete:
+      operationId: unregisterPushToken
+      summary: Remove the current user's push token for this device
+      tags: [Users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [device_id]
+              properties:
+                device_id:
+                  type: string
+                  minLength: 1
+      responses:
+        '204':
+          description: Device unregistered
     post:
       operationId: registerPushToken
       summary: Register Expo push notification token
@@ -1283,6 +1301,24 @@ paths:
           $ref: '#/components/responses/NotFound'
 
   /users/me/push-token:
+    delete:
+      operationId: deleteUsersMePushToken
+      summary: Remove the current user's push token for this device
+      tags: [Users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [device_id]
+              properties:
+                device_id:
+                  type: string
+                  minLength: 1
+      responses:
+        '204':
+          description: Device unregistered
     post:
       operationId: postUsersMePushToken
       summary: POST /users/me/push-token

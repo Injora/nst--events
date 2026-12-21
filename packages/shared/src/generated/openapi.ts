@@ -118,7 +118,8 @@ export interface paths {
         put?: never;
         /** Register Expo push notification token */
         post: operations["registerPushToken"];
-        delete?: never;
+        /** Remove the current user's push token for this device */
+        delete: operations["unregisterPushToken"];
         options?: never;
         head?: never;
         patch?: never;
@@ -896,7 +897,8 @@ export interface paths {
         put?: never;
         /** POST /users/me/push-token */
         post: operations["postUsersMePushToken"];
-        delete?: never;
+        /** Remove the current user's push token for this device */
+        delete: operations["deleteUsersMePushToken"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3163,6 +3165,30 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    unregisterPushToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    device_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Device unregistered */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listMyRegistrations: {
         parameters: {
             query?: never;
@@ -4520,6 +4546,30 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    deleteUsersMePushToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    device_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Device unregistered */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     getUsersByIdProfile: {

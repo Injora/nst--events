@@ -27,11 +27,25 @@ func (w *Worker) executePush(ctx context.Context, job claimedJob) error {
 	if err != nil {
 		return w.handleTransientError(ctx, job, "push token lookup failed: "+err.Error())
 	}
-	if len(tokens) == 0 {
+	if job.RetryTokens != nil {
+		targets := make(map[string]bool, len(job.RetryTokens))
+		for _, tok := range job.RetryTokens {
+			targets[tok] = true
+		}
+		filtered := tokens[:0]
+		for _, tok := range tokens {
+			if targets[tok] {
+				filtered = append(filtered, tok)
+			}
+		}
+		tokens = filtered
+	}
+	if len(tokens) == 0 && len(job.TicketIDs) == 0 {
 		w.metrics.JobsProcessedTotal.WithLabelValues("COMPLETED", job.Payload.JobType).Inc()
 		return q.CompleteNotificationJob(ctx, job.ID)
 	}
 
+	data := map[string]any{"notification_type": job.Payload.NotificationType, "notification_id": job.Payload.NotificationID, "metadata": job.Payload.Metadata}
 	messages := make([]expo.PushMessage, 0, len(tokens))
 	for _, tok := range tokens {
 		messages = append(messages, expo.PushMessage{
@@ -39,12 +53,15 @@ func (w *Worker) executePush(ctx context.Context, job claimedJob) error {
 			Sound: "default",
 			Title: job.Payload.Title,
 			Body:  job.Payload.Body,
-			Data:  job.Payload.Metadata,
+			Data:  data,
 		})
 	}
 
 	chunks := w.expoClient.ChunkMessages(messages)
-	ticketMap := make(map[string]string, len(tokens))
+	ticketMap := job.TicketIDs
+	if ticketMap == nil {
+		ticketMap = make(map[string]string, len(tokens))
+	}
 	var transientErrors []string
 	var permanentErrors []string
 	var failedChunkTokens []string
@@ -66,6 +83,12 @@ func (w *Worker) executePush(ctx context.Context, job claimedJob) error {
 			continue
 		}
 
+		if len(tickets) < len(chunk) {
+			transientErrors = append(transientErrors, "missing Expo tickets")
+			for _, msg := range chunk[len(tickets):] {
+				failedChunkTokens = append(failedChunkTokens, msg.To)
+			}
+		}
 		for i, ticket := range tickets {
 			if i >= len(chunk) {
 				break
@@ -113,6 +136,19 @@ func (w *Worker) executePush(ctx context.Context, job claimedJob) error {
 		ticketsRaw, mErr := json.Marshal(ticketMap)
 		if mErr != nil {
 			return mErr
+		}
+		// Keep accepted tickets and the retry subset in a single durable transition.
+		if len(failedChunkTokens) > 0 && int(job.AttemptCount) < w.cfg.WorkerMaxRetries {
+			retryJSON, err := json.Marshal(partialDelivery{Tickets: ticketMap, RetryTokens: failedChunkTokens})
+			if err != nil {
+				return err
+			}
+			attempt := job.AttemptCount + 1
+			_, err = w.pool.Exec(ctx, `UPDATE notification_jobs SET status='RETRY_PENDING',attempt_count=$2,
+				ticket_ids=$3::text::jsonb,
+				available_at=now()+($4::bigint*interval '1 millisecond'),locked_at=NULL,updated_at=now()
+				WHERE id=$1 AND status='PROCESSING'`, job.ID, attempt, string(retryJSON), CalculateBackoff(attempt).Milliseconds())
+			return err
 		}
 		delay := time.Duration(w.cfg.ExpoReceiptDelayMinutes) * time.Minute
 		return q.SetNotificationJobWaitingForReceipts(ctx, sqlc.SetNotificationJobWaitingForReceiptsParams{

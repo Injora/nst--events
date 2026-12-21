@@ -2,6 +2,7 @@
 package projects
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -308,17 +309,24 @@ func (h *Handler) getBySlug(w http.ResponseWriter, r *http.Request) {
 		var tags []string
 		var likesCount, viewCount int32
 		var createdAt time.Time
+		var extra json.RawMessage
 		var ownerName, ownerAvatar pgtype.Text
 		row := tx.QueryRow(ctx, `
 			SELECT p.id, p.owner_id, p.title, p.slug, p.tagline, p.description, p.category, p.tags,
 				p.visibility::text AS status, p.development_status::text, p.cover_image_url,
-				p.like_count, p.view_count, p.created_at, u.full_name, u.avatar_url
+				p.like_count, p.view_count, p.created_at, u.full_name, u.avatar_url,
+				jsonb_build_object('gallery_image_urls',p.gallery_image_urls,'project_type',p.project_type,'problem_statement',p.problem_statement,
+				'solution',p.solution,'implementation_details',p.implementation_details,'personal_contribution',p.personal_contribution,'whats_next',p.whats_next,
+				'links',ARRAY(SELECT to_jsonb(l) FROM project_links l WHERE l.project_id=p.id ORDER BY l."order"))
 			FROM projects p
 			LEFT JOIN users u ON u.id = p.owner_id
-			WHERE p.slug = $1 AND p.deleted_at IS NULL
+			WHERE p.slug = $1 AND p.deleted_at IS NULL AND (
+				p.visibility='PUBLISHED' OR p.owner_id=public.current_user_id() OR EXISTS (
+					SELECT 1 FROM project_contributors pc WHERE pc.project_id=p.id AND pc.user_id=public.current_user_id() AND pc.status='ACCEPTED'
+				))
 			LIMIT 1
 		`, slug)
-		if sErr := row.Scan(&id, &ownerID, &title, &pSlug, &tagline, &desc, &cat, &tags, &status, &devStatus, &coverURL, &likesCount, &viewCount, &createdAt, &ownerName, &ownerAvatar); sErr != nil {
+		if sErr := row.Scan(&id, &ownerID, &title, &pSlug, &tagline, &desc, &cat, &tags, &status, &devStatus, &coverURL, &likesCount, &viewCount, &createdAt, &ownerName, &ownerAvatar, &extra); sErr != nil {
 			if errors.Is(sErr, pgx.ErrNoRows) {
 				return httputil.NotFound("Project not found")
 			}
@@ -356,7 +364,7 @@ func (h *Handler) getBySlug(w http.ResponseWriter, r *http.Request) {
 			"links":        []any{},
 			"contributors": []any{},
 		}
-		return nil
+		return json.Unmarshal(extra, &resp)
 	})
 	if err != nil {
 		httputil.HandleError(w, err)
@@ -365,114 +373,141 @@ func (h *Handler) getBySlug(w http.ResponseWriter, r *http.Request) {
 	httputil.WriteJSON(w, http.StatusOK, resp)
 }
 
-func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
+type projectInput struct {
+	Title                 *string
+	Tagline               *string
+	Description           *string
+	Category              *string
+	Tags                  []string
+	Cover                 *string  `json:"coverImageUrl"`
+	LegacyCover           *string  `json:"cover_image_url"`
+	Gallery               []string `json:"galleryImageUrls"`
+	ProjectType           *string
+	DevelopmentStatus     *string
+	ProblemStatement      *string
+	Solution              *string
+	ImplementationDetails *string
+	PersonalContribution  *string
+	WhatsNext             *string
+	CustomSlug            string
+	RightsConfirmed       bool
+	PublishNow            bool
+	Links                 []struct {
+		Type  string `json:"type"`
+		URL   string `json:"url"`
+		Label string `json:"label"`
+	} `json:"links"`
+}
+
+func (h *Handler) create(w http.ResponseWriter, r *http.Request) { h.saveProject(w, r, true) }
+func (h *Handler) update(w http.ResponseWriter, r *http.Request) { h.saveProject(w, r, false) }
+
+func (h *Handler) saveProject(w http.ResponseWriter, r *http.Request, create bool) {
 	uid, err := httputil.RequireUserID(r)
 	if err != nil {
 		httputil.HandleError(w, err)
 		return
 	}
-	var body struct {
-		Title         string   `json:"title"`
-		Tagline       string   `json:"tagline"`
-		Description   string   `json:"description"`
-		Category      string   `json:"category"`
-		Tags          []string `json:"tags"`
-		CoverImageURL string   `json:"cover_image_url"`
-	}
-	if err := httputil.DecodeJSON(r, &body); err != nil {
-		httputil.HandleError(w, err)
-		return
-	}
-	title := strings.TrimSpace(body.Title)
-	tagline := strings.TrimSpace(body.Tagline)
-	description := strings.TrimSpace(body.Description)
-	if title == "" || tagline == "" || description == "" {
-		httputil.HandleError(w, httputil.BadRequest("title, tagline, and description are required"))
-		return
-	}
-	if len(title) > 200 || len(tagline) > 200 || len(description) > 10000 {
-		httputil.HandleError(w, httputil.BadRequest("title/tagline (<=200) or description (<=10000) exceeds maximum length"))
-		return
-	}
-	coverURL := strings.TrimSpace(body.CoverImageURL)
-	if coverURL != "" {
-		if err := httputil.ValidateHTTPURL(coverURL); err != nil {
-			httputil.HandleError(w, httputil.BadRequest("invalid cover_image_url: "+err.Error()))
+	var pid uuid.UUID
+	if !create {
+		pid, err = httputil.ParseUUIDParam(r, "id")
+		if err != nil {
+			httputil.HandleError(w, err)
 			return
 		}
 	}
-	if body.Category == "" {
-		body.Category = "General"
-	}
-	if body.Tags == nil {
-		body.Tags = []string{}
-	}
-	if len(body.Tags) > 20 {
-		httputil.HandleError(w, httputil.BadRequest("tags cannot exceed 20 entries"))
+	var p projectInput
+	if err := httputil.DecodeJSON(r, &p); err != nil {
+		httputil.HandleError(w, err)
 		return
 	}
-	slug := strings.ToLower(strings.ReplaceAll(title, " ", "-")) + "-" + uuid.New().String()[:6]
-	ctx := r.Context()
-	var id uuid.UUID
-	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
-		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
-			return sErr
+	if p.Cover == nil {
+		p.Cover = p.LegacyCover
+	}
+	for i, field := range []*string{p.Title, p.Tagline, p.Description} {
+		if field == nil && !create {
+			continue
 		}
-		return tx.QueryRow(ctx, `
-			INSERT INTO projects (owner_id, title, slug, tagline, description, category, tags, cover_image_url, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
-			RETURNING id
-		`, uid, title, slug, tagline, description, body.Category, body.Tags, coverURL).Scan(&id)
-	})
-	if err != nil {
-		httputil.HandleError(w, err)
-		return
-	}
-	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"id": id.String(), "slug": slug, "status": "DRAFT"})
-}
-
-func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
-	uid, err := httputil.RequireUserID(r)
-	if err != nil {
-		httputil.HandleError(w, err)
-		return
-	}
-	pid, err := httputil.ParseUUIDParam(r, "id")
-	if err != nil {
-		httputil.HandleError(w, err)
-		return
-	}
-	var body struct {
-		Title       *string `json:"title"`
-		Tagline     *string `json:"tagline"`
-		Description *string `json:"description"`
-	}
-	if err := httputil.DecodeJSON(r, &body); err != nil {
-		httputil.HandleError(w, err)
-		return
-	}
-	ctx := r.Context()
-	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
-		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
-			return sErr
+		if field == nil || strings.TrimSpace(*field) == "" || len(*field) > [3]int{200, 200, 10000}[i] {
+			httputil.HandleError(w, httputil.BadRequest("invalid title, tagline or description"))
+			return
 		}
-		tag, uErr := tx.Exec(ctx, `
-			UPDATE projects SET title = COALESCE($3, title), tagline = COALESCE($4, tagline), description = COALESCE($5, description), updated_at = now()
-			WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL
-		`, pid, uid, optText(body.Title), optText(body.Tagline), optText(body.Description))
-		if uErr != nil {
-			return uErr
+		*field = strings.TrimSpace(*field)
+	}
+	if len(p.Tags) > 20 || len(p.Gallery) > 20 || len(p.Links) > 20 || (p.PublishNow && !p.RightsConfirmed) {
+		httputil.HandleError(w, httputil.BadRequest("invalid media, tags or publishing confirmation"))
+		return
+	}
+	urls := append([]string(nil), p.Gallery...)
+	if p.Cover != nil && *p.Cover != "" {
+		urls = append(urls, *p.Cover)
+	}
+	for _, link := range p.Links {
+		urls = append(urls, link.URL)
+	}
+	for _, u := range urls {
+		if httputil.ValidateHTTPURL(u) != nil {
+			httputil.HandleError(w, httputil.BadRequest("invalid project URL"))
+			return
+		}
+	}
+	slug := strings.ToLower(strings.TrimSpace(p.CustomSlug))
+	if slug != "" && (len(slug) > 120 || strings.Trim(slug, "abcdefghijklmnopqrstuvwxyz0123456789-") != "") {
+		httputil.HandleError(w, httputil.BadRequest("invalid project slug"))
+		return
+	}
+	if create && slug == "" {
+		slug = strings.ToLower(strings.ReplaceAll(*p.Title, " ", "-")) + "-" + uuid.New().String()[:6]
+	}
+	var result json.RawMessage
+	ctx := r.Context()
+	err = database.WithUserContextTx(ctx, h.pool, uid, func(tx pgx.Tx, _ *sqlc.Queries) error {
+		if create {
+			if err := tx.QueryRow(ctx, `INSERT INTO projects(owner_id,title,slug,tagline,description,category,tags,cover_image_url,updated_at)
+			VALUES ($1,$2,$3,$4,$5,COALESCE(NULLIF($6::text,''),'General'),COALESCE($7::text[],'{}'),COALESCE($8::text,''),now()) RETURNING id`, uid, p.Title, slug, p.Tagline, p.Description, p.Category, p.Tags, p.Cover).Scan(&pid); err != nil {
+				return err
+			}
+		}
+		tag, err := tx.Exec(ctx, `UPDATE projects SET title=COALESCE($3,title),tagline=COALESCE($4,tagline),description=COALESCE($5,description),
+			category=COALESCE($6,category),tags=COALESCE($7,tags),cover_image_url=COALESCE($8,cover_image_url),
+			gallery_image_urls=COALESCE($9,gallery_image_urls),project_type=COALESCE($10::"ProjectType",project_type),
+			development_status=COALESCE($11::"ProjectStatus",development_status),problem_statement=COALESCE($12,problem_statement),
+			solution=COALESCE($13,solution),implementation_details=COALESCE($14,implementation_details),
+			personal_contribution=COALESCE($15,personal_contribution),whats_next=COALESCE($16,whats_next),
+			slug=COALESCE(NULLIF($17::text,''),slug),visibility=CASE WHEN $18 AND visibility='DRAFT' THEN 'PUBLISHED' ELSE visibility END,
+			published_at=CASE WHEN $18 AND visibility='DRAFT' THEN COALESCE(published_at,now()) ELSE published_at END,updated_at=now()
+			WHERE id=$1 AND owner_id=$2 AND deleted_at IS NULL`, pid, uid, p.Title, p.Tagline, p.Description, p.Category, p.Tags, p.Cover, p.Gallery, p.ProjectType, p.DevelopmentStatus, p.ProblemStatement, p.Solution, p.ImplementationDetails, p.PersonalContribution, p.WhatsNext, slug, p.PublishNow)
+		if err != nil {
+			return err
 		}
 		if tag.RowsAffected() == 0 {
 			return httputil.NotFound("Project not found or forbidden")
 		}
-		return nil
+		if p.Links != nil {
+			raw, err := json.Marshal(p.Links)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, "DELETE FROM project_links WHERE project_id=$1", pid); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `INSERT INTO project_links(project_id,type,url,label,"order")
+			 SELECT $1,(v->>'type')::"ProjectLinkType",v->>'url',v->>'label',n-1
+			 FROM jsonb_array_elements($2::text::jsonb) WITH ORDINALITY AS l(v,n)`, pid, string(raw)); err != nil {
+				return err
+			}
+		}
+		return tx.QueryRow(ctx, `SELECT to_jsonb(p)||jsonb_build_object('status',p.visibility,'links',ARRAY(SELECT to_jsonb(l) FROM project_links l WHERE l.project_id=p.id ORDER BY l."order")) FROM projects p WHERE p.id=$1`, pid).Scan(&result)
 	})
 	if err != nil {
 		httputil.HandleError(w, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"id": pid.String(), "status": "updated"})
+	code := http.StatusOK
+	if create {
+		code = http.StatusCreated
+	}
+	httputil.WriteJSON(w, code, result)
 }
 
 func (h *Handler) publish(w http.ResponseWriter, r *http.Request) {

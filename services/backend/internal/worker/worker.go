@@ -248,6 +248,17 @@ func (w *Worker) dispatchRow(ctx context.Context, row sqlc.ClaimNotificationJobs
 		_ = w.handleDeadLetter(ctx, claimedJob{ID: row.ID, Payload: jobPayload{JobType: "unknown"}}, "Malformed payload: "+err.Error())
 		return
 	}
+	// Older SQL producers enqueue only the recipient and notification IDs.
+	if job.NotificationID != nil && (job.Payload.JobType == "" || (job.Payload.JobType == "SEND_PUSH" && job.Payload.NotificationType == "")) {
+		err := w.pool.QueryRow(ctx, "SELECT title,body,type::text,metadata FROM notifications WHERE id=$1 AND user_id=$2", *job.NotificationID, job.UserUUID).Scan(&job.Payload.Title, &job.Payload.Body, &job.Payload.NotificationType, &job.Payload.Metadata)
+		if err != nil {
+			if retryErr := w.handleTransientError(ctx, job, "load notification: "+err.Error()); retryErr != nil && w.logger != nil {
+				w.logger.ErrorContext(ctx, "retry notification lookup", "error", retryErr)
+			}
+			return
+		}
+		job.Payload.JobType = "SEND_PUSH"
+	}
 	if job.Payload.JobType != "SEND_PUSH" {
 		w.metrics.JobsProcessedTotal.WithLabelValues("FAILED", job.Payload.JobType).Inc()
 		_ = w.handlePermanentError(ctx, job, "Unknown job_type: "+job.Payload.JobType)

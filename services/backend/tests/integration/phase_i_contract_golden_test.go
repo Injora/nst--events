@@ -203,6 +203,34 @@ func TestPhaseIGoldenJSONContractsAndSSETicket(t *testing.T) {
 		}
 	}
 	// 7. Notifications listing & unread count
+	if _, err := adminPool.Exec(ctx, `INSERT INTO notifications(id,user_id,title,body,type,created_at)
+		SELECT gen_random_uuid(),$1,'same timestamp','test','SYSTEM_ALERT',now() FROM generate_series(1,3)`, studentID); err != nil {
+		t.Fatal(err)
+	}
+	seen := make(map[string]bool, 4)
+	path := "/v1/notifications?limit=1"
+	for range 4 {
+		page := doJSONReq(t, router, http.MethodGet, path, tokStudent, "")
+		var inbox struct {
+			Data []struct {
+				ID        string
+				CreatedAt string
+				Legacy    string `json:"created_at"`
+			}
+			Pagination struct {
+				Cursor string `json:"next_cursor"`
+			}
+		}
+		if err := json.Unmarshal(page.Body.Bytes(), &inbox); err != nil || len(inbox.Data) != 1 {
+			t.Fatalf("invalid inbox: %s", page.Body.String())
+		}
+		row := inbox.Data[0]
+		if seen[row.ID] || row.CreatedAt == "" || row.CreatedAt != row.Legacy {
+			t.Fatalf("invalid notification: %+v", row)
+		}
+		seen[row.ID] = true
+		path = "/v1/notifications?limit=1&cursor=" + inbox.Pagination.Cursor
+	}
 	rec = doJSONReq(t, router, http.MethodGet, "/v1/notifications", tokStudent, "")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /v1/notifications: status=%d body=%s", rec.Code, rec.Body.String())

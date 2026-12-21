@@ -229,13 +229,13 @@ describe('Student Profiles & Directory Dashboard Suite', () => {
       ok: true,
       status: 200,
       headers: new Headers(),
-      text: async () => JSON.stringify({ message: 'Visibility updated' }),
-      json: async () => ({ message: 'Visibility updated' }),
+      text: async () => JSON.stringify({ status: 'updated' }),
+      json: async () => ({ status: 'updated' }),
     });
     vi.stubGlobal('fetch', fetchMock);
 
     const res = await studentsApi.updateMyVisibility(payload);
-    expect(res.message).toBe('Visibility updated');
+    expect(res.status).toBe('updated');
     expect(fetchMock).toHaveBeenCalled();
     const callBody = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(callBody.section_visibility.identity).toBe(false);
@@ -264,6 +264,12 @@ describe('Student Profiles & Directory Dashboard Suite', () => {
     const callBody = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(callBody.item_type).toBe('PROJECT');
     expect(callBody.featured).toBe(true);
+    expect(callBody).not.toHaveProperty('display_order');
+
+    await studentsApi.curateItem({ item_type: 'PROJECT', source_record_id: 'p-1', hidden: true });
+    const partial = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(partial.is_visible).toBe(false);
+    expect(partial).not.toHaveProperty('is_featured');
   });
 
   it('correctly handles minimal profile with masked identity and avatar', async () => {

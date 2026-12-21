@@ -16,9 +16,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/nst-sdc/nst--events/services/backend/internal/database"
+	"github.com/nst-sdc/nst--events/services/backend/internal/database/sqlc"
 	"github.com/nst-sdc/nst--events/services/backend/internal/http/middleware"
 	"github.com/nst-sdc/nst--events/services/backend/internal/http/server"
+	"github.com/nst-sdc/nst--events/services/backend/internal/modules/notifications"
 	"github.com/nst-sdc/nst--events/services/backend/internal/observability"
 	"github.com/nst-sdc/nst--events/services/backend/internal/realtime"
 )
@@ -314,6 +317,25 @@ func TestPhaseHSSEMultiReplicaDirectConnAuthAndRecovery(t *testing.T) {
 	}
 	_ = tx.Rollback(ctx)
 
+	// A real producer should emit one private event and one worker-ready job on commit.
+	if err := database.WithUserContextTx(ctx, appPool, userB, func(tx pgx.Tx, _ *sqlc.Queries) error {
+		for range 2 {
+			if err := notifications.Enqueue(ctx, tx, notifications.EnqueueParams{UserID: userA, Type: "SYSTEM_ALERT", Title: "Created", Body: "Test", IdempotencyString: runTag}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	waitForSSELine(t, notifLinesA, "NOTIFICATION_CREATED", 3*time.Second)
+	var jobCount int
+	if err := adminPool.QueryRow(ctx, `SELECT count(*) FROM notification_jobs WHERE payload->>'user_id'=$1 AND payload->>'job_type'='SEND_PUSH' AND payload->>'notification_type'='SYSTEM_ALERT'`, userA.String()).Scan(&jobCount); err != nil || jobCount != 1 {
+		t.Fatalf("push jobs %d: %v", jobCount, err)
+	}
+	if _, err := adminPool.Exec(ctx, "DELETE FROM notification_jobs WHERE payload->>'user_id'=$1", userA.String()); err != nil {
+		t.Fatal(err)
+	}
 	// Emit private notification for User A -> User A receives it, User B on Replica B must NOT.
 	notifChA := realtime.BuildUserNotificationChannel(userA)
 	privPayload, _ := json.Marshal(map[string]any{"type": "NOTIFICATION_READ", "notification_id": notif2ID.String(), "tag": runTag})

@@ -69,6 +69,17 @@ export async function teardownSession(options?: TeardownOptions): Promise<void> 
 
             const fetchPromise = (async () => {
               try {
+                if (accessToken) {
+                  try {
+                    const deviceId = await safeSecureStore.getItemAsync('nst_persistent_device_id');
+                    if (deviceId) await fetch(`${API_BASE_URL}/users/me/push-token`, {
+                      method: 'DELETE', headers, body: JSON.stringify({ device_id: deviceId }),
+                      signal: controller?.signal,
+                    });
+                  } catch {
+                    // Continue revoking the session even if device cleanup is unavailable.
+                  }
+                }
                 await fetch(`${API_BASE_URL}/auth/logout`, {
                   method: 'POST',
                   headers,

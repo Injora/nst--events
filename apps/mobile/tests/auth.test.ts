@@ -144,9 +144,15 @@ describe('Phase 1 Authentication Completion Tests', () => {
         status: 204,
       });
 
+      mockSecureStorage.nst_persistent_device_id = 'this-device';
+      mockFetch.mockResolvedValueOnce({ ok: true, status: 204 });
       // 2. Trigger centralized logout
       await logout();
 
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining('/users/me/push-token'),
+        expect.objectContaining({ method: 'DELETE', body: JSON.stringify({ device_id: 'this-device' }) }),
+      );
       // 3. Verify server request format
       expect(mockFetch).toHaveBeenCalledWith(
         expect.stringContaining('/auth/logout'),

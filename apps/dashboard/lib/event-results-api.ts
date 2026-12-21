@@ -113,12 +113,14 @@ export const eventResultsApi = {
 
   async getEligibleParticipants(eventId: string, search?: string): Promise<{ participants: EligibleParticipant[] }> {
     const q = search ? `?search=${encodeURIComponent(search)}` : '';
-    return apiClient<{ participants: EligibleParticipant[] }>(`/v1/events/${eventId}/results/eligible-participants${q}`);
+    const { data } = await apiClient<{ data: EligibleParticipant[] }>(`/v1/events/${eventId}/results/eligible-participants${q}`);
+    return { participants: data };
   },
 
   async getEligibleTeams(eventId: string, search?: string): Promise<{ teams: EligibleTeam[] }> {
     const q = search ? `?search=${encodeURIComponent(search)}` : '';
-    return apiClient<{ teams: EligibleTeam[] }>(`/v1/events/${eventId}/results/eligible-teams${q}`);
+    const { data } = await apiClient<{ data: EligibleTeam[] }>(`/v1/events/${eventId}/results/eligible-teams${q}`);
+    return { teams: data };
   },
 
   async saveDraft(eventId: string, data: { version: number; awards: any[] }) {

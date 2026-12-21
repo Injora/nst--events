@@ -2,6 +2,7 @@
 package eventresults
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -197,6 +198,38 @@ func (h *Handler) getUserAchievements(w http.ResponseWriter, r *http.Request) {
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"data": items})
 }
 
+// Only hydrate the two revisions the editor displays.
+const organizerWorkspaceSQL = `
+SELECT jsonb_build_object('id',e.id,'slug',e.slug,'title',e.title,'visibility',e.visibility,
+ 'registration_type',e.registration_type,'state',e.state,'primary_club',(
+ SELECT jsonb_build_object('id',c.id,'name',c.name) FROM clubs c JOIN event_clubs ec ON c.id=ec.club_id
+ WHERE ec.event_id=e.id AND ec.is_primary LIMIT 1)),
+ s.id, COALESCE(s.status::text,'NOT_CONFIGURED'), revisions.docs->s.current_draft_revision_id::text,
+ revisions.docs->s.active_published_revision_id::text, revisions.history
+FROM events e LEFT JOIN event_result_sets s ON s.event_id=e.id
+LEFT JOIN LATERAL (
+ SELECT COALESCE(jsonb_agg(jsonb_build_object('id',r.id,'revisionNumber',r.revision_number,'status',r.status)
+ ORDER BY r.revision_number DESC),'[]') history,
+ jsonb_object_agg(r.id,jsonb_build_object('id',r.id,'revisionNumber',r.revision_number,'version',r.version,
+ 'awards',ARRAY(SELECT jsonb_build_object('id',a.id,'title',a.title,'awardType',a.award_type,'placement',a.placement,
+ 'description',a.description,'displayOrder',a.display_order,'isTied',a.is_tied,'tieRankingType',a.tie_ranking_type,
+ 'projectLinks',ARRAY(SELECT jsonb_build_object('projectId',l.project_id,'externalProjectUrl',l.external_project_url,
+ 'projectTitleSnapshot',l.project_title_snapshot) FROM award_project_links l WHERE l.award_id=a.id),
+ 'recipients',ARRAY(SELECT jsonb_build_object('id',p.id,'recipientType',p.recipient_type,'userId',p.user_id,
+ 'registrationId',p.registration_id,'teamId',p.team_id,'externalName',p.external_name,'externalDetails',p.external_details,
+ 'user',CASE WHEN u.id IS NOT NULL THEN jsonb_build_object('id',u.id,'fullName',u.full_name,'avatarUrl',u.avatar_url) END,
+ 'team',CASE WHEN t.id IS NOT NULL THEN jsonb_build_object('id',t.id,'name',t.name) END,
+ 'members',ARRAY(SELECT jsonb_build_object('id',m.id,'userId',m.user_id,'registrationId',m.registration_id,
+ 'displayNameSnapshot',m.display_name_snapshot,'avatarUrlSnapshot',m.avatar_url_snapshot,
+ 'teamRoleSnapshot',m.team_role_snapshot,'rollNumberSnapshot',m.roll_number_snapshot,'isAuthorizedException',m.is_authorized_exception)
+ FROM award_recipient_members m WHERE m.recipient_id=p.id))
+ FROM award_recipients p LEFT JOIN users u ON u.id=p.user_id LEFT JOIN teams t ON t.id=p.team_id WHERE p.award_id=a.id))
+ FROM event_awards a WHERE a.revision_id=r.id ORDER BY a.display_order)))
+ FILTER (WHERE r.id IN (s.current_draft_revision_id,s.active_published_revision_id)) docs
+ FROM event_result_revisions r WHERE r.result_set_id=s.id
+) revisions ON true
+WHERE e.id=$1 AND e.deleted_at IS NULL`
+
 func (h *Handler) getManage(w http.ResponseWriter, r *http.Request) {
 	uid, err := httputil.RequireUserID(r)
 	if err != nil {
@@ -214,17 +247,21 @@ func (h *Handler) getManage(w http.ResponseWriter, r *http.Request) {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
-		var rsID uuid.UUID
+		var event, draft, published, history json.RawMessage
+		var setID pgtype.UUID
 		var status string
-		qErr := tx.QueryRow(ctx, `SELECT id, status::text FROM event_result_sets WHERE event_id = $1 LIMIT 1`, eid).Scan(&rsID, &status)
-		if errors.Is(qErr, pgx.ErrNoRows) {
-			resp = map[string]any{"event_id": eid.String(), "status": "NOT_CONFIGURED", "revisions": []any{}}
-			return nil
+		err := tx.QueryRow(ctx, organizerWorkspaceSQL, eid).Scan(&event, &setID, &status, &draft, &published, &history)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return httputil.NotFound("Event not found")
 		}
-		if qErr != nil {
-			return qErr
+		if err != nil {
+			return err
 		}
-		resp = map[string]any{"id": rsID.String(), "event_id": eid.String(), "status": status}
+		resp = map[string]any{
+			"event_id": eid.String(), "id": setID, "status": status, "event": event,
+			"result_set": map[string]any{"id": setID, "status": status},
+			"draft":      draft, "active_published": published, "revision_history": history, "revisions": history,
+		}
 		return nil
 	})
 	if err != nil {
@@ -252,24 +289,25 @@ func (h *Handler) eligibleParticipants(w http.ResponseWriter, r *http.Request) {
 			return sErr
 		}
 		rows, qErr := tx.Query(ctx, `
-			SELECT DISTINCT u.id, u.full_name, u.email
+			SELECT er.id, u.id, u.full_name, u.email
 			FROM event_registrations er
 			JOIN users u ON u.id = er.user_id
 			WHERE er.event_id = $1 AND er.deleted_at IS NULL AND er.registration_status = 'REGISTERED'
+			  AND ($2::text = '' OR u.full_name ILIKE '%' || $2 || '%')
 			ORDER BY u.full_name ASC
-		`, eid)
+		`, eid, strings.TrimSpace(r.URL.Query().Get("search")))
 		if qErr != nil {
 			return qErr
 		}
 		defer rows.Close()
 		items = make([]map[string]any, 0)
 		for rows.Next() {
-			var id uuid.UUID
+			var rid, id uuid.UUID
 			var name, email string
-			if sErr := rows.Scan(&id, &name, &email); sErr != nil {
+			if sErr := rows.Scan(&rid, &id, &name, &email); sErr != nil {
 				return sErr
 			}
-			items = append(items, map[string]any{"id": id.String(), "full_name": name, "email": email})
+			items = append(items, map[string]any{"id": id.String(), "registration_id": rid.String(), "user_id": id.String(), "full_name": name, "email": email})
 		}
 		return rows.Err()
 	})
@@ -298,11 +336,17 @@ func (h *Handler) eligibleTeams(w http.ResponseWriter, r *http.Request) {
 			return sErr
 		}
 		rows, qErr := tx.Query(ctx, `
-			SELECT id, name, leader_id
-			FROM teams
-			WHERE event_id = $1 AND deleted_at IS NULL AND status IN ('FORMING', 'REGISTERED')
-			ORDER BY name ASC
-		`, eid)
+			SELECT t.id,t.name,t.leader_id,t.status::text,
+				COALESCE(jsonb_agg(jsonb_build_object('registration_id',er.id,'user_id',u.id,'full_name',u.full_name,
+					'team_role',CASE WHEN u.id=t.leader_id THEN 'LEADER' ELSE 'MEMBER' END) ORDER BY u.full_name)
+					FILTER (WHERE u.id IS NOT NULL),'[]')
+			FROM teams t
+			LEFT JOIN event_registrations er ON er.team_id=t.id AND er.event_id=t.event_id AND er.deleted_at IS NULL AND er.registration_status='REGISTERED'
+			LEFT JOIN users u ON u.id=er.user_id
+			WHERE t.event_id=$1 AND t.deleted_at IS NULL AND t.status IN ('FORMING','REGISTERED')
+				AND ($2::text='' OR t.name ILIKE '%' || $2 || '%')
+			GROUP BY t.id ORDER BY t.name
+		`, eid, strings.TrimSpace(r.URL.Query().Get("search")))
 		if qErr != nil {
 			return qErr
 		}
@@ -310,11 +354,12 @@ func (h *Handler) eligibleTeams(w http.ResponseWriter, r *http.Request) {
 		items = make([]map[string]any, 0)
 		for rows.Next() {
 			var id, leaderID uuid.UUID
-			var name string
-			if sErr := rows.Scan(&id, &name, &leaderID); sErr != nil {
+			var name, status string
+			var members json.RawMessage
+			if sErr := rows.Scan(&id, &name, &leaderID, &status, &members); sErr != nil {
 				return sErr
 			}
-			items = append(items, map[string]any{"id": id.String(), "name": name, "leader_id": leaderID.String()})
+			items = append(items, map[string]any{"id": id.String(), "team_id": id.String(), "name": name, "leader_id": leaderID.String(), "status": status, "members": members})
 		}
 		return rows.Err()
 	})

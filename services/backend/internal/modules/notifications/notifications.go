@@ -84,10 +84,10 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if cursorID != uuid.Nil {
-			query += " AND created_at <= (SELECT created_at FROM notifications WHERE id = $" + strconv.Itoa(idx) + ")"
+			query += " AND (created_at,id) < (SELECT created_at,id FROM notifications WHERE user_id=$1 AND id = $" + strconv.Itoa(idx) + ")"
 			args = append(args, cursorID)
 		}
-		query += " ORDER BY created_at DESC LIMIT $2"
+		query += " ORDER BY created_at DESC,id DESC LIMIT $2"
 
 		rows, qErr := tx.Query(ctx, query, args...)
 		if qErr != nil {
@@ -121,6 +121,8 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 				"metadata":   meta,
 				"read_at":    ra,
 				"created_at": createdAt.UTC().Format(time.RFC3339Nano),
+				"createdAt":  createdAt.UTC().Format(time.RFC3339Nano),
+				"readAt":     ra,
 			})
 		}
 		if err := rows.Err(); err != nil {
@@ -128,7 +130,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		}
 		if len(items) > limit {
 			hasMore = true
-			nextCursor = items[limit]["id"]
+			nextCursor = items[limit-1]["id"]
 			items = items[:limit]
 		}
 		return nil
@@ -290,38 +292,21 @@ func (h *Handler) updatePreferences(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	var resp map[string]any
-	err = database.WithUserContext(ctx, h.pool, uid, func(q *sqlc.Queries) error {
-		curPush, curRem, curClub, curAtt := true, true, true, true
-		if cur, qErr := q.GetNotificationPreferences(ctx, uid); qErr == nil {
-			curPush, curRem, curClub, curAtt = cur.PushEnabled, cur.EventReminders, cur.ClubAnnouncements, cur.AttendanceAlerts
-		}
-		if body.PushEnabled != nil {
-			curPush = *body.PushEnabled
-		}
-		if body.EventReminders != nil {
-			curRem = *body.EventReminders
-		}
-		if body.ClubAnnouncements != nil {
-			curClub = *body.ClubAnnouncements
-		}
-		if body.AttendanceAlerts != nil {
-			curAtt = *body.AttendanceAlerts
-		}
-		updated, uErr := q.UpsertNotificationPreferences(ctx, sqlc.UpsertNotificationPreferencesParams{
-			UserID:            uid,
-			PushEnabled:       curPush,
-			EventReminders:    curRem,
-			ClubAnnouncements: curClub,
-			AttendanceAlerts:  curAtt,
-		})
+	err = database.WithUserContextTx(ctx, h.pool, uid, func(tx pgx.Tx, _ *sqlc.Queries) error {
+		var push, rem, club, att bool
+		uErr := tx.QueryRow(ctx, `
+			INSERT INTO notification_preferences AS p (id,user_id,push_enabled,event_reminders,club_announcements,attendance_alerts)
+			VALUES (gen_random_uuid(),$1,COALESCE($2::boolean,true),COALESCE($3::boolean,true),COALESCE($4::boolean,true),COALESCE($5::boolean,true))
+			ON CONFLICT (user_id) DO UPDATE SET push_enabled=COALESCE($2,p.push_enabled),
+				event_reminders=COALESCE($3,p.event_reminders),club_announcements=COALESCE($4,p.club_announcements),
+				attendance_alerts=COALESCE($5,p.attendance_alerts)
+			RETURNING push_enabled,event_reminders,club_announcements,attendance_alerts
+		`, uid, body.PushEnabled, body.EventReminders, body.ClubAnnouncements, body.AttendanceAlerts).Scan(&push, &rem, &club, &att)
 		if uErr != nil {
 			return uErr
 		}
 		resp = map[string]any{
-			"push_enabled":       updated.PushEnabled,
-			"event_reminders":    updated.EventReminders,
-			"club_announcements": updated.ClubAnnouncements,
-			"attendance_alerts":  updated.AttendanceAlerts,
+			"push_enabled": push, "event_reminders": rem, "club_announcements": club, "attendance_alerts": att,
 		}
 		return nil
 	})

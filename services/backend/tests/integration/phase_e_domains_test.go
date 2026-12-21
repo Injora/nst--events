@@ -247,7 +247,77 @@ func TestPhaseEBusinessDomainsAndRLSEndToEnd(t *testing.T) {
 	var projCreated struct {
 		ID string `json:"id"`
 	}
-	_ = json.NewDecoder(projRec.Body).Decode(&projCreated)
+	if err := json.NewDecoder(projRec.Body).Decode(&projCreated); err != nil {
+		t.Fatal(err)
+	}
+	check := func(method, path, token, body string, want int) string {
+		t.Helper()
+		res := doJSONReq(t, router, method, path, token, body)
+		if res.Code != want {
+			t.Fatalf("%s %s: %d %s", method, path, res.Code, res.Body.String())
+		}
+		return res.Body.String()
+	}
+	const profile = "/v1/students/me/profile"
+	const curate = "/v1/students/me/curation"
+	check("PATCH", profile, tokStudentA, `{"external_links":[{"type":"github","url":"https://github.com/example"}],"skills":["Go"]}`, 200)
+	check("PATCH", profile, tokStudentA, `{"external_links":[{"type":"bad","url":"javascript:invalid"}]}`, 400)
+	for _, id := range []string{projCreated.ID, uuid.NewString()} {
+		check("POST", curate, tokStudentA, `{"item_type":"PROJECT","source_id":"`+id+`","is_featured":true}`, 200)
+	}
+	for _, bad := range []string{"{}", `{"items":[]}`} {
+		check("POST", curate, tokStudentA, bad, 400)
+	}
+	editor := check("GET", profile, tokStudentA, "", 200)
+	var loaded struct {
+		Curated []json.RawMessage `json:"curated_items"`
+		Profile struct {
+			Links []struct{ URL string } `json:"external_links"`
+		}
+		User struct{ ID string }
+	}
+	if err := json.Unmarshal([]byte(editor), &loaded); err != nil || len(loaded.Curated) != 2 || len(loaded.Profile.Links) != 1 || loaded.User.ID != studentA.String() {
+		t.Fatalf("bad editor response %s: %v", editor, err)
+	}
+	firstSlug := "stu-a-" + studentA.String()[:6]
+	lastSlug := "final-" + studentA.String()[:10]
+	for _, next := range []string{"middle-" + studentA.String()[:10], lastSlug} {
+		check("POST", "/v1/students/me/handle", tokStudentA, `{"slug":"`+next+`"}`, 200)
+	}
+	check("PATCH", "/v1/students/me/visibility", tokStudentA, `{"section_visibility":{"identity":true,"skills":true,"links":true}}`, 200)
+	if !strings.Contains(check("GET", "/v1/students/"+firstSlug, "", "", 200), lastSlug) {
+		t.Fatal("old slug did not resolve to current profile")
+	}
+	if !strings.Contains(check("GET", "/v1/students/"+lastSlug, "", "", 200), "github.com/example") {
+		t.Fatal("public link missing")
+	}
+	for _, filter := range []string{"skill=Go", "skill=Go&offset=1", "program_code=missing", "graduation_year=1", "skill=missing"} {
+		list := check("GET", "/v1/students?search="+lastSlug+"&limit=1&"+filter, "", "", 200)
+		if strings.Contains(list, lastSlug) != (filter == "skill=Go") {
+			t.Fatalf("directory %s: %s", filter, list)
+		}
+	}
+	check("PATCH", "/v1/students/me/visibility", tokStudentA, `{"section_visibility":{"links":false,"skills":false}}`, 200)
+	if strings.Contains(check("GET", "/v1/students/"+lastSlug, "", "", 200), "github.com/example") {
+		t.Fatal("hidden link exposed")
+	}
+	slug := "demo-" + projCreated.ID
+	check("PUT", "/v1/projects/"+projCreated.ID, tokStudentA, `{"customSlug":"`+slug+`","galleryImageUrls":["https://example.org/img"],"developmentStatus":"LIVE","links":[{"type":"DEMO","url":"https://example.org"}]}`, 200)
+	for _, viewer := range []string{"", tokStudentB} {
+		check("GET", "/v1/projects/"+slug, viewer, "", 404)
+	}
+	detail := check("GET", "/v1/projects/"+slug, tokStudentA, "", 200)
+	if !strings.Contains(detail, "https://example.org/img") || !strings.Contains(detail, "DEMO") {
+		t.Fatal(detail)
+	}
+	for _, path := range []string{"manage", "eligible-participants", "eligible-teams"} {
+		check("GET", "/v1/events/"+evCreated.ID+"/results/"+path, tokClubAdmin, "", 200)
+	}
+	check("PATCH", "/v1/notifications/preferences", tokStudentA, `{"event_reminders":false}`, 200)
+	prefs := check("PATCH", "/v1/notifications/preferences", tokStudentA, `{"attendance_alerts":false}`, 200)
+	if !strings.Contains(prefs, `"event_reminders":false`) {
+		t.Fatal(prefs)
+	}
 	if rec := doJSONReq(t, router, http.MethodDelete, "/v1/projects/"+projCreated.ID, tokStudentB, ""); rec.Code != 404 {
 		t.Fatalf("cross-user delete project: got %d want 404", rec.Code)
 	}

@@ -13,6 +13,17 @@ import (
 	"github.com/nst-sdc/nst--events/services/backend/internal/database/sqlc"
 )
 
+func BenchmarkDecodePartialDelivery(b *testing.B) {
+	row := sqlc.ClaimNotificationJobsRow{ID: uuid.New(), Payload: `{"job_type":"SEND_PUSH","user_id":"` + uuid.NewString() + `"}`, TicketIds: `{"tickets":{"ticket":"accepted"},"retry_tokens":["failed"]}`}
+	b.ReportAllocs()
+	for b.Loop() {
+		job, err := decodeClaimedJob(row)
+		if err != nil || len(job.RetryTokens) != 1 || len(job.TicketIDs) != 1 {
+			b.Fatal("invalid checkpoint", err)
+		}
+	}
+}
+
 func TestCalculateBackoffSchedule(t *testing.T) {
 	if got := CalculateBackoff(1); got != 30*time.Second {
 		t.Fatalf("attempt 1 = %v, want 30s", got)

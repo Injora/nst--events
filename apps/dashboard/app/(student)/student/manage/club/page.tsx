@@ -59,7 +59,9 @@ function AddMemberModal({
   const isPrivileged = canViewStudentDirectory(currentUser);
 
   const { data: adminUsersData, isLoading: isAdminUsersLoading } = useAdminUsers(
-    isPrivileged && debouncedSearch.trim().length >= 2 ? debouncedSearch.trim() : undefined
+    debouncedSearch.trim(),
+    undefined,
+    isPrivileged && debouncedSearch.trim().length >= 2
   );
 
   const { data: clubEvents } = useEvents({ filter_club_id: clubId, limit: 5 });
@@ -79,7 +81,7 @@ function AddMemberModal({
   const candidates = useMemo(() => {
     const map = new Map<string, StudentCandidate>();
 
-    if (isPrivileged && adminUsersData?.pages) {
+    if (isPrivileged && debouncedSearch.trim().length >= 2 && adminUsersData?.pages) {
       for (const page of adminUsersData.pages) {
         for (const u of page.data) {
           map.set(u.id, {
@@ -120,7 +122,7 @@ function AddMemberModal({
     }
 
     return Array.from(map.values());
-  }, [isPrivileged, adminUsersData, regData1, regData2]);
+  }, [isPrivileged, debouncedSearch, adminUsersData, regData1, regData2]);
 
   const filteredCandidates = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();

@@ -12,6 +12,11 @@ export interface Notification {
   createdAt: string;
 }
 
+type NotificationRow = Omit<Notification, 'readAt' | 'createdAt'> & {
+  read_at: string | null;
+  created_at: string;
+};
+
 export interface NotificationsResponse {
   data: Notification[];
   pagination: {
@@ -48,7 +53,13 @@ export function useNotifications(options?: { filter_read?: boolean }) {
       const url = pageParam 
         ? `/v1/notifications?limit=20&cursor=${pageParam}${filterParams}` 
         : `/v1/notifications?limit=20${filterParams}`;
-      return apiClient<NotificationsResponse>(url);
+      return apiClient<{ data: NotificationRow[]; pagination: NotificationsResponse['pagination'] }>(url)
+        .then(({ data, pagination }) => ({
+          pagination,
+          data: data.map(({ read_at, created_at, ...notification }) => ({
+            ...notification, readAt: read_at, createdAt: created_at,
+          })),
+        }));
     },
     initialPageParam: undefined,
     getNextPageParam: (lastPage) => lastPage.pagination.next_cursor,

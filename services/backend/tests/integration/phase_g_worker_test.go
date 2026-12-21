@@ -61,7 +61,7 @@ func TestPhaseGWorkerSkipLockedPushReceiptsAndSweeps(t *testing.T) {
 
 	// Mock Expo Push API v2 server.
 	var sendMode atomic.Int32 // 0 = ok + DeviceNotRegistered, 1 = 503 transient
-	var sentTicketCalls atomic.Int32
+	var sentTicketCalls, partialAccepted atomic.Int32
 	expoSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/push/send":
@@ -70,11 +70,25 @@ func TestPhaseGWorkerSkipLockedPushReceiptsAndSweeps(t *testing.T) {
 				return
 			}
 			var msgs []struct {
-				To string `json:"to"`
+				To   string `json:"to"`
+				Data struct {
+					Type     string         `json:"notification_type"`
+					Metadata map[string]any `json:"metadata"`
+				} `json:"data"`
 			}
 			_ = json.NewDecoder(r.Body).Decode(&msgs)
 			tickets := make([]map[string]any, len(msgs))
 			for i, m := range msgs {
+				if sendMode.Load() >= 2 {
+					if m.Data.Type != "SYSTEM_ALERT" || m.Data.Metadata == nil {
+						t.Error("missing push routing envelope")
+					}
+					if sendMode.Load() == 2 && m.To == "ExponentPushToken[retry]" {
+						tickets[i] = map[string]any{"status": "error", "details": map[string]string{"error": "MessageRateExceeded"}}
+						continue
+					}
+					partialAccepted.Add(1)
+				}
 				if m.To == "ExponentPushToken[dead]" {
 					tickets[i] = map[string]any{
 						"status":  "error",
@@ -199,6 +213,43 @@ func TestPhaseGWorkerSkipLockedPushReceiptsAndSweeps(t *testing.T) {
 		t.Fatalf("expected live=1 dead=0 after DeviceNotRegistered cleanup, got live=%d dead=%d", liveCnt, deadCnt)
 	}
 
+	// Legacy ID-only jobs must hydrate their envelope and retry only failed recipients.
+	sendMode.Store(2)
+	partialID := uuid.New()
+	if _, err := adminPool.Exec(ctx, `INSERT INTO push_tokens (id,user_id,expo_token,device_id,platform,updated_at)
+	 VALUES(gen_random_uuid(),$1,'ExponentPushToken[retry]','retry','ios',now())`, userID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := adminPool.Exec(ctx, `INSERT INTO notification_jobs(id,status,payload,idempotency_key)
+	 VALUES($1,'PENDING',jsonb_build_object('user_id',$2::text,'notification_id',$3::text),$4)`, partialID, userID.String(), notifID.String(), partialID.String()); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"RETRY_PENDING", "WAITING_FOR_RECEIPTS"} {
+		if err := w1.ProcessBatch(ctx); err != nil {
+			t.Fatal(err)
+		}
+		var status string
+		var count int
+		if err := adminPool.QueryRow(ctx, `SELECT status::text,(SELECT count(*) FROM jsonb_object_keys(COALESCE(ticket_ids->'tickets',ticket_ids))) FROM notification_jobs WHERE id=$1`, partialID).Scan(&status, &count); err != nil {
+			t.Fatal(err)
+		}
+		if status != want || count != int(partialAccepted.Load()) {
+			t.Fatalf("partial delivery: %s tickets=%d accepted=%d", status, count, partialAccepted.Load())
+		}
+		if want == "RETRY_PENDING" {
+			if _, err := adminPool.Exec(ctx, "UPDATE notification_jobs SET available_at=now() WHERE id=$1", partialID); err != nil {
+				t.Fatal(err)
+			}
+			sendMode.Store(3)
+		}
+	}
+	if partialAccepted.Load() != 2 {
+		t.Fatalf("expected two deliveries, got %d", partialAccepted.Load())
+	}
+	sendMode.Store(0)
+	if _, err := adminPool.Exec(ctx, "DELETE FROM push_tokens WHERE user_id=$1 AND device_id='retry'", userID); err != nil {
+		t.Fatal(err)
+	}
 	// Make those 6 jobs due for receipt polling and verify COMPLETED + delivered_at stamped.
 	if _, err := adminPool.Exec(ctx, `UPDATE notification_jobs SET available_at = now() - interval '1 minute' WHERE id = ANY($1::uuid[])`, concurrentJobIDs); err != nil {
 		t.Fatalf("make receipts due: %v", err)

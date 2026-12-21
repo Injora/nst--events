@@ -375,6 +375,9 @@ func (h *Handler) buildNotificationCatchUp(ctx context.Context, userID uuid.UUID
 	if err != nil {
 		return h.resyncRequiredFrame("replay_query_failed")
 	}
+	if len(missed) >= 50 {
+		return h.resyncRequiredFrame("replay_limit")
+	}
 	if h.metrics != nil {
 		h.metrics.SSEResyncTotal.WithLabelValues(realtime.StreamTypeNotificationsLive, "replayed").Inc()
 	}

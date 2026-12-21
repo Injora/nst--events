@@ -13,15 +13,23 @@ import (
 )
 
 type jobPayload struct {
-	JobType        string         `json:"job_type"`
-	UserID         string         `json:"user_id"`
-	NotificationID string         `json:"notification_id"`
-	Title          string         `json:"title"`
-	Body           string         `json:"body"`
-	Metadata       map[string]any `json:"metadata"`
+	NotificationType string         `json:"notification_type"`
+	JobType          string         `json:"job_type"`
+	UserID           string         `json:"user_id"`
+	NotificationID   string         `json:"notification_id"`
+	Title            string         `json:"title"`
+	Body             string         `json:"body"`
+	Metadata         map[string]any `json:"metadata"`
+}
+
+// Partial sends checkpoint both halves in ticket_ids. Receipt polling still uses the legacy flat map.
+type partialDelivery struct {
+	Tickets     map[string]string `json:"tickets"`
+	RetryTokens []string          `json:"retry_tokens"`
 }
 
 type claimedJob struct {
+	RetryTokens    []string
 	ID             uuid.UUID
 	Status         string
 	Payload        jobPayload
@@ -161,7 +169,16 @@ func decodeClaimedJob(row sqlc.ClaimNotificationJobsRow) (claimedJob, error) {
 		}
 	}
 	if s, ok := row.TicketIds.(string); ok && s != "" {
-		_ = json.Unmarshal([]byte(s), &job.TicketIDs)
+		if err := json.Unmarshal([]byte(s), &job.TicketIDs); err != nil {
+			var partial partialDelivery
+			if err := json.Unmarshal([]byte(s), &partial); err != nil {
+				return job, err
+			}
+			if len(partial.Tickets) == 0 || len(partial.RetryTokens) == 0 {
+				return job, errors.New("invalid partial delivery checkpoint")
+			}
+			job.TicketIDs, job.RetryTokens = partial.Tickets, partial.RetryTokens
+		}
 	}
 	return job, nil
 }
