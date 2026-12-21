@@ -274,22 +274,24 @@ func (h *Handler) analytics(w http.ResponseWriter, r *http.Request) {
 		}
 		rows.Close()
 
-		var totalAttendance, uniqueAttendees int
+		var totalAttendance, uniqueAttendees, attendedRegistrations int
 		if aErr := tx.QueryRow(ctx, `
 			SELECT
 				COUNT(*)::int,
-				COUNT(DISTINCT ar.user_id)::int
+				COUNT(DISTINCT ar.user_id)::int, COUNT(DISTINCT er.id)::int
 			FROM attendance_records ar
 			JOIN attendance_sessions s ON s.id = ar.session_id
 			JOIN event_clubs ec ON ec.event_id = s.event_id
-			WHERE ec.club_id = $1 AND ar.status = 'PRESENT'
-		`, clubID).Scan(&totalAttendance, &uniqueAttendees); aErr != nil {
+			LEFT JOIN event_registrations er ON er.event_id=s.event_id AND er.user_id=ar.user_id
+              AND er.deleted_at IS NULL AND er.registration_status='REGISTERED'
+            WHERE ec.club_id = $1 AND ar.status = 'PRESENT'
+		`, clubID).Scan(&totalAttendance, &uniqueAttendees, &attendedRegistrations); aErr != nil {
 			return aErr
 		}
 
 		attendanceRate := 0
 		if counts.TotalRegistrations > 0 {
-			attendanceRate = int((float64(totalAttendance)/float64(counts.TotalRegistrations))*100 + 0.5)
+			attendanceRate = int((float64(attendedRegistrations)/float64(counts.TotalRegistrations))*100 + 0.5)
 		}
 
 		resp = map[string]any{

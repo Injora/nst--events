@@ -2,6 +2,7 @@
 package eventforms
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -34,6 +35,7 @@ func (h *Handler) Mount(r chi.Router, authn func(http.Handler) http.Handler, aut
 
 	r.With(authn).Get("/{eventId}/forms", h.listForms)
 	r.With(authn).Get("/{eventId}/forms/{formId}", h.getForm)
+	r.With(authn).Get("/{eventId}/forms/{formId}/my-response", h.myResponse)
 	r.With(authn).Post("/{eventId}/forms/{formId}/responses", h.submitResponses)
 
 	r.With(authn, authz.CanManageEvent(eventIDParam)).Post("/{eventId}/forms", h.createForm)
@@ -96,6 +98,7 @@ func (h *Handler) listForms(w http.ResponseWriter, r *http.Request) {
 				pubAt = publishedAt.Time.UTC().Format(time.RFC3339Nano)
 			}
 			items = append(items, map[string]any{
+				"eventId": eid, "releaseAt": relAt, "closeAt": clsAt, "publishedAt": pubAt, "createdAt": createdAt,
 				"id":           id.String(),
 				"title":        title,
 				"purpose":      purpose,
@@ -137,20 +140,22 @@ func (h *Handler) getForm(w http.ResponseWriter, r *http.Request) {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
-		var title, purpose string
-		var publishedAt pgtype.Timestamptz
-		if qErr := tx.QueryRow(ctx, `SELECT title, purpose::text, published_at FROM event_forms WHERE id = $1 AND event_id = $2`, fid, eid).
-			Scan(&title, &purpose, &publishedAt); qErr != nil {
-			if errors.Is(qErr, pgx.ErrNoRows) {
+		var metadata json.RawMessage
+		if err := tx.QueryRow(ctx, `SELECT to_jsonb(f) || jsonb_build_object('eventId',event_id,'createdAt',created_at,'releaseAt',release_at,'closeAt',close_at,'publishedAt',published_at,'notifiedAt',notified_at,
+        'status',CASE WHEN published_at IS NULL THEN 'DRAFT' ELSE 'PUBLISHED' END) FROM event_forms f WHERE id=$1 AND event_id=$2`, fid, eid).Scan(&metadata); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
 				return httputil.NotFound("Form not found")
 			}
-			return qErr
+			return err
 		}
-		status := "DRAFT"
-		if publishedAt.Valid {
-			status = "PUBLISHED"
+		if err := json.Unmarshal(metadata, &resp); err != nil {
+			return err
 		}
-		resp = map[string]any{"id": fid.String(), "event_id": eid.String(), "title": title, "purpose": purpose, "status": status}
+		fields, err := formFields(ctx, tx, fid)
+		if err != nil {
+			return err
+		}
+		resp["fields"] = fields
 		return nil
 	})
 	if err != nil {
@@ -158,6 +163,16 @@ func (h *Handler) getForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, resp)
+}
+
+func formFields(ctx context.Context, tx pgx.Tx, fid uuid.UUID) (json.RawMessage, error) {
+	var fields json.RawMessage
+	err := tx.QueryRow(ctx, `SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'id',f.id,'eventId',f.event_id,'formId',f.form_id,'fieldDefinitionId',d.id,'isRequired',f.is_required,'order',f."order",
+    'fieldDefinition',jsonb_build_object('id',d.id,'label',d.label,'key',d.key,'fieldType',d.field_type,'isReusable',d.is_reusable,'options',d.options)
+    ) ORDER BY f."order",f.id),'[]'::jsonb)
+    FROM event_form_fields f JOIN field_definitions d ON d.id=f.field_definition_id WHERE f.form_id=$1`, fid).Scan(&fields)
+	return fields, err
 }
 
 func (h *Handler) createForm(w http.ResponseWriter, r *http.Request) {
@@ -172,11 +187,17 @@ func (h *Handler) createForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Title   string `json:"title"`
-		Purpose string `json:"purpose"`
+		Title     string `json:"title"`
+		Purpose   string `json:"purpose"`
+		ReleaseAt *time.Time
+		CloseAt   *time.Time
 	}
 	if err := httputil.DecodeJSON(r, &body); err != nil {
 		httputil.HandleError(w, err)
+		return
+	}
+	if body.ReleaseAt != nil && body.CloseAt != nil && !body.ReleaseAt.Before(*body.CloseAt) {
+		httputil.HandleError(w, httputil.BadRequest("releaseAt must precede closeAt"))
 		return
 	}
 	if strings.TrimSpace(body.Title) == "" {
@@ -188,21 +209,22 @@ func (h *Handler) createForm(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	var fid uuid.UUID
+	var created time.Time
 	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
 		return tx.QueryRow(ctx, `
-			INSERT INTO event_forms (id, event_id, purpose, title)
-			VALUES (gen_random_uuid(), $1, $2::"FormPurpose", $3)
-			RETURNING id
-		`, eid, body.Purpose, strings.TrimSpace(body.Title)).Scan(&fid)
+			INSERT INTO event_forms (id, event_id, purpose, title,release_at,close_at)
+			VALUES (gen_random_uuid(), $1, $2::"FormPurpose", $3,$4,$5)
+			RETURNING id,created_at
+		`, eid, body.Purpose, strings.TrimSpace(body.Title), body.ReleaseAt, body.CloseAt).Scan(&fid, &created)
 	})
 	if err != nil {
 		httputil.HandleError(w, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"id": fid.String(), "title": strings.TrimSpace(body.Title), "status": "DRAFT"})
+	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"id": fid.String(), "title": strings.TrimSpace(body.Title), "status": "DRAFT", "eventId": eid, "purpose": body.Purpose, "releaseAt": body.ReleaseAt, "closeAt": body.CloseAt, "createdAt": created, "publishedAt": nil})
 }
 
 func (h *Handler) updateForm(w http.ResponseWriter, r *http.Request) {
@@ -222,8 +244,10 @@ func (h *Handler) updateForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Title       *string `json:"title"`
-		Description *string `json:"description"`
+		Title     *string `json:"title"`
+		ReleaseAt json.RawMessage
+		CloseAt   json.RawMessage
+		Purpose   *string
 	}
 	if err := httputil.DecodeJSON(r, &body); err != nil {
 		httputil.HandleError(w, err)
@@ -238,7 +262,12 @@ func (h *Handler) updateForm(w http.ResponseWriter, r *http.Request) {
 		if body.Title != nil {
 			title = pgtype.Text{String: strings.TrimSpace(*body.Title), Valid: true}
 		}
-		tag, uErr := tx.Exec(ctx, `UPDATE event_forms SET title = COALESCE($3, title) WHERE id = $1 AND event_id = $2`, fid, eid, title)
+		var release, closeAt *time.Time
+		if (body.ReleaseAt != nil && json.Unmarshal(body.ReleaseAt, &release) != nil) || (body.CloseAt != nil && json.Unmarshal(body.CloseAt, &closeAt) != nil) {
+			return httputil.BadRequest("invalid form dates")
+		}
+		tag, uErr := tx.Exec(ctx, `UPDATE event_forms SET title = COALESCE($3, title),purpose=COALESCE($4::"FormPurpose",purpose),
+        release_at=CASE WHEN $5 THEN $6 ELSE release_at END, close_at=CASE WHEN $7 THEN $8 ELSE close_at END WHERE id = $1 AND event_id = $2`, fid, eid, title, body.Purpose, body.ReleaseAt != nil, release, body.CloseAt != nil, closeAt)
 		if uErr != nil {
 			return uErr
 		}
@@ -336,6 +365,13 @@ func (h *Handler) setFormStatus(w http.ResponseWriter, r *http.Request, status s
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"id": fid.String(), "status": status})
 }
 
+type inlineDefinition struct {
+	ID                    uuid.UUID
+	Key, Label, FieldType string
+	IsReusable            bool
+	Options               []string
+}
+
 func (h *Handler) updateFields(w http.ResponseWriter, r *http.Request) {
 	uid, err := httputil.RequireUserID(r)
 	if err != nil {
@@ -347,8 +383,18 @@ func (h *Handler) updateFields(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, err)
 		return
 	}
+	eid, err := httputil.ParseUUIDParam(r, "eventId")
+	if err != nil {
+		httputil.HandleError(w, err)
+		return
+	}
+	var data json.RawMessage
 	var body struct {
 		Fields []struct {
+			DefinitionID      string `json:"fieldDefinitionId"`
+			Required          bool   `json:"isRequired"`
+			Order             int32
+			Definition        *inlineDefinition
 			FieldDefinitionID string `json:"field_definition_id"`
 			IsRequired        bool   `json:"is_required"`
 			DisplayOrder      int32  `json:"display_order"`
@@ -358,44 +404,101 @@ func (h *Handler) updateFields(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, err)
 		return
 	}
+	if len(body.Fields) == 0 || len(body.Fields) > 200 {
+		httputil.HandleError(w, httputil.BadRequest("fields array required (maximum 200)"))
+		return
+	}
 	ctx := r.Context()
 	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
 		var formEventID uuid.UUID
-		if fErr := tx.QueryRow(ctx, `SELECT event_id FROM event_forms WHERE id = $1`, fid).Scan(&formEventID); fErr != nil {
+		if fErr := tx.QueryRow(ctx, `SELECT event_id FROM event_forms WHERE id = $1 AND event_id=$2 FOR UPDATE`, fid, eid).Scan(&formEventID); fErr != nil {
 			if errors.Is(fErr, pgx.ErrNoRows) {
 				return httputil.NotFound("Form not found")
 			}
 			return fErr
 		}
+		definitions := make([]inlineDefinition, 0, len(body.Fields))
+		ids := make([]uuid.UUID, 0, len(body.Fields))
+		required := make([]bool, 0, len(body.Fields))
+		orders := make([]int32, 0, len(body.Fields))
+		seen := make(map[uuid.UUID]bool, len(body.Fields))
+		for _, f := range body.Fields {
+			if f.FieldDefinitionID == "" {
+				f.FieldDefinitionID = f.DefinitionID
+			}
+			if f.Order != 0 {
+				f.DisplayOrder = f.Order
+			}
+			if d := f.Definition; d != nil && f.FieldDefinitionID == "" {
+				if strings.TrimSpace(d.Key) == "" || strings.TrimSpace(d.Label) == "" {
+					return httputil.BadRequest("field key and label required")
+				}
+				d.ID = uuid.New()
+				f.FieldDefinitionID = d.ID.String()
+				definitions = append(definitions, *d)
+			}
+			id, err := uuid.Parse(f.FieldDefinitionID)
+			if err != nil || seen[id] || f.DisplayOrder < 0 {
+				return httputil.BadRequest("invalid or duplicate field")
+			}
+			seen[id] = true
+			ids = append(ids, id)
+			required = append(required, f.IsRequired || f.Required)
+			orders = append(orders, f.DisplayOrder)
+		}
+		if len(definitions) > 0 {
+			encoded, err := json.Marshal(definitions)
+			if err != nil {
+				return err
+			}
+			tag, err := tx.Exec(ctx, `INSERT INTO field_definitions(id,key,label,field_type,options,is_reusable,created_by_club_id)
+             SELECT d."ID",d."Key",d."Label",d."FieldType",d."Options",d."IsReusable",
+              (SELECT club_id FROM event_clubs WHERE event_id=$1 AND is_primary LIMIT 1)
+             FROM jsonb_to_recordset($2::jsonb) d("ID" uuid,"Key" text,"Label" text,"FieldType" "FieldType","Options" jsonb,"IsReusable" boolean)
+             ON CONFLICT(key) DO NOTHING`, eid, string(encoded))
+			if err != nil {
+				return err
+			}
+			if tag.RowsAffected() != int64(len(definitions)) {
+				return httputil.BadRequest("field key already exists")
+			}
+		}
 		if _, dErr := tx.Exec(ctx, `DELETE FROM event_form_fields WHERE form_id = $1`, fid); dErr != nil {
 			return dErr
 		}
-		for _, f := range body.Fields {
-			fdID, pErr := uuid.Parse(f.FieldDefinitionID)
-			if pErr != nil {
-				return httputil.BadRequest("invalid field_definition_id")
-			}
-			if _, iErr := tx.Exec(ctx, `
-				INSERT INTO event_form_fields (id, event_id, form_id, field_definition_id, is_required, "order")
-				VALUES (gen_random_uuid(), $1, $2, $3, $4, $5)
-			`, formEventID, fid, fdID, f.IsRequired, f.DisplayOrder); iErr != nil {
-				return iErr
-			}
+		if _, err := tx.Exec(ctx, `INSERT INTO event_form_fields(id,event_id,form_id,field_definition_id,is_required,"order")
+            SELECT gen_random_uuid(),$1,$2,* FROM unnest($3::uuid[],$4::boolean[],$5::integer[])`, formEventID, fid, ids, required, orders); err != nil {
+			return err
 		}
-		return nil
+		var loadErr error
+		data, loadErr = formFields(ctx, tx, fid)
+		return loadErr
 	})
 	if err != nil {
 		httputil.HandleError(w, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"status": "updated", "count": len(body.Fields)})
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"status": "updated", "count": len(body.Fields), "data": data})
 }
 
 func (h *Handler) submitResponses(w http.ResponseWriter, r *http.Request) {
+	h.responses(w, r, true, true)
+}
+func (h *Handler) myResponse(w http.ResponseWriter, r *http.Request) { h.responses(w, r, true, false) }
+func (h *Handler) listResponses(w http.ResponseWriter, r *http.Request) {
+	h.responses(w, r, false, false)
+}
+
+func (h *Handler) responses(w http.ResponseWriter, r *http.Request, mine, submit bool) {
 	uid, err := httputil.RequireUserID(r)
+	if err != nil {
+		httputil.HandleError(w, err)
+		return
+	}
+	eid, err := httputil.ParseUUIDParam(r, "eventId")
 	if err != nil {
 		httputil.HandleError(w, err)
 		return
@@ -407,101 +510,74 @@ func (h *Handler) submitResponses(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		Responses []struct {
-			FieldDefinitionID string `json:"field_definition_id"`
-			Value             any    `json:"value"`
-		} `json:"responses"`
+			FieldDefinitionID string
+			LegacyID          string `json:"field_definition_id"`
+			Value             *string
+		}
 	}
-	if err := httputil.DecodeJSON(r, &body); err != nil {
-		httputil.HandleError(w, err)
-		return
+	status := http.StatusOK
+	if submit {
+		if err := httputil.DecodeJSON(r, &body); err != nil || len(body.Responses) == 0 || len(body.Responses) > 200 {
+			httputil.HandleError(w, httputil.BadRequest("responses array required (maximum 200)"))
+			return
+		}
+		status = http.StatusCreated
 	}
+	var data json.RawMessage
 	ctx := r.Context()
-	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
-		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
-			return sErr
-		}
-		var regID uuid.UUID
-		if rErr := tx.QueryRow(ctx, `
-			SELECT er.id
-			FROM event_forms ef
-			JOIN event_registrations er ON er.event_id = ef.event_id
-			WHERE ef.id = $1 AND er.user_id = $2 AND er.deleted_at IS NULL
-			LIMIT 1
-		`, fid, uid).Scan(&regID); rErr != nil {
-			if errors.Is(rErr, pgx.ErrNoRows) {
-				return httputil.Forbidden("Registration required to submit form responses")
+	err = database.WithUserContextTx(ctx, h.pool, uid, func(tx pgx.Tx, _ *sqlc.Queries) error {
+		if submit {
+			var regID uuid.UUID
+			if err := tx.QueryRow(ctx, `SELECT er.id FROM event_forms f JOIN event_registrations er ON er.event_id=f.event_id
+            WHERE f.id=$1 AND f.event_id=$2 AND er.user_id=$3 AND er.deleted_at IS NULL AND er.registration_status='REGISTERED'
+            AND f.published_at IS NOT NULL AND (f.release_at IS NULL OR f.release_at<=now()) AND (f.close_at IS NULL OR f.close_at>now())
+            LIMIT 1`, fid, eid, uid).Scan(&regID); err != nil {
+				if errors.Is(err, pgx.ErrNoRows) {
+					return httputil.Forbidden("An open form and registration are required")
+				}
+				return err
 			}
-			return rErr
-		}
-		for _, resp := range body.Responses {
-			fdID, pErr := uuid.Parse(resp.FieldDefinitionID)
-			if pErr != nil {
-				return httputil.BadRequest("invalid field_definition_id")
+			ids := make([]uuid.UUID, 0, len(body.Responses))
+			vals := make([]string, 0, len(body.Responses))
+			seen := make(map[uuid.UUID]bool, len(body.Responses))
+			for _, v := range body.Responses {
+				if v.FieldDefinitionID == "" {
+					v.FieldDefinitionID = v.LegacyID
+				}
+				id, err := uuid.Parse(v.FieldDefinitionID)
+				if err != nil || seen[id] || v.Value == nil {
+					return httputil.BadRequest("invalid or duplicate answer")
+				}
+				seen[id] = true
+				ids = append(ids, id)
+				vals = append(vals, *v.Value)
 			}
-			valBytes, _ := json.Marshal(resp.Value)
-			if _, iErr := tx.Exec(ctx, `
-				INSERT INTO event_registration_responses (id, event_registration_id, form_id, field_definition_id, value)
-				VALUES (gen_random_uuid(), $1, $2, $3, $4)
-				ON CONFLICT (event_registration_id, form_id, field_definition_id) DO UPDATE SET value = EXCLUDED.value
-			`, regID, fid, fdID, string(valBytes)); iErr != nil {
-				return iErr
+			tag, err := tx.Exec(ctx, `WITH answers AS (SELECT * FROM unnest($3::uuid[],$4::text[]) AS a(id,val))
+            INSERT INTO event_registration_responses(id,event_registration_id,form_id,field_definition_id,value)
+            SELECT gen_random_uuid(),$1,$2,a.id,a.val FROM answers a JOIN event_form_fields f ON f.form_id=$2 AND f.field_definition_id=a.id
+            WHERE NOT EXISTS(SELECT 1 FROM event_form_fields ff LEFT JOIN answers x ON x.id=ff.field_definition_id
+              WHERE ff.form_id=$2 AND ff.is_required AND COALESCE(trim(x.val),'')='')
+            ON CONFLICT(event_registration_id,form_id,field_definition_id) DO UPDATE SET value=excluded.value`, regID, fid, ids, vals)
+			if err != nil {
+				return err
+			}
+			if tag.RowsAffected() != int64(len(ids)) {
+				return httputil.BadRequest("missing required or unknown form field")
 			}
 		}
-		return nil
+		return tx.QueryRow(ctx, `SELECT COALESCE(jsonb_agg(jsonb_build_object(
+        'id',a.id,'user_id',er.user_id,'field_definition_id',a.field_definition_id,'fieldDefinitionId',a.field_definition_id,
+        'value',a.value,'submitted_at',a.created_at,'createdAt',a.created_at,'eventRegistrationId',er.id,'formId',a.form_id
+        ) ORDER BY a.created_at DESC,a.id),'[]'::jsonb)
+        FROM event_registration_responses a JOIN event_registrations er ON er.id=a.event_registration_id
+        JOIN event_forms f ON f.id=a.form_id AND f.event_id=er.event_id
+        WHERE a.form_id=$1 AND f.event_id=$2 AND er.deleted_at IS NULL AND (NOT $3::boolean OR er.user_id=$4)`, fid, eid, mine, uid).Scan(&data)
 	})
 	if err != nil {
 		httputil.HandleError(w, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"data": map[string]any{"submitted": len(body.Responses)}})
-}
-
-func (h *Handler) listResponses(w http.ResponseWriter, r *http.Request) {
-	uid, err := httputil.RequireUserID(r)
-	if err != nil {
-		httputil.HandleError(w, err)
-		return
-	}
-	fid, err := httputil.ParseUUIDParam(r, "formId")
-	if err != nil {
-		httputil.HandleError(w, err)
-		return
-	}
-	ctx := r.Context()
-	var items []map[string]any
-	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
-		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
-			return sErr
-		}
-		rows, qErr := tx.Query(ctx, `
-			SELECT err.id, er.user_id, err.field_definition_id, err.value, err.created_at
-			FROM event_registration_responses err
-			JOIN event_registrations er ON er.id = err.event_registration_id
-			WHERE err.form_id = $1 AND er.deleted_at IS NULL
-			ORDER BY err.created_at DESC
-		`, fid)
-		if qErr != nil {
-			return qErr
-		}
-		defer rows.Close()
-		items = make([]map[string]any, 0)
-		for rows.Next() {
-			var id, rUID, fdID uuid.UUID
-			var val string
-			var subAt time.Time
-			if sErr := rows.Scan(&id, &rUID, &fdID, &val, &subAt); sErr != nil {
-				return sErr
-			}
-			items = append(items, map[string]any{
-				"id": id.String(), "user_id": rUID.String(), "field_definition_id": fdID.String(),
-				"value": val, "submitted_at": subAt.UTC().Format(time.RFC3339Nano),
-			})
-		}
-		return rows.Err()
-	})
-	if err != nil {
-		httputil.HandleError(w, err)
-		return
-	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"data": items})
+	httputil.WriteJSON(w, status, struct {
+		Data json.RawMessage `json:"data"`
+	}{data})
 }

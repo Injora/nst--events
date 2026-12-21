@@ -3005,6 +3005,39 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /v1/events/{eventId}/forms/{formId}/my-response:
+    get:
+      operationId: getV1EventsByEventIdFormsByFormIdMyResponse
+      summary: GET /v1/events/{eventId}/forms/{formId}/my-response
+      tags: [EventForms]
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: formId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericObject'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /v1/events/{eventId}/forms/{formId}/responses:
     get:
       operationId: getV1EventsByEventIdFormsByFormIdResponses

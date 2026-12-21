@@ -160,7 +160,11 @@ func (h *Handler) updateAdmin(w http.ResponseWriter, r *http.Request) {
 	var conflictPayload map[string]any
 	var resp map[string]any
 
-	err = database.WithUserContext(ctx, h.pool, uid, func(q *sqlc.Queries) error {
+	err = database.WithUserContextTx(ctx, h.pool, uid, func(tx pgx.Tx, q *sqlc.Queries) error {
+		// Serialize revision checks and writes for this policy, including publish vs save.
+		if _, err := tx.Exec(ctx, "SELECT slug FROM system_policies WHERE slug=$1 FOR UPDATE", slug); err != nil {
+			return err
+		}
 		p, qErr := q.GetAdminPolicyBySlug(ctx, slug)
 		if qErr != nil {
 			if errors.Is(qErr, pgx.ErrNoRows) {

@@ -102,15 +102,15 @@ func (h *Handler) listPublic(w http.ResponseWriter, r *http.Request) {
 		if cErr := tx.QueryRow(ctx, `SELECT COUNT(*)::bigint FROM projects p`+where, args...).Scan(&total); cErr != nil {
 			return cErr
 		}
-		orderBy := ` ORDER BY p.published_at DESC NULLS LAST, p.created_at DESC`
+		orderBy := ` ORDER BY p.published_at DESC NULLS LAST, p.created_at DESC,p.id DESC`
 		if view == "most_liked" || view == "trending" {
-			orderBy = ` ORDER BY p.like_count DESC, p.created_at DESC`
+			orderBy = ` ORDER BY p.like_count DESC, p.created_at DESC,p.id DESC`
 		}
 		q := `
 			SELECT p.id, p.owner_id, p.title, p.slug, p.tagline, p.category, p.tags,
 				p.visibility::text AS status, p.like_count, p.view_count, p.cover_image_url,
 				p.development_status::text, p.created_at,
-				u.full_name, u.avatar_url
+				u.full_name, u.avatar_url,p.project_type::text,p.published_at
 			FROM projects p
 			LEFT JOIN users u ON u.id = p.owner_id
 		` + where + orderBy + ` LIMIT $` + strconv.Itoa(idx) + ` OFFSET $` + strconv.Itoa(idx+1)
@@ -128,7 +128,9 @@ func (h *Handler) listPublic(w http.ResponseWriter, r *http.Request) {
 			var likesCount, viewCount int32
 			var createdAt time.Time
 			var ownerName, ownerAvatar pgtype.Text
-			if sErr := rows.Scan(&id, &ownerID, &title, &slug, &tagline, &cat, &tags, &status, &likesCount, &viewCount, &coverURL, &devStatus, &createdAt, &ownerName, &ownerAvatar); sErr != nil {
+			var projectType string
+			var publishedAt *time.Time
+			if sErr := rows.Scan(&id, &ownerID, &title, &slug, &tagline, &cat, &tags, &status, &likesCount, &viewCount, &coverURL, &devStatus, &createdAt, &ownerName, &ownerAvatar, &projectType, &publishedAt); sErr != nil {
 				return sErr
 			}
 			var oName, oAvatar any
@@ -154,6 +156,8 @@ func (h *Handler) listPublic(w http.ResponseWriter, r *http.Request) {
 				"likes_count":        likesCount,
 				"view_count":         viewCount,
 				"created_at":         createdAt.UTC().Format(time.RFC3339Nano),
+				"author":             map[string]any{"name": oName, "avatar_url": oAvatar},
+				"published_at":       publishedAt, "project_type": projectType,
 				"owner": map[string]any{
 					"id":         ownerID.String(),
 					"full_name":  oName,
@@ -210,6 +214,26 @@ func (h *Handler) categories(w http.ResponseWriter, r *http.Request) {
 	httputil.WriteJSON(w, http.StatusOK, items)
 }
 
+// Project reads and writes use the same fields. Each query scopes the project
+// independently and joins its owner as u.
+const projectDetailSQL = `jsonb_build_object(
+    'id',p.id,'owner_id',p.owner_id,'title',p.title,'slug',p.slug,'tagline',p.tagline,
+    'category',p.category,'tags',p.tags,'description',p.description,'cover_image_url',p.cover_image_url,
+    'status',p.visibility,'visibility',p.visibility,'development_status',p.development_status,
+    'like_count',p.like_count,'likes_count',p.like_count,'view_count',p.view_count,'created_at',p.created_at,
+    'owner',jsonb_build_object('id',u.id,'full_name',u.full_name,'avatar_url',u.avatar_url),
+    'published_at',p.published_at,'is_owner',COALESCE(p.owner_id=public.current_user_id(),false),
+                'has_liked',EXISTS(SELECT 1 FROM project_likes pl WHERE pl.project_id=p.id AND pl.user_id=public.current_user_id()),
+                'author',jsonb_build_object('id',u.id,'name',u.full_name,'avatar_url',u.avatar_url,
+                    'slug',(SELECT sp.slug FROM student_profiles sp WHERE sp.user_id=u.id AND sp.directory_listed)),
+                'contributors',ARRAY(SELECT jsonb_build_object('id',c.id,'user_id',cu.id,'name',cu.full_name,'avatar_url',cu.avatar_url,
+                    'role',c.role,'status',c.status,'slug',cs.slug)
+                    FROM project_contributors c JOIN users cu ON c.user_id=cu.id LEFT JOIN student_profiles cs ON cs.user_id=cu.id AND cs.directory_listed
+                    WHERE c.project_id=p.id AND c.status='ACCEPTED' AND cu.deleted_at IS NULL ORDER BY c.created_at,c.id),
+                'gallery_image_urls',p.gallery_image_urls,'project_type',p.project_type,'problem_statement',p.problem_statement,
+				'solution',p.solution,'implementation_details',p.implementation_details,'personal_contribution',p.personal_contribution,'whats_next',p.whats_next,
+				'links',ARRAY(SELECT to_jsonb(l) FROM project_links l WHERE l.project_id=p.id ORDER BY l."order"))`
+
 func (h *Handler) listMine(w http.ResponseWriter, r *http.Request) {
 	uid, err := httputil.RequireUserID(r)
 	if err != nil {
@@ -217,32 +241,27 @@ func (h *Handler) listMine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	var owned []map[string]any
+	var contributing json.RawMessage
+	var owned []json.RawMessage
 	var publishedCount, draftsCount, unpublishedCount, totalLikes, totalViews int64
 	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
-		rows, qErr := tx.Query(ctx, `
-			SELECT id, owner_id, title, slug, tagline, description, category, tags, visibility::text AS status,
-				development_status::text, cover_image_url, like_count, view_count, created_at
-			FROM projects
-			WHERE owner_id = $1 AND deleted_at IS NULL
-			ORDER BY created_at DESC
-		`, uid)
+		rows, qErr := tx.Query(ctx, `SELECT p.visibility::text,p.like_count,p.view_count,`+projectDetailSQL+`
+            FROM projects p LEFT JOIN users u ON u.id=p.owner_id
+            WHERE p.owner_id=$1 AND p.deleted_at IS NULL ORDER BY p.created_at DESC,p.id DESC`, uid)
 		if qErr != nil {
 			return qErr
 		}
 		defer rows.Close()
-		owned = make([]map[string]any, 0)
+		owned = make([]json.RawMessage, 0)
 		for rows.Next() {
-			var id, ownerID uuid.UUID
-			var title, slug, tagline, desc, cat, status, devStatus, coverURL string
-			var tags []string
+			var status string
 			var likesCount, viewCount int32
-			var createdAt time.Time
-			if sErr := rows.Scan(&id, &ownerID, &title, &slug, &tagline, &desc, &cat, &tags, &status, &devStatus, &coverURL, &likesCount, &viewCount, &createdAt); sErr != nil {
-				return sErr
+			var item json.RawMessage
+			if err := rows.Scan(&status, &likesCount, &viewCount, &item); err != nil {
+				return err
 			}
 			switch status {
 			case "PUBLISHED":
@@ -254,26 +273,21 @@ func (h *Handler) listMine(w http.ResponseWriter, r *http.Request) {
 			}
 			totalLikes += int64(likesCount)
 			totalViews += int64(viewCount)
-			owned = append(owned, map[string]any{
-				"id":                 id.String(),
-				"owner_id":           ownerID.String(),
-				"title":              title,
-				"slug":               slug,
-				"tagline":            tagline,
-				"description":        desc,
-				"category":           cat,
-				"tags":               tags,
-				"status":             status,
-				"visibility":         status,
-				"development_status": devStatus,
-				"cover_image_url":    coverURL,
-				"like_count":         likesCount,
-				"likes_count":        likesCount,
-				"view_count":         viewCount,
-				"created_at":         createdAt.UTC().Format(time.RFC3339Nano),
-			})
+			owned = append(owned, item)
 		}
-		return rows.Err()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `SELECT COALESCE(jsonb_agg(jsonb_build_object(
+          'id',c.id,'contributor_id',c.id,'role',c.role,'status',c.status,'created_at',c.created_at,
+          'project',jsonb_build_object('id',p.id,'slug',p.slug,'title',p.title,'tagline',p.tagline,
+            'visibility',p.visibility,'category',p.category,'tags',p.tags,'cover_image_url',p.cover_image_url,
+            'like_count',p.like_count,'view_count',p.view_count,'owner_name',u.full_name,
+            'author',jsonb_build_object('name',u.full_name,'avatar_url',u.avatar_url),
+            'published_at',p.published_at,'project_type',p.project_type,'development_status',p.development_status))
+          ORDER BY c.created_at DESC),'[]'::jsonb)
+          FROM project_contributors c JOIN projects p ON p.id=c.project_id JOIN users u ON u.id=p.owner_id
+          WHERE c.user_id=$1 AND c.status IN ('PENDING','ACCEPTED') AND p.deleted_at IS NULL`, uid).Scan(&contributing)
 	})
 	if err != nil {
 		httputil.HandleError(w, err)
@@ -281,7 +295,7 @@ func (h *Handler) listMine(w http.ResponseWriter, r *http.Request) {
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
 		"owned":        owned,
-		"contributing": []any{},
+		"contributing": contributing,
 		"stats": map[string]any{
 			"total":       len(owned),
 			"published":   publishedCount,
@@ -297,28 +311,15 @@ func (h *Handler) listMine(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) getBySlug(w http.ResponseWriter, r *http.Request) {
 	slug := strings.TrimSpace(chi.URLParam(r, "slug"))
 	ctx := r.Context()
-	var resp map[string]any
+	var resp json.RawMessage
 	err := database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		if uid, ok := middleware.UserIDFromContext(ctx); ok {
 			if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 				return sErr
 			}
 		}
-		var id, ownerID uuid.UUID
-		var title, pSlug, tagline, desc, cat, status, devStatus, coverURL string
-		var tags []string
-		var likesCount, viewCount int32
-		var createdAt time.Time
-		var extra json.RawMessage
-		var ownerName, ownerAvatar pgtype.Text
-		row := tx.QueryRow(ctx, `
-			SELECT p.id, p.owner_id, p.title, p.slug, p.tagline, p.description, p.category, p.tags,
-				p.visibility::text AS status, p.development_status::text, p.cover_image_url,
-				p.like_count, p.view_count, p.created_at, u.full_name, u.avatar_url,
-				jsonb_build_object('gallery_image_urls',p.gallery_image_urls,'project_type',p.project_type,'problem_statement',p.problem_statement,
-				'solution',p.solution,'implementation_details',p.implementation_details,'personal_contribution',p.personal_contribution,'whats_next',p.whats_next,
-				'links',ARRAY(SELECT to_jsonb(l) FROM project_links l WHERE l.project_id=p.id ORDER BY l."order"))
-			FROM projects p
+		row := tx.QueryRow(ctx, `SELECT `+projectDetailSQL+`
+            FROM projects p
 			LEFT JOIN users u ON u.id = p.owner_id
 			WHERE p.slug = $1 AND p.deleted_at IS NULL AND (
 				p.visibility='PUBLISHED' OR p.owner_id=public.current_user_id() OR EXISTS (
@@ -326,45 +327,13 @@ func (h *Handler) getBySlug(w http.ResponseWriter, r *http.Request) {
 				))
 			LIMIT 1
 		`, slug)
-		if sErr := row.Scan(&id, &ownerID, &title, &pSlug, &tagline, &desc, &cat, &tags, &status, &devStatus, &coverURL, &likesCount, &viewCount, &createdAt, &ownerName, &ownerAvatar, &extra); sErr != nil {
+		if sErr := row.Scan(&resp); sErr != nil {
 			if errors.Is(sErr, pgx.ErrNoRows) {
 				return httputil.NotFound("Project not found")
 			}
 			return sErr
 		}
-		var oName, oAvatar any
-		if ownerName.Valid {
-			oName = ownerName.String
-		}
-		if ownerAvatar.Valid {
-			oAvatar = ownerAvatar.String
-		}
-		resp = map[string]any{
-			"id":                 id.String(),
-			"owner_id":           ownerID.String(),
-			"title":              title,
-			"slug":               pSlug,
-			"tagline":            tagline,
-			"description":        desc,
-			"category":           cat,
-			"tags":               tags,
-			"status":             status,
-			"visibility":         status,
-			"development_status": devStatus,
-			"cover_image_url":    coverURL,
-			"like_count":         likesCount,
-			"likes_count":        likesCount,
-			"view_count":         viewCount,
-			"created_at":         createdAt.UTC().Format(time.RFC3339Nano),
-			"owner": map[string]any{
-				"id":         ownerID.String(),
-				"full_name":  oName,
-				"avatar_url": oAvatar,
-			},
-			"links":        []any{},
-			"contributors": []any{},
-		}
-		return json.Unmarshal(extra, &resp)
+		return nil
 	})
 	if err != nil {
 		httputil.HandleError(w, err)
@@ -497,7 +466,17 @@ func (h *Handler) saveProject(w http.ResponseWriter, r *http.Request, create boo
 				return err
 			}
 		}
-		return tx.QueryRow(ctx, `SELECT to_jsonb(p)||jsonb_build_object('status',p.visibility,'links',ARRAY(SELECT to_jsonb(l) FROM project_links l WHERE l.project_id=p.id ORDER BY l."order")) FROM projects p WHERE p.id=$1`, pid).Scan(&result)
+		var published, hasArtifact bool
+		if err := tx.QueryRow(ctx, `SELECT visibility='PUBLISHED',EXISTS(SELECT 1 FROM project_links WHERE project_id=$1) FROM projects WHERE id=$1`, pid).Scan(&published, &hasArtifact); err != nil {
+			return err
+		}
+		if p.PublishNow && !published {
+			return httputil.Forbidden("Project cannot be published in its current state")
+		}
+		if published && (!p.RightsConfirmed || !hasArtifact) {
+			return httputil.BadRequest("Publishing requires rights confirmation and a showcase link")
+		}
+		return tx.QueryRow(ctx, `SELECT `+projectDetailSQL+` FROM projects p LEFT JOIN users u ON u.id=p.owner_id WHERE p.id=$1`, pid).Scan(&result)
 	})
 	if err != nil {
 		httputil.HandleError(w, err)
@@ -511,6 +490,11 @@ func (h *Handler) saveProject(w http.ResponseWriter, r *http.Request, create boo
 }
 
 func (h *Handler) publish(w http.ResponseWriter, r *http.Request) {
+	var body struct{ RightsConfirmed bool }
+	if err := httputil.DecodeJSON(r, &body); err != nil || !body.RightsConfirmed {
+		httputil.HandleError(w, httputil.BadRequest("rightsConfirmed is required"))
+		return
+	}
 	h.setProjectStatus(w, r, "PUBLISHED")
 }
 
@@ -530,24 +514,38 @@ func (h *Handler) setProjectStatus(w http.ResponseWriter, r *http.Request, statu
 		return
 	}
 	ctx := r.Context()
+	var result json.RawMessage
 	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
-		tag, uErr := tx.Exec(ctx, `UPDATE projects SET visibility = $3::"ProjectVisibility", published_at = CASE WHEN $3 = 'PUBLISHED' THEN COALESCE(published_at, now()) ELSE published_at END, updated_at = now() WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL`, pid, uid, status)
+		if status == "PUBLISHED" {
+			var hasArtifact bool
+			err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM project_links WHERE project_id=$1) FROM projects WHERE id=$1 AND owner_id=$2 AND deleted_at IS NULL AND visibility IN ('DRAFT','PUBLISHED') FOR UPDATE`, pid, uid).Scan(&hasArtifact)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return httputil.NotFound("Project not found or forbidden")
+			}
+			if err != nil {
+				return err
+			}
+			if !hasArtifact {
+				return httputil.BadRequest("Publishing requires a showcase link")
+			}
+		}
+		tag, uErr := tx.Exec(ctx, `UPDATE projects SET visibility = $3::"ProjectVisibility", published_at = CASE WHEN $3 = 'PUBLISHED' THEN COALESCE(published_at, now()) ELSE published_at END, updated_at = now() WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL AND visibility IN ('DRAFT','PUBLISHED')`, pid, uid, status)
 		if uErr != nil {
 			return uErr
 		}
 		if tag.RowsAffected() == 0 {
 			return httputil.NotFound("Project not found or forbidden")
 		}
-		return nil
+		return tx.QueryRow(ctx, `SELECT `+projectDetailSQL+` FROM projects p LEFT JOIN users u ON u.id=p.owner_id WHERE p.id=$1`, pid).Scan(&result)
 	})
 	if err != nil {
 		httputil.HandleError(w, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"id": pid.String(), "status": status})
+	httputil.WriteJSON(w, http.StatusOK, result)
 }
 
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {

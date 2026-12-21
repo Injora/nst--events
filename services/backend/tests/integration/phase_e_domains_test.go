@@ -67,6 +67,21 @@ func TestPhaseEBusinessDomainsAndRLSEndToEnd(t *testing.T) {
 		_, _ = adminPool.Exec(cleanCtx, `DELETE FROM project_likes WHERE user_id IN ($1, $2)`, studentA, studentB)
 		_, _ = adminPool.Exec(cleanCtx, `DELETE FROM projects WHERE owner_id IN ($1, $2)`, studentA, studentB)
 		_, _ = adminPool.Exec(cleanCtx, `DELETE FROM student_profiles WHERE user_id IN ($1, $2)`, studentA, studentB)
+		if _, err := adminPool.Exec(cleanCtx, `DELETE FROM attendance_records WHERE user_id=$1`, studentA); err != nil {
+			t.Error(err)
+		}
+		if _, err := adminPool.Exec(cleanCtx, `DELETE FROM attendance_sessions WHERE created_by=$1`, clubAdmin); err != nil {
+			t.Error(err)
+		}
+		for _, query := range []string{
+			`DELETE FROM event_registration_responses WHERE event_registration_id IN (SELECT id FROM event_registrations WHERE user_id=$1)`,
+			`DELETE FROM event_registrations WHERE user_id=$1`,
+			`DELETE FROM teams WHERE leader_id=$1`,
+		} {
+			if _, err := adminPool.Exec(cleanCtx, query, studentA); err != nil {
+				t.Error(err)
+			}
+		}
 		_, _ = adminPool.Exec(cleanCtx, `DELETE FROM event_result_sets WHERE event_id IN (SELECT id FROM events WHERE created_by = $1)`, clubAdmin)
 		_, _ = adminPool.Exec(cleanCtx, `DELETE FROM event_forms WHERE event_id IN (SELECT id FROM events WHERE created_by = $1)`, clubAdmin)
 		_, _ = adminPool.Exec(cleanCtx, `DELETE FROM attendance_sessions WHERE event_id IN (SELECT id FROM events WHERE created_by = $1)`, clubAdmin)
@@ -160,6 +175,17 @@ func TestPhaseEBusinessDomainsAndRLSEndToEnd(t *testing.T) {
 		t.Fatalf("PUT admin policy stale revision: got %d want 409", rec.Code)
 	}
 
+	codes := make(chan int, 2)
+	for range 2 {
+		go func() {
+			codes <- doJSONReq(t, router, http.MethodPut, "/v1/admin/policies/"+policySlug, tokPlatform, `{"action":"SAVE_DRAFT","content":"Concurrent","base_concurrency_revision":2}`).Code
+		}()
+	}
+	first, second := <-codes, <-codes
+	if !(first == 200 && second == 409 || first == 409 && second == 200) {
+		t.Fatalf("concurrent policy writes returned %d and %d", first, second)
+	}
+
 	// 3. Notifications (cross-user RLS isolation) & Dashboard
 	if rec := doJSONReq(t, router, http.MethodGet, "/v1/notifications/unread-count", tokStudentA, ""); rec.Code != 200 {
 		t.Fatalf("GET unread-count: got %d", rec.Code)
@@ -202,11 +228,19 @@ func TestPhaseEBusinessDomainsAndRLSEndToEnd(t *testing.T) {
 		t.Fatalf("FACULTY_ADMIN add member: got %d want 403", rec.Code)
 	}
 
+	check := func(method, path, token, body string, want int) string {
+		t.Helper()
+		res := doJSONReq(t, router, method, path, token, body)
+		if res.Code != want {
+			t.Fatalf("%s %s: %d %s", method, path, res.Code, res.Body.String())
+		}
+		return res.Body.String()
+	}
 	// 5. Academics & Field Definitions
 	if rec := doJSONReq(t, router, http.MethodGet, "/v1/academic-batches", tokGlobalMentor, ""); rec.Code != 403 {
 		t.Fatalf("global FACULTY_MENTOR academic-batches: got %d want 403", rec.Code)
 	}
-	if rec := doJSONReq(t, router, http.MethodGet, "/v1/academic-batches", tokClubAdmin, ""); rec.Code != 200 {
+	if rec := doJSONReq(t, router, http.MethodGet, "/v1/academic-batches", tokClubAdmin, ""); rec.Code != 200 || !strings.HasPrefix(rec.Body.String(), "[") || !strings.Contains(rec.Body.String(), `"display_name"`) {
 		t.Fatalf("CLUB_ADMIN academic-batches: got %d (%s)", rec.Code, rec.Body.String())
 	}
 	if rec := doJSONReq(t, router, http.MethodPost, "/v1/field-definitions", tokClubAdmin, `{"key":"phase_e_`+uuid.New().String()[:6]+`","label":"GitHub","fieldType":"TEXT"}`); rec.Code != 201 {
@@ -214,31 +248,123 @@ func TestPhaseEBusinessDomainsAndRLSEndToEnd(t *testing.T) {
 	}
 
 	// 6. Events, Event Forms, Event Results
-	evRec := doJSONReq(t, router, http.MethodPost, "/v1/events", tokClubAdmin, `{"title":"Go Conf","visibility":"PUBLIC","start_time":"2026-12-20T10:00:00Z","end_time":"2026-12-20T12:00:00Z","registration_start_time":"2026-12-17T00:00:00Z","registration_end_time":"2026-12-20T09:00:00Z","primary_club_id":"`+clubCreated.ID+`"}`)
+	evRec := doJSONReq(t, router, http.MethodPost, "/v1/events", tokClubAdmin, `{"title":"Go Conf","visibility":"PUBLIC","start_time":"2026-12-20T10:00:00Z","end_time":"2026-12-20T12:00:00Z","registration_start_time":"2026-12-17T00:00:00Z","registration_end_time":"2026-12-20T09:00:00Z","club_ids":[{"club_id":"`+clubCreated.ID+`","is_primary":true}]}`)
 	if evRec.Code != 201 {
 		t.Fatalf("POST /v1/events: got %d (%s)", evRec.Code, evRec.Body.String())
 	}
 	var evCreated struct {
 		ID string `json:"id"`
 	}
-	_ = json.NewDecoder(evRec.Body).Decode(&evCreated)
+	if err := json.NewDecoder(evRec.Body).Decode(&evCreated); err != nil {
+		t.Fatal(err)
+	}
+	eventPath := "/v1/events/" + evCreated.ID
+	eventSlug := "audit-" + evCreated.ID
+	check("PATCH", eventPath, tokClubAdmin, `{"slug":"`+eventSlug+`","end_time":"2026-12-20T14:00:00Z","metadata":{"banner_url":"demo"},"attendance_type":"MULTI_SESSION","audience":"SPECIFIC_BATCHES","audience_batch_ids":["`+batchID.String()+`"]}`, 200)
+	eventDoc := check("GET", eventPath, tokClubAdmin, "", 200)
+	for _, key := range []string{"14:00:00", "banner_url", "MULTI_SESSION", batchID.String(), eventSlug} {
+		if !strings.Contains(eventDoc, key) {
+			t.Fatal(eventDoc)
+		}
+	}
+	check("PATCH", eventPath, tokClubAdmin, `{"audience":"ALL_STUDENTS"}`, 200)
+	check("GET", "/v1/events?cursor=bad", tokClubAdmin, "", 400)
+	check("GET", "/v1/admin/analytics/attendance", tokPlatform, "", 400)
+	check("GET", "/v1/admin/analytics/attendance?start=2026-02-01T00:00:00Z&end=2026-01-01T00:00:00Z", tokPlatform, "", 400)
 
 	if rec := doJSONReq(t, router, http.MethodPost, "/v1/events/"+evCreated.ID+"/submit-for-approval", tokClubAdmin, `{}`); rec.Code != 200 {
 		t.Fatalf("submit-for-approval: got %d (%s)", rec.Code, rec.Body.String())
 	}
+	check("POST", eventPath+"/reject", tokClubMentor, `{"rejection_reason":`, 400)
+	check("POST", eventPath+"/reject", tokClubMentor, `{"rejection_reason":"no"}`, 400)
+	check("POST", eventPath+"/reject", tokClubMentor, `{"rejection_reason":"Please revise the location"}`, 200)
+	check("POST", eventPath+"/submit-for-approval", tokClubAdmin, "{}", 200)
 	if rec := doJSONReq(t, router, http.MethodPost, "/v1/events/"+evCreated.ID+"/approve", tokClubAdmin, `{}`); rec.Code != 403 {
 		t.Fatalf("CLUB_ADMIN approve: got %d want 403", rec.Code)
 	}
 	if rec := doJSONReq(t, router, http.MethodPost, "/v1/events/"+evCreated.ID+"/approve", tokClubMentor, `{}`); rec.Code != 200 {
 		t.Fatalf("ClubRole.FACULTY_MENTOR approve: got %d (%s)", rec.Code, rec.Body.String())
 	}
-	if rec := doJSONReq(t, router, http.MethodPost, "/v1/events/"+evCreated.ID+"/forms", tokClubAdmin, `{"title":"Feedback"}`); rec.Code != 201 {
-		t.Fatalf("create event form: got %d (%s)", rec.Code, rec.Body.String())
+	if _, err := adminPool.Exec(ctx, `INSERT INTO teams(id,event_id,name,normalized_name,leader_id) SELECT gen_random_uuid(),$1,'Team '||n,'team '||n,$2 FROM generate_series(1,51) n`, evCreated.ID, studentA); err != nil {
+		t.Fatal(err)
+	}
+	type teamPage struct {
+		Data       []struct{ ID string }
+		Pagination struct{ NextCursor string }
+	}
+	var one, two teamPage
+	if err := json.Unmarshal([]byte(check("GET", eventPath+"/teams", tokClubAdmin, "", 200)), &one); err != nil || len(one.Data) != 50 || one.Pagination.NextCursor != one.Data[49].ID {
+		t.Fatalf("bad first team page %d %v", len(one.Data), err)
+	}
+	if err := json.Unmarshal([]byte(check("GET", eventPath+"/teams?cursor="+one.Pagination.NextCursor, tokClubAdmin, "", 200)), &two); err != nil || len(two.Data) != 1 || two.Data[0].ID == one.Pagination.NextCursor {
+		t.Fatalf("bad next team page %d %v", len(two.Data), err)
+	}
+	var form struct{ ID string }
+	if err := json.Unmarshal([]byte(check("POST", eventPath+"/forms", tokClubAdmin, `{"title":"Feedback"}`, 201)), &form); err != nil {
+		t.Fatal(err)
+	}
+	formPath := eventPath + "/forms/" + form.ID
+	check("PATCH", formPath+"/fields", tokClubAdmin, `{"fields":[{"definition":{"key":"phase_e_`+uuid.NewString()+`","label":"Feedback","fieldType":"TEXT"},"order":2,"isRequired":true}]}`, 200)
+	check("PATCH", formPath+"/fields", tokClubAdmin, `{}`, 400)
+	var doc struct {
+		Fields []struct {
+			FieldDefinitionID string
+			Order             int
+			IsRequired        bool
+		}
+	}
+	if err := json.Unmarshal([]byte(check("GET", formPath, tokClubAdmin, "", 200)), &doc); err != nil || len(doc.Fields) != 1 || doc.Fields[0].Order != 2 || !doc.Fields[0].IsRequired {
+		t.Fatalf("form fields: %+v %v", doc, err)
+	}
+	check("POST", formPath+"/publish", tokClubAdmin, "{}", 200)
+	if _, err := adminPool.Exec(ctx, `INSERT INTO event_registrations(id,event_id,user_id) VALUES(gen_random_uuid(),$1,$2)`, evCreated.ID, studentA); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := adminPool.Exec(ctx, `WITH sessions AS (
+      INSERT INTO attendance_sessions(id,event_id,title,start_time,end_time,open_at,close_at,qr_secret,created_by)
+      SELECT gen_random_uuid(),$1,'Session '||n, now(),now()+interval '1 hour',now(),now()+interval '1 hour','fixture',$2 FROM generate_series(1,2)n RETURNING id)
+      INSERT INTO attendance_records(session_id,user_id,status,method,marked_by)
+      SELECT id,$3,'PRESENT','MANUAL',$2 FROM sessions`, evCreated.ID, clubAdmin, studentA); err != nil {
+		t.Fatal(err)
+	}
+	var coverage struct {
+		Rate  int `json:"attendance_rate"`
+		Count int `json:"total_attendance"`
+	}
+	if err := json.Unmarshal([]byte(check("GET", "/clubs/"+clubCreated.ID+"/analytics", tokClubMentor, "", 200)), &coverage); err != nil || coverage.Rate != 100 || coverage.Count != 2 {
+		t.Fatalf("multi-session attendance %+v %v", coverage, err)
+	}
+	check("POST", formPath+"/responses", tokStudentA, `{"responses":[{"fieldDefinitionId":"`+doc.Fields[0].FieldDefinitionID+`","value":"Very good"}]}`, 201)
+	if !strings.Contains(check("GET", formPath+"/my-response", tokStudentA, "", 200), `"value":"Very good"`) || strings.Contains(check("GET", formPath+"/my-response", tokStudentB, "", 200), "Very good") {
+		t.Fatal("response value or ownership mismatch")
 	}
 	if rec := doJSONReq(t, router, http.MethodPost, "/v1/events/"+evCreated.ID+"/results/draft", tokClubAdmin, `{}`); rec.Code != 200 {
 		t.Fatalf("save results draft: got %d (%s)", rec.Code, rec.Body.String())
 	}
 
+	publicResults := "/v1/events/public/" + eventSlug + "/results"
+	if !strings.Contains(check("GET", publicResults, "", "", 200), `"event"`) {
+		t.Fatal("missing results event")
+	}
+	var revisionID uuid.UUID
+	if err := adminPool.QueryRow(ctx, `INSERT INTO event_result_revisions(result_set_id,revision_number,status,created_by,published_at,published_by) SELECT id,1,'PUBLISHED',$2,now(),$2 FROM event_result_sets WHERE event_id=$1 RETURNING id`, evCreated.ID, clubAdmin).Scan(&revisionID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := adminPool.Exec(ctx, `INSERT INTO event_awards(revision_id,title,award_type,placement) VALUES ($1,'Gold','RANKED_PLACEMENT',1)`, revisionID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := adminPool.Exec(ctx, `UPDATE event_result_sets SET status='PUBLISHED',active_published_revision_id=$2 WHERE event_id=$1`, evCreated.ID, revisionID); err != nil {
+		t.Fatal(err)
+	}
+	if results := check("GET", publicResults, "", "", 200); !strings.Contains(results, "Gold") || !strings.Contains(results, `"podium"`) {
+		t.Fatal(results)
+	}
+	if _, err := adminPool.Exec(ctx, `UPDATE event_result_sets SET status='WITHDRAWN' WHERE event_id=$1`, evCreated.ID); err != nil {
+		t.Fatal(err)
+	}
+	if results := check("GET", publicResults, "", "", 200); strings.Contains(results, "Gold") || !strings.Contains(results, "WITHDRAWN") {
+		t.Fatalf("withdrawn result: %s", results)
+	}
 	// 7. Students & Projects
 	if rec := doJSONReq(t, router, http.MethodPatch, "/v1/students/me/profile", tokStudentA, `{"headline":"Go Engineer"}`); rec.Code != 200 {
 		t.Fatalf("PATCH student profile: got %d (%s)", rec.Code, rec.Body.String())
@@ -253,14 +379,8 @@ func TestPhaseEBusinessDomainsAndRLSEndToEnd(t *testing.T) {
 	if err := json.NewDecoder(projRec.Body).Decode(&projCreated); err != nil {
 		t.Fatal(err)
 	}
-	check := func(method, path, token, body string, want int) string {
-		t.Helper()
-		res := doJSONReq(t, router, method, path, token, body)
-		if res.Code != want {
-			t.Fatalf("%s %s: %d %s", method, path, res.Code, res.Body.String())
-		}
-		return res.Body.String()
-	}
+	check("POST", "/v1/projects/"+projCreated.ID+"/publish", tokStudentA, `{"rightsConfirmed":true}`, 400)
+	check("POST", "/v1/projects", tokStudentA, `{"title":"No links","tagline":"demo","description":"Test","publishNow":true,"rightsConfirmed":true}`, 400)
 	const profile = "/v1/students/me/profile"
 	const curate = "/v1/students/me/curation"
 	check("PATCH", profile, tokStudentA, `{"external_links":[{"type":"github","url":"https://github.com/example"}],"skills":["Go"]}`, 200)
@@ -312,6 +432,27 @@ func TestPhaseEBusinessDomainsAndRLSEndToEnd(t *testing.T) {
 	detail := check("GET", "/v1/projects/"+slug, tokStudentA, "", 200)
 	if !strings.Contains(detail, "https://example.org/img") || !strings.Contains(detail, "DEMO") {
 		t.Fatal(detail)
+	}
+	check("POST", "/v1/projects/"+projCreated.ID+"/publish", tokStudentA, `{"rightsConfirmed":false}`, 400)
+	check("PATCH", "/v1/projects/"+projCreated.ID, tokStudentA, `{"publishNow":true,"rightsConfirmed":true}`, 200)
+	if result := check("GET", "/v1/projects/"+slug, "", "", 200); !strings.Contains(result, `"author"`) {
+		t.Fatal(result)
+	}
+	var mine struct {
+		Owned []struct {
+			ID    string
+			Links []json.RawMessage
+		}
+		Contributing []json.RawMessage
+	}
+	if err := json.Unmarshal([]byte(check("GET", "/v1/projects/my", tokStudentA, "", 200)), &mine); err != nil || len(mine.Owned) != 1 || len(mine.Owned[0].Links) != 1 || mine.Contributing == nil {
+		t.Fatalf("project collection: %+v %v", mine, err)
+	}
+	if list := check("GET", "/v1/projects?search=NST%20Go", "", "", 200); !strings.Contains(list, `"author"`) || !strings.Contains(list, `"pagination"`) {
+		t.Fatal(list)
+	}
+	if cats := check("GET", "/v1/projects/categories", "", "", 200); !strings.HasPrefix(cats, "[") {
+		t.Fatal(cats)
 	}
 	for _, path := range []string{"manage", "eligible-participants", "eligible-teams"} {
 		check("GET", "/v1/events/"+evCreated.ID+"/results/"+path, tokClubAdmin, "", 200)

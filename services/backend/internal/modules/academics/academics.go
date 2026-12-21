@@ -4,6 +4,7 @@ package academics
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"time"
@@ -73,6 +74,7 @@ func (h *Handler) ListBatches(w http.ResponseWriter, r *http.Request) {
 		for _, b := range rows {
 			items = append(items, map[string]any{
 				"id":              b.ID.String(),
+				"display_name":    fmt.Sprintf("%s (%d–%d)", b.ProgramCode, b.AdmissionYear, b.GraduationYear),
 				"programId":       b.ProgramID.String(),
 				"program_id":      b.ProgramID.String(),
 				"admissionYear":   b.AdmissionYear,

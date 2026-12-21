@@ -190,10 +190,10 @@ func (h *Handler) runScopedAnalyticsCount(w http.ResponseWriter, r *http.Request
 		var count int64
 		switch kind {
 		case "attendance":
-			start, _ := time.Parse(time.RFC3339, r.URL.Query().Get("start"))
-			end, _ := time.Parse(time.RFC3339, r.URL.Query().Get("end"))
-			if end.IsZero() {
-				end = time.Now().UTC()
+			start, startErr := time.Parse(time.RFC3339, r.URL.Query().Get("start"))
+			end, endErr := time.Parse(time.RFC3339, r.URL.Query().Get("end"))
+			if startErr != nil || endErr != nil || !start.Before(end) {
+				return httputil.BadRequest("start and end must be RFC3339 timestamps with start before end")
 			}
 			var tsRows pgx.Rows
 			var qErr error

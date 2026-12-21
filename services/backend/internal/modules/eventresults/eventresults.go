@@ -54,31 +54,50 @@ func (h *Handler) Mount(
 func (h *Handler) getPublicResults(w http.ResponseWriter, r *http.Request) {
 	slug := strings.TrimSpace(chi.URLParam(r, "slug"))
 	ctx := r.Context()
-	var resp map[string]any
+	var resp json.RawMessage
 	err := database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		if uid, ok := middleware.UserIDFromContext(ctx); ok {
-			_, _ = tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String())
-		}
-		var eventID uuid.UUID
-		var title string
-		if qErr := tx.QueryRow(ctx, `SELECT id, title FROM events WHERE slug = $1 AND deleted_at IS NULL AND visibility = 'PUBLIC' LIMIT 1`, slug).
-			Scan(&eventID, &title); qErr != nil {
-			if errors.Is(qErr, pgx.ErrNoRows) {
-				return httputil.NotFound("Event not found")
+			if _, err := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); err != nil {
+				return err
 			}
-			return qErr
 		}
-		var status string
-		var activeRev pgtype.UUID
-		_ = tx.QueryRow(ctx, `SELECT status::text, active_published_revision_id FROM event_result_sets WHERE event_id = $1 LIMIT 1`, eventID).
-			Scan(&status, &activeRev)
-		resp = map[string]any{
-			"event_id": eventID.String(),
-			"title":    title,
-			"status":   status,
-			"entries":  []any{},
+		err := tx.QueryRow(ctx, `SELECT jsonb_build_object(
+        'event_id',e.id,'title',e.title,'event',jsonb_build_object('id',e.id,'title',e.title,'slug',e.slug,
+        'visibility',e.visibility,'start_time',e.start_time,'end_time',e.end_time,'event_type',e.event_type,'registration_type',e.registration_type,
+        'primary_club',(SELECT jsonb_build_object('id',c.id,'name',c.name) FROM event_clubs ec JOIN clubs c ON c.id=ec.club_id WHERE ec.event_id=e.id AND ec.is_primary LIMIT 1)),
+        'status',COALESCE(s.status::text,'NOT_CONFIGURED'),'entries',COALESCE(aw.all_awards,'[]'),
+        'results',CASE WHEN r.id IS NOT NULL THEN jsonb_build_object('revision_number',r.revision_number,
+          'published_at',r.published_at,'correction_reason',r.correction_reason,'is_correction',r.revision_number>1,
+          'podium',COALESCE(aw.podium,'[]'),'additional_ranked',COALESCE(aw.other,'[]'),
+          'special_awards',COALESCE(aw.special,'[]'),'all_awards',COALESCE(aw.all_awards,'[]')) END)
+        FROM events e LEFT JOIN event_result_sets s ON s.event_id=e.id
+        LEFT JOIN event_result_revisions r ON r.id=s.active_published_revision_id AND r.result_set_id=s.id
+          AND s.status='PUBLISHED' AND r.status='PUBLISHED'
+        LEFT JOIN LATERAL (
+          SELECT jsonb_agg(doc ORDER BY display_order,id) all_awards,
+           jsonb_agg(doc ORDER BY placement,display_order,id) FILTER(WHERE award_type='RANKED_PLACEMENT' AND placement<=3) podium,
+           jsonb_agg(doc ORDER BY placement,display_order,id) FILTER(WHERE award_type='RANKED_PLACEMENT' AND placement>3) other,
+           jsonb_agg(doc ORDER BY display_order,id) FILTER(WHERE award_type<>'RANKED_PLACEMENT') special
+          FROM (SELECT a.*,jsonb_build_object('id',a.id,'award_type',a.award_type,'title',a.title,'description',a.description,
+            'placement',a.placement,'is_tied',a.is_tied,'tie_ranking_type',a.tie_ranking_type,'display_order',a.display_order,
+            'project_links',ARRAY(SELECT jsonb_build_object('id',l.id,'type',CASE WHEN l.project_id IS NULL THEN 'EXTERNAL_URL' ELSE 'NST_PROJECT' END,
+              'project_id',pr.id,'project',CASE WHEN pr.id IS NOT NULL THEN jsonb_build_object('id',pr.id,'title',pr.title,'slug',pr.slug) END,
+              'external_url',l.external_project_url,'title_snapshot',l.project_title_snapshot) FROM award_project_links l
+              LEFT JOIN projects pr ON pr.id=l.project_id AND pr.visibility='PUBLISHED' AND pr.deleted_at IS NULL
+              WHERE l.award_id=a.id AND (pr.id IS NOT NULL OR l.external_project_url IS NOT NULL)),
+            'recipients',ARRAY(SELECT jsonb_build_object('id',p.id,'recipient_type',p.recipient_type,
+              'student',CASE WHEN u.id IS NOT NULL THEN jsonb_build_object('id',u.id,'name',u.full_name,'avatar_url',u.avatar_url) END,
+              'team',CASE WHEN t.id IS NOT NULL THEN jsonb_build_object('id',t.id,'name',t.name) END,
+              'external',CASE WHEN p.external_name IS NOT NULL THEN jsonb_build_object('name',p.external_name,'details',p.external_details) END,
+              'members',ARRAY(SELECT jsonb_build_object('id',m.id,'name',m.display_name_snapshot,'avatar_url',m.avatar_url_snapshot,'team_role',m.team_role_snapshot)
+                FROM award_recipient_members m WHERE m.recipient_id=p.id ORDER BY m.id))
+              FROM award_recipients p LEFT JOIN users u ON u.id=p.user_id AND u.deleted_at IS NULL LEFT JOIN teams t ON t.id=p.team_id
+              WHERE p.award_id=a.id ORDER BY p.id)) doc FROM event_awards a WHERE a.revision_id=r.id) awards
+        ) aw ON true WHERE e.slug=$1 AND e.deleted_at IS NULL AND e.visibility='PUBLIC' AND e.state IN ('PUBLISHED','ARCHIVED')`, slug).Scan(&resp)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return httputil.NotFound("Event not found")
 		}
-		return nil
+		return err
 	})
 	if err != nil {
 		httputil.HandleError(w, err)

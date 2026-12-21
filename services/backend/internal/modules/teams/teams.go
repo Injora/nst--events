@@ -353,7 +353,7 @@ func (h *Handler) listTeams(w http.ResponseWriter, r *http.Request) {
 
 		var nextCursor *string
 		if len(rows) > pageLimit {
-			nc := rows[pageLimit].ID.String()
+			nc := rows[pageLimit-1].ID.String()
 			nextCursor = &nc
 			rows = rows[:pageLimit]
 		}
