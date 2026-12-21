@@ -13,20 +13,15 @@ interface CampusWeekCardProps {
 }
 
 export function CampusWeekCard({ registrations, events }: CampusWeekCardProps) {
-  const today = dayjs();
-  // Monday-first week: if today is Sunday (day() === 0), go back 6 days; otherwise go back (day() - 1) days
-  const monday = useMemo(() => {
-    const dayOfWeek = today.day();
-    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-    return today.startOf('day').add(diffToMonday, 'day');
-  }, [today.format('YYYY-MM-DD')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const todayKey = dayjs().format('YYYY-MM-DD');
+  const weekDays = useMemo(() => {
+    const today = dayjs(todayKey);
+    // Start on Monday, including when today is Sunday.
+    const monday = today.subtract((today.day() + 6) % 7, 'day');
+    return Array.from({ length: 7 }, (_, i) => monday.add(i, 'day'));
+  }, [todayKey]);
 
-  const weekDays = useMemo(
-    () => Array.from({ length: 7 }, (_, i) => monday.add(i, 'day')),
-    [monday]
-  );
-
-  const [selectedDateStr, setSelectedDateStr] = useState<string>(today.format('YYYY-MM-DD'));
+  const [selectedDateStr, setSelectedDateStr] = useState<string>(todayKey);
 
   const dayEventsMap = useMemo(() => {
     const map = new Map<string, Array<{ id: string; title: string; time: string; registered: boolean }>>();
@@ -69,7 +64,7 @@ export function CampusWeekCard({ registrations, events }: CampusWeekCardProps) {
   const selectedDayObj = dayjs(selectedDateStr);
 
   return (
-    <div className="rounded-2xl border border-white/12 bg-white/[0.04] backdrop-blur-xl p-5 sm:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.35)]">
+    <div className="rounded-2xl border border-white/12 bg-white/[0.04] p-5 sm:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.35)]">
       {/* Header */}
       <div className="flex items-center justify-between gap-2 mb-5">
         <span className="text-sm font-semibold text-white">Your campus week</span>
@@ -82,7 +77,7 @@ export function CampusWeekCard({ registrations, events }: CampusWeekCardProps) {
       <div className="grid grid-cols-7 gap-1.5 sm:gap-2 mb-5">
         {weekDays.map((day) => {
           const dateKey = day.format('YYYY-MM-DD');
-          const isToday = dateKey === today.format('YYYY-MM-DD');
+          const isToday = dateKey === todayKey;
           const isSelected = dateKey === selectedDateStr;
           const hasEvents = (dayEventsMap.get(dateKey)?.length || 0) > 0;
 

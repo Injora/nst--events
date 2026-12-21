@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import dayjs from 'dayjs';
@@ -86,15 +86,11 @@ const motionStyles = `
     animation: nstScaleIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
-  .nst-reveal {
-    opacity: 0;
-    transform: translateY(18px);
-    transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1), transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  .nst-reveal.nst-visible {
-    opacity: 1;
-    transform: translateY(0);
+  .nst-home-hero {
+    background-image:
+      radial-gradient(circle 370px at 134px 134px, rgb(37 99 235 / 20%), transparent),
+      radial-gradient(circle 430px at 100% calc(100% - 132px), rgb(29 78 216 / 15%), transparent),
+      linear-gradient(to bottom right, #080D1A, #0E162B, #132042);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -106,51 +102,8 @@ const motionStyles = `
       opacity: 1 !important;
       transform: none !important;
     }
-    .nst-reveal {
-      opacity: 1 !important;
-      transform: none !important;
-      transition: none !important;
-    }
   }
 `;
-
-function RevealSection({
-  children,
-  className = '',
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === 'undefined') {
-      setVisible(true);
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.08, rootMargin: '0px 0px -30px 0px' }
-    );
-
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div ref={ref} className={`nst-reveal ${visible ? 'nst-visible' : ''} ${className}`}>
-      {children}
-    </div>
-  );
-}
 
 export default function StudentHomePage() {
   const router = useRouter();
@@ -289,17 +242,7 @@ export default function StudentHomePage() {
       {/* ====================================================================
           1. PERSONALIZED HERO
       ==================================================================== */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#080D1A] via-[#0E162B] to-[#132042] text-white border-b border-white/10">
-        {/* Subtle atmospheric radial accents */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -left-24 w-[460px] h-[460px] rounded-full bg-[#2563EB]/20 blur-[110px]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-32 right-0 w-[520px] h-[520px] rounded-full bg-[#1D4ED8]/15 blur-[130px]"
-        />
-
+      <section className="relative overflow-hidden nst-home-hero bg-[#080D1A] text-white border-b border-white/10">
         <div className="relative z-10 max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left Greeting Column */}
           <div className="lg:col-span-7 nst-hero-enter">
@@ -424,7 +367,7 @@ export default function StudentHomePage() {
           3. STUDENT DASHBOARD (UPCOMING REGISTERED EVENT)
       ==================================================================== */}
       {featuredRegistration && (
-        <RevealSection className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-2">
+        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-2">
           <div className="rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#111625] p-6 shadow-[0_4px_20px_rgba(15,23,42,0.04)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.3)] flex flex-col sm:flex-row sm:items-center justify-between gap-5">
             <div>
               <div className="flex flex-wrap items-center gap-2.5 mb-2.5">
@@ -485,13 +428,13 @@ export default function StudentHomePage() {
               </Link>
             </div>
           </div>
-        </RevealSection>
+        </div>
       )}
 
       {/* ====================================================================
           4. EVENT DISCOVERY ("THE CAMPUS POSTER WALL")
       ==================================================================== */}
-      <RevealSection className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-10">
         {/* Section Header */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
           <div>
@@ -644,12 +587,12 @@ export default function StudentHomePage() {
             ))}
           </div>
         )}
-      </RevealSection>
+      </div>
 
       {/* ====================================================================
           5. STUDENT ECOSYSTEM (PROJECTS & DIRECTORY)
       ==================================================================== */}
-      <RevealSection className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-16">
+      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-16">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <Link
             href="/projects"
@@ -691,7 +634,7 @@ export default function StudentHomePage() {
             <ArrowUpRight className="w-5 h-5 text-[#64748B] dark:text-[#94A3B8] group-hover:text-emerald-600 dark:group-hover:text-emerald-400 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0" />
           </Link>
         </div>
-      </RevealSection>
+      </div>
 
       {/* Interactive Event Preview Modal */}
       <EventPreviewModal

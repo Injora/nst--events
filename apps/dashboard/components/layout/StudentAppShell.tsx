@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useSyncExternalStore, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Home, Compass, Calendar, User, Users, Sun, Moon, ChevronDown } from 'lucide-react';
@@ -53,17 +53,16 @@ function getInitials(fullName?: string | null, email?: string | null): string {
   return 'ST';
 }
 
+// Keep the theme placeholder during hydration without a mount effect on client navigation.
+const subscribeToHydration = () => () => {};
+
 export function StudentAppShell({ children }: { children: React.ReactNode }) {
   useRealtimeNotifications();
   const pathname = usePathname() || '';
   const { data: user } = useCurrentUser();
   const { isClubAdminMode } = useClubAdmin();
   const { setTheme, resolvedTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(subscribeToHydration, () => true, () => false);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -75,6 +74,7 @@ export function StudentAppShell({ children }: { children: React.ReactNode }) {
     }
   }, [pathname]);
 
+  const isStudentHome = pathname === '/student/home';
   const navItems = isClubAdminMode ? adminNavItems : (user ? studentNavItems : publicNavItems);
 
   const isActive = (item: { href: string; exactMatch?: boolean }) => {
@@ -111,7 +111,10 @@ export function StudentAppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen flex flex-col font-sans pb-[64px] md:pb-0 bg-[#F8F9FA] text-[#0A0D14] dark:bg-[#050505] dark:text-[#F5F5F2] student-shell-wrapper">
       {/* Global Header (Desktop & Mobile) */}
-      <header className="sticky top-0 z-50 bg-white/95 dark:bg-[#050505] border-b border-slate-200/80 dark:border-white/10 text-[#0A0D14] dark:text-[#F5F5F2] backdrop-blur-xl transform-gpu student-app-header">
+      <header className={clsx(
+        'sticky top-0 z-50 border-b border-slate-200/80 dark:border-white/10 text-[#0A0D14] dark:text-[#F5F5F2] transform-gpu student-app-header',
+        isStudentHome ? 'bg-white dark:bg-[#050505]' : 'bg-white/95 dark:bg-[#050505] backdrop-blur-xl'
+      )}>
         <div className="flex justify-between items-center w-full px-4 sm:px-6 lg:px-8 h-16 max-w-[1360px] mx-auto gap-4">
           {/* Brand & Mobile Back Button */}
           <div className="flex items-center gap-3 sm:gap-5 shrink-0">
@@ -366,7 +369,8 @@ export function StudentAppShell({ children }: { children: React.ReactNode }) {
       <nav
         aria-label="Mobile Navigation"
         className={clsx(
-          'fixed bottom-0 w-full bg-white/95 dark:bg-[#0A0D14]/95 border-t border-slate-200 dark:border-white/10 z-50 md:hidden backdrop-blur-xl student-bottom-nav',
+          'fixed bottom-0 w-full border-t border-slate-200 dark:border-white/10 z-50 md:hidden student-bottom-nav',
+          isStudentHome ? 'bg-white dark:bg-[#0A0D14]' : 'bg-white/95 dark:bg-[#0A0D14]/95 backdrop-blur-xl',
           isDeepRoute && 'hidden'
         )}
       >
