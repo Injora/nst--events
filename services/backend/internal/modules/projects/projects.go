@@ -1220,26 +1220,6 @@ func (h *Handler) adminResolveReport(w http.ResponseWriter, r *http.Request) {
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"id": rid.String(), "status": body.Status})
 }
 
-type rowScanner interface {
-	Scan(dest ...any) error
-}
-
-func scanProjectRow(r rowScanner) (map[string]any, error) {
-	var id, ownerID uuid.UUID
-	var title, slug, tagline, category, status string
-	var tags []string
-	var likesCount int32
-	var createdAt time.Time
-	if err := r.Scan(&id, &ownerID, &title, &slug, &tagline, &category, &tags, &status, &likesCount, &createdAt); err != nil {
-		return nil, err
-	}
-	return map[string]any{
-		"id": id.String(), "owner_id": ownerID.String(), "title": title, "slug": slug,
-		"tagline": tagline, "category": category, "tags": tags, "status": status,
-		"likes_count": likesCount, "created_at": createdAt.UTC().Format(time.RFC3339Nano),
-	}, nil
-}
-
 func optText(p *string) pgtype.Text {
 	if p == nil {
 		return pgtype.Text{}

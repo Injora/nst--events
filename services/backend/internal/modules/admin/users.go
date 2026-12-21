@@ -153,8 +153,10 @@ func (h *Handler) listUsers(w http.ResponseWriter, r *http.Request) {
 			userIDs = append(userIDs, id)
 		}
 		if rErr := rows.Err(); rErr != nil {
+			rows.Close()
 			return rErr
 		}
+		rows.Close()
 		if len(items) > limit {
 			items = items[:limit]
 			userIDs = userIDs[:limit]

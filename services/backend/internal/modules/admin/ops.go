@@ -727,8 +727,10 @@ func (h *Handler) getAuthStats(w http.ResponseWriter, r *http.Request) {
 			platformBreakdown[k] = c
 		}
 		if rErr := platRows.Err(); rErr != nil {
+			platRows.Close()
 			return rErr
 		}
+		platRows.Close()
 		netRows, nErr := tx.Query(ctx, `
 			SELECT network_class, COUNT(*)::bigint FROM auth_events
 			WHERE created_at >= now() - interval '24 hours'
@@ -737,19 +739,21 @@ func (h *Handler) getAuthStats(w http.ResponseWriter, r *http.Request) {
 		if nErr != nil {
 			return nErr
 		}
-		defer netRows.Close()
 		networkBreakdown := map[string]int64{}
 		for netRows.Next() {
 			var k string
 			var c int64
 			if sErr := netRows.Scan(&k, &c); sErr != nil {
+				netRows.Close()
 				return sErr
 			}
 			networkBreakdown[k] = c
 		}
 		if rErr := netRows.Err(); rErr != nil {
+			netRows.Close()
 			return rErr
 		}
+		netRows.Close()
 		failRows, fErr := tx.Query(ctx, `
 			SELECT COALESCE(failure_reason, 'unknown'), COUNT(*)::bigint FROM auth_events
 			WHERE event_type IN ('LOGIN_FAILED', 'REFRESH_FAILED') AND created_at >= now() - interval '24 hours'
@@ -760,19 +764,21 @@ func (h *Handler) getAuthStats(w http.ResponseWriter, r *http.Request) {
 		if fErr != nil {
 			return fErr
 		}
-		defer failRows.Close()
 		topReasons := make([]map[string]any, 0)
 		for failRows.Next() {
 			var reason string
 			var c int64
 			if sErr := failRows.Scan(&reason, &c); sErr != nil {
+				failRows.Close()
 				return sErr
 			}
 			topReasons = append(topReasons, map[string]any{"reason": reason, "count": c})
 		}
 		if rErr := failRows.Err(); rErr != nil {
+			failRows.Close()
 			return rErr
 		}
+		failRows.Close()
 		tsRows, tErr := tx.Query(ctx, `
 			SELECT date_trunc('hour', created_at) AS bucket,
 				COUNT(*) FILTER (WHERE event_type = 'LOGIN_SUCCESS')::bigint,

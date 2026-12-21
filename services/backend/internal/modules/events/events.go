@@ -288,8 +288,10 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if rErr := rows.Err(); rErr != nil {
+			rows.Close()
 			return rErr
 		}
+		rows.Close()
 		if len(eventIDs) > 0 {
 			cRows, cErr := tx.Query(ctx, `
 				SELECT ec.event_id, ec.is_primary, c.id, c.name
