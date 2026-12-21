@@ -226,6 +226,7 @@ DELETE FROM teams;
 DELETE FROM events;
 DELETE FROM student_profile_values;
 DELETE FROM student_profiles;
+DELETE FROM notification_preferences;
 DELETE FROM public_profiles;
 DELETE FROM user_academic_profiles;
 DELETE FROM notifications;

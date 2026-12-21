@@ -58,6 +58,9 @@ func TestPhaseEBusinessDomainsAndRLSEndToEnd(t *testing.T) {
 	t.Cleanup(func() {
 		cleanCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
+		if _, err := adminPool.Exec(cleanCtx, `DELETE FROM notification_preferences WHERE user_id = $1`, studentA); err != nil {
+			t.Errorf("clean up notification preferences: %v", err)
+		}
 		_, _ = adminPool.Exec(cleanCtx, `DELETE FROM notifications WHERE user_id IN ($1, $2, $3)`, studentA, studentB, clubAdmin)
 		_, _ = adminPool.Exec(cleanCtx, `DELETE FROM notification_jobs WHERE payload->>'user_id' IN ($1, $2, $3)`, studentA.String(), studentB.String(), clubAdmin.String())
 		_, _ = adminPool.Exec(cleanCtx, `DELETE FROM push_tokens WHERE user_id = $1`, studentA)
