@@ -18,7 +18,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify-release:
+    name: Verify main CI and Go deployment for target SHA
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Require successful upstream runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ inputs.target_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$TARGET_SHA" =~ ^[a-fA-F0-9]{40}$ ]] || { echo "::error::Invalid target SHA"; exit 1; }
+          sha=$(printf '%s' "$TARGET_SHA" | tr 'A-F' 'a-f')
+          require_success() {
+            local workflow="$1" event="$2" conclusion
+            conclusion=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?branch=main&event=$event&head_sha=$sha&per_page=1" \
+              --jq '.workflow_runs[0].conclusion // "pending or missing"')
+            if [[ "$conclusion" != success ]]; then
+              echo "::error::$workflow for $sha is $conclusion. Deploy only after it succeeds."
+              exit 1
+            fi
+            echo "$workflow passed for $sha"
+          }
+          require_success ci.yml push
+          require_success go-deploy.yml workflow_run
+
   deploy:
+    needs: verify-release
     name: Build, Deploy & Rollout Gate
     outputs:
       build_mobile: ${{ steps.filter.outputs.build_mobile }}
