@@ -275,17 +275,16 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 			return qErr
 		}
 		defer rows.Close()
-		items = make([]map[string]any, 0)
-		eventIDs := make([]uuid.UUID, 0)
+		items = make([]map[string]any, 0, limit)
+		// pgx can encode string slices without parameter OIDs in both PgBouncer modes.
+		eventIDs := make([]string, 0, limit)
 		for rows.Next() {
 			ev, sErr := scanEventSummary(rows)
 			if sErr != nil {
 				return sErr
 			}
 			items = append(items, ev)
-			if eid, pErr := uuid.Parse(ev["id"].(string)); pErr == nil {
-				eventIDs = append(eventIDs, eid)
-			}
+			eventIDs = append(eventIDs, ev["id"].(string))
 		}
 		if rErr := rows.Err(); rErr != nil {
 			rows.Close()
@@ -303,6 +302,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 			if cErr != nil {
 				return cErr
 			}
+			defer cRows.Close()
 			byEvent := make(map[string][]map[string]any, len(eventIDs))
 			for cRows.Next() {
 				var eid, cid uuid.UUID
@@ -319,10 +319,8 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 				})
 			}
 			if rErr := cRows.Err(); rErr != nil {
-				cRows.Close()
 				return rErr
 			}
-			cRows.Close()
 			for _, ev := range items {
 				if cls, ok := byEvent[ev["id"].(string)]; ok {
 					ev["eventClubs"] = cls
