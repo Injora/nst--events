@@ -303,7 +303,6 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 			if cErr != nil {
 				return cErr
 			}
-			defer cRows.Close()
 			byEvent := make(map[string][]map[string]any, len(eventIDs))
 			for cRows.Next() {
 				var eid, cid uuid.UUID
@@ -320,8 +319,10 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 				})
 			}
 			if rErr := cRows.Err(); rErr != nil {
+				cRows.Close()
 				return rErr
 			}
+			cRows.Close()
 			for _, ev := range items {
 				if cls, ok := byEvent[ev["id"].(string)]; ok {
 					ev["eventClubs"] = cls
