@@ -165,7 +165,43 @@ func TestPhaseIGoldenJSONContractsAndSSETicket(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /v1/dashboard/summary: status=%d body=%s", rec.Code, rec.Body.String())
 	}
+	// Exercise the club-scoped pending approvals query as a non-platform admin.
+	if _, err := adminPool.Exec(ctx, "INSERT INTO club_memberships (id, club_id, user_id, role) VALUES (gen_random_uuid(), $1, $2, 'CLUB_ADMIN')", clubID, studentID); err != nil {
+		t.Fatalf("seed student club role: %v", err)
+	}
+	for _, path := range []string{"/v1/users/me/registrations", "/v1/dashboard/summary"} {
+		res := doJSONReq(t, router, http.MethodGet, path, tokStudent, "")
+		if res.Code != http.StatusOK {
+			t.Errorf("club admin GET %s: status=%d body=%s", path, res.Code, res.Body.String())
+		}
+	}
+	for _, endpoint := range []string{
+		"users", "users/" + studentID.String(), "users/" + studentID.String() + "/sessions",
+		"students", "audit-logs", "auth-events", "auth-stats", "rate-limits", "rate-limits/overrides",
+		"queue/dead-letters", "queue/jobs", "projects", "projects/reports",
+	} {
+		res := doJSONReq(t, router, http.MethodGet, "/v1/admin/"+endpoint, tokAdmin, "")
+		if res.Code != http.StatusOK {
+			t.Errorf("GET /v1/admin/%s: status=%d body=%s", endpoint, res.Code, res.Body.String())
+		}
+	}
 
+	// Check both global and club-scoped analytics, including the global-only users tab.
+	for _, endpoint := range []string{
+		"access", "overview", "clubs", "disputes", "events", "registrations", "users",
+		"attendance?start=2026-01-01T00:00:00Z&end=2026-02-01T00:00:00Z",
+	} {
+		for role, token := range map[string]string{"platform": tokAdmin, "club": tokStudent} {
+			res := doJSONReq(t, router, http.MethodGet, "/v1/admin/analytics/"+endpoint, token, "")
+			want := http.StatusOK
+			if role == "club" && endpoint == "users" {
+				want = http.StatusForbidden
+			}
+			if res.Code != want {
+				t.Errorf("%s admin analytics %s: status=%d body=%s", role, endpoint, res.Code, res.Body.String())
+			}
+		}
+	}
 	// 7. Notifications listing & unread count
 	rec = doJSONReq(t, router, http.MethodGet, "/v1/notifications", tokStudent, "")
 	if rec.Code != http.StatusOK {
