@@ -73,9 +73,13 @@ func (h *Handler) ListBatches(w http.ResponseWriter, r *http.Request) {
 		for _, b := range rows {
 			items = append(items, map[string]any{
 				"id":              b.ID.String(),
+				"programId":       b.ProgramID.String(),
 				"program_id":      b.ProgramID.String(),
+				"admissionYear":   b.AdmissionYear,
 				"admission_year":  b.AdmissionYear,
+				"graduationYear":  b.GraduationYear,
 				"graduation_year": b.GraduationYear,
+				"createdAt":       b.CreatedAt.UTC().Format(time.RFC3339Nano),
 				"created_at":      b.CreatedAt.UTC().Format(time.RFC3339Nano),
 				"program": map[string]any{
 					"id":   b.ProgramID.String(),
@@ -90,7 +94,7 @@ func (h *Handler) ListBatches(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"data": items})
+	httputil.WriteJSON(w, http.StatusOK, items)
 }
 
 // ListPrograms handles GET /v1/academic-programs.
@@ -116,6 +120,8 @@ func (h *Handler) ListPrograms(w http.ResponseWriter, r *http.Request) {
 				"id":         p.ID.String(),
 				"name":       p.Name,
 				"code":       p.Code,
+				"batchCount": p.BatchCount,
+				"createdAt":  p.CreatedAt.UTC().Format(time.RFC3339Nano),
 				"created_at": p.CreatedAt.UTC().Format(time.RFC3339Nano),
 				"_count": map[string]any{
 					"batches": p.BatchCount,
@@ -128,5 +134,5 @@ func (h *Handler) ListPrograms(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"data": items})
+	httputil.WriteJSON(w, http.StatusOK, items)
 }

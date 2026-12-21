@@ -4,6 +4,7 @@ package projects
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -63,28 +64,101 @@ func (h *Handler) AdminRoutes(authn func(http.Handler) http.Handler, authz *midd
 }
 
 func (h *Handler) listPublic(w http.ResponseWriter, r *http.Request) {
-	limit := httputil.ParseLimit(r, 20, 100)
+	limit := httputil.ParseLimit(r, 12, 100)
+	page := 1
+	if raw := strings.TrimSpace(r.URL.Query().Get("page")); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			page = n
+		}
+	}
+	offset := (page - 1) * limit
+	category := strings.TrimSpace(r.URL.Query().Get("category"))
+	tag := strings.TrimSpace(r.URL.Query().Get("tag"))
+	search := strings.TrimSpace(r.URL.Query().Get("search"))
+	view := strings.TrimSpace(r.URL.Query().Get("view"))
 	ctx := r.Context()
 	var items []map[string]any
+	var total int64
 	err := database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
-		rows, qErr := tx.Query(ctx, `
-			SELECT id, owner_id, title, slug, tagline, category, tags, visibility::text AS status, like_count, created_at
-			FROM projects
-			WHERE deleted_at IS NULL AND visibility = 'PUBLISHED'
-			ORDER BY created_at DESC
-			LIMIT $1
-		`, limit)
+		where := ` WHERE p.deleted_at IS NULL AND p.visibility = 'PUBLISHED'`
+		args := []any{}
+		idx := 1
+		if category != "" {
+			where += ` AND p.category = $` + strconv.Itoa(idx)
+			args = append(args, category)
+			idx++
+		}
+		if tag != "" {
+			where += ` AND $` + strconv.Itoa(idx) + ` = ANY(p.tags)`
+			args = append(args, tag)
+			idx++
+		}
+		if search != "" {
+			where += ` AND (p.title ILIKE $` + strconv.Itoa(idx) + ` OR p.tagline ILIKE $` + strconv.Itoa(idx) + `)`
+			args = append(args, "%"+search+"%")
+			idx++
+		}
+		if cErr := tx.QueryRow(ctx, `SELECT COUNT(*)::bigint FROM projects p`+where, args...).Scan(&total); cErr != nil {
+			return cErr
+		}
+		orderBy := ` ORDER BY p.published_at DESC NULLS LAST, p.created_at DESC`
+		if view == "most_liked" || view == "trending" {
+			orderBy = ` ORDER BY p.like_count DESC, p.created_at DESC`
+		}
+		q := `
+			SELECT p.id, p.owner_id, p.title, p.slug, p.tagline, p.category, p.tags,
+				p.visibility::text AS status, p.like_count, p.view_count, p.cover_image_url,
+				p.development_status::text, p.created_at,
+				u.full_name, u.avatar_url
+			FROM projects p
+			LEFT JOIN users u ON u.id = p.owner_id
+		` + where + orderBy + ` LIMIT $` + strconv.Itoa(idx) + ` OFFSET $` + strconv.Itoa(idx+1)
+		args = append(args, limit, offset)
+		rows, qErr := tx.Query(ctx, q, args...)
 		if qErr != nil {
 			return qErr
 		}
 		defer rows.Close()
 		items = make([]map[string]any, 0)
 		for rows.Next() {
-			p, sErr := scanProjectRow(rows)
-			if sErr != nil {
+			var id, ownerID uuid.UUID
+			var title, slug, tagline, cat, status, coverURL, devStatus string
+			var tags []string
+			var likesCount, viewCount int32
+			var createdAt time.Time
+			var ownerName, ownerAvatar pgtype.Text
+			if sErr := rows.Scan(&id, &ownerID, &title, &slug, &tagline, &cat, &tags, &status, &likesCount, &viewCount, &coverURL, &devStatus, &createdAt, &ownerName, &ownerAvatar); sErr != nil {
 				return sErr
 			}
-			items = append(items, p)
+			var oName, oAvatar any
+			if ownerName.Valid {
+				oName = ownerName.String
+			}
+			if ownerAvatar.Valid {
+				oAvatar = ownerAvatar.String
+			}
+			items = append(items, map[string]any{
+				"id":                 id.String(),
+				"owner_id":           ownerID.String(),
+				"title":              title,
+				"slug":               slug,
+				"tagline":            tagline,
+				"category":           cat,
+				"tags":               tags,
+				"status":             status,
+				"visibility":         status,
+				"development_status": devStatus,
+				"cover_image_url":    coverURL,
+				"like_count":         likesCount,
+				"likes_count":        likesCount,
+				"view_count":         viewCount,
+				"created_at":         createdAt.UTC().Format(time.RFC3339Nano),
+				"owner": map[string]any{
+					"id":         ownerID.String(),
+					"full_name":  oName,
+					"avatar_url": oAvatar,
+				},
+			})
 		}
 		return rows.Err()
 	})
@@ -92,7 +166,20 @@ func (h *Handler) listPublic(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"data": items})
+	totalPages := int((total + int64(limit) - 1) / int64(limit))
+	if totalPages < 1 {
+		totalPages = 1
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+		"items": items,
+		"data":  items,
+		"pagination": map[string]any{
+			"page":       page,
+			"limit":      limit,
+			"total":      total,
+			"totalPages": totalPages,
+		},
+	})
 }
 
 func (h *Handler) categories(w http.ResponseWriter, r *http.Request) {
@@ -119,7 +206,7 @@ func (h *Handler) categories(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"data": items})
+	httputil.WriteJSON(w, http.StatusOK, items)
 }
 
 func (h *Handler) listMine(w http.ResponseWriter, r *http.Request) {
@@ -129,13 +216,15 @@ func (h *Handler) listMine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	var items []map[string]any
+	var owned []map[string]any
+	var publishedCount, draftsCount, unpublishedCount, totalLikes, totalViews int64
 	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
 		rows, qErr := tx.Query(ctx, `
-			SELECT id, owner_id, title, slug, tagline, category, tags, visibility::text AS status, like_count, created_at
+			SELECT id, owner_id, title, slug, tagline, description, category, tags, visibility::text AS status,
+				development_status::text, cover_image_url, like_count, view_count, created_at
 			FROM projects
 			WHERE owner_id = $1 AND deleted_at IS NULL
 			ORDER BY created_at DESC
@@ -144,13 +233,44 @@ func (h *Handler) listMine(w http.ResponseWriter, r *http.Request) {
 			return qErr
 		}
 		defer rows.Close()
-		items = make([]map[string]any, 0)
+		owned = make([]map[string]any, 0)
 		for rows.Next() {
-			p, sErr := scanProjectRow(rows)
-			if sErr != nil {
+			var id, ownerID uuid.UUID
+			var title, slug, tagline, desc, cat, status, devStatus, coverURL string
+			var tags []string
+			var likesCount, viewCount int32
+			var createdAt time.Time
+			if sErr := rows.Scan(&id, &ownerID, &title, &slug, &tagline, &desc, &cat, &tags, &status, &devStatus, &coverURL, &likesCount, &viewCount, &createdAt); sErr != nil {
 				return sErr
 			}
-			items = append(items, p)
+			switch status {
+			case "PUBLISHED":
+				publishedCount++
+			case "DRAFT":
+				draftsCount++
+			default:
+				unpublishedCount++
+			}
+			totalLikes += int64(likesCount)
+			totalViews += int64(viewCount)
+			owned = append(owned, map[string]any{
+				"id":                 id.String(),
+				"owner_id":           ownerID.String(),
+				"title":              title,
+				"slug":               slug,
+				"tagline":            tagline,
+				"description":        desc,
+				"category":           cat,
+				"tags":               tags,
+				"status":             status,
+				"visibility":         status,
+				"development_status": devStatus,
+				"cover_image_url":    coverURL,
+				"like_count":         likesCount,
+				"likes_count":        likesCount,
+				"view_count":         viewCount,
+				"created_at":         createdAt.UTC().Format(time.RFC3339Nano),
+			})
 		}
 		return rows.Err()
 	})
@@ -158,7 +278,19 @@ func (h *Handler) listMine(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"data": items})
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+		"owned":        owned,
+		"contributing": []any{},
+		"stats": map[string]any{
+			"total":       len(owned),
+			"published":   publishedCount,
+			"drafts":      draftsCount,
+			"unpublished": unpublishedCount,
+			"totalLikes":  totalLikes,
+			"totalViews":  totalViews,
+		},
+		"data": owned,
+	})
 }
 
 func (h *Handler) getBySlug(w http.ResponseWriter, r *http.Request) {
@@ -171,20 +303,59 @@ func (h *Handler) getBySlug(w http.ResponseWriter, r *http.Request) {
 				return sErr
 			}
 		}
+		var id, ownerID uuid.UUID
+		var title, pSlug, tagline, desc, cat, status, devStatus, coverURL string
+		var tags []string
+		var likesCount, viewCount int32
+		var createdAt time.Time
+		var ownerName, ownerAvatar pgtype.Text
 		row := tx.QueryRow(ctx, `
-			SELECT id, owner_id, title, slug, tagline, category, tags, visibility::text AS status, like_count, created_at
-			FROM projects
-			WHERE slug = $1 AND deleted_at IS NULL
+			SELECT p.id, p.owner_id, p.title, p.slug, p.tagline, p.description, p.category, p.tags,
+				p.visibility::text AS status, p.development_status::text, p.cover_image_url,
+				p.like_count, p.view_count, p.created_at, u.full_name, u.avatar_url
+			FROM projects p
+			LEFT JOIN users u ON u.id = p.owner_id
+			WHERE p.slug = $1 AND p.deleted_at IS NULL
 			LIMIT 1
 		`, slug)
-		p, sErr := scanProjectRow(row)
-		if sErr != nil {
+		if sErr := row.Scan(&id, &ownerID, &title, &pSlug, &tagline, &desc, &cat, &tags, &status, &devStatus, &coverURL, &likesCount, &viewCount, &createdAt, &ownerName, &ownerAvatar); sErr != nil {
 			if errors.Is(sErr, pgx.ErrNoRows) {
 				return httputil.NotFound("Project not found")
 			}
 			return sErr
 		}
-		resp = p
+		var oName, oAvatar any
+		if ownerName.Valid {
+			oName = ownerName.String
+		}
+		if ownerAvatar.Valid {
+			oAvatar = ownerAvatar.String
+		}
+		resp = map[string]any{
+			"id":                 id.String(),
+			"owner_id":           ownerID.String(),
+			"title":              title,
+			"slug":               pSlug,
+			"tagline":            tagline,
+			"description":        desc,
+			"category":           cat,
+			"tags":               tags,
+			"status":             status,
+			"visibility":         status,
+			"development_status": devStatus,
+			"cover_image_url":    coverURL,
+			"like_count":         likesCount,
+			"likes_count":        likesCount,
+			"view_count":         viewCount,
+			"created_at":         createdAt.UTC().Format(time.RFC3339Nano),
+			"owner": map[string]any{
+				"id":         ownerID.String(),
+				"full_name":  oName,
+				"avatar_url": oAvatar,
+			},
+			"links":        []any{},
+			"contributors": []any{},
+		}
 		return nil
 	})
 	if err != nil {
@@ -722,28 +893,67 @@ func (h *Handler) adminList(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, err)
 		return
 	}
-	limit := httputil.ParseLimit(r, 50, 200)
+	limit := httputil.ParseLimit(r, 20, 200)
+	page := 1
+	if raw := strings.TrimSpace(r.URL.Query().Get("page")); raw != "" {
+		if n, pErr := strconv.Atoi(raw); pErr == nil && n > 0 {
+			page = n
+		}
+	}
+	offset := (page - 1) * limit
 	ctx := r.Context()
 	var items []map[string]any
+	var total int64
 	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
+		if cErr := tx.QueryRow(ctx, `SELECT COUNT(*)::bigint FROM projects WHERE deleted_at IS NULL`).Scan(&total); cErr != nil {
+			return cErr
+		}
 		rows, qErr := tx.Query(ctx, `
-			SELECT id, owner_id, title, slug, tagline, category, tags, visibility::text AS status, like_count, created_at
-			FROM projects WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT $1
-		`, limit)
+			SELECT p.id, p.owner_id, p.title, p.slug, p.tagline, p.category, p.tags,
+				p.visibility::text AS status, p.like_count, p.created_at,
+				COALESCE(u.email, ''), COALESCE(u.full_name, ''),
+				(SELECT COUNT(*)::bigint FROM project_reports pr WHERE pr.project_id = p.id) AS reports_count
+			FROM projects p
+			LEFT JOIN users u ON u.id = p.owner_id
+			WHERE p.deleted_at IS NULL
+			ORDER BY p.created_at DESC
+			LIMIT $1 OFFSET $2
+		`, limit, offset)
 		if qErr != nil {
 			return qErr
 		}
 		defer rows.Close()
 		items = make([]map[string]any, 0)
 		for rows.Next() {
-			p, sErr := scanProjectRow(rows)
-			if sErr != nil {
+			var id, ownerID uuid.UUID
+			var title, slug, tagline, cat, status, ownerEmail, ownerName string
+			var tags []string
+			var likesCount int32
+			var reportsCount int64
+			var createdAt time.Time
+			if sErr := rows.Scan(&id, &ownerID, &title, &slug, &tagline, &cat, &tags, &status, &likesCount, &createdAt, &ownerEmail, &ownerName, &reportsCount); sErr != nil {
 				return sErr
 			}
-			items = append(items, p)
+			items = append(items, map[string]any{
+				"id":           id.String(),
+				"owner_id":     ownerID.String(),
+				"ownerEmail":   ownerEmail,
+				"title":        title,
+				"slug":         slug,
+				"tagline":      tagline,
+				"category":     cat,
+				"tags":         tags,
+				"status":       status,
+				"visibility":   status,
+				"like_count":   likesCount,
+				"likes_count":  likesCount,
+				"reportsCount": reportsCount,
+				"created_at":   createdAt.UTC().Format(time.RFC3339Nano),
+				"owner":        map[string]any{"id": ownerID.String(), "full_name": ownerName, "email": ownerEmail},
+			})
 		}
 		return rows.Err()
 	})
@@ -751,7 +961,20 @@ func (h *Handler) adminList(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"data": items})
+	totalPages := int((total + int64(limit) - 1) / int64(limit))
+	if totalPages < 1 {
+		totalPages = 1
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+		"items": items,
+		"data":  items,
+		"pagination": map[string]any{
+			"page":       page,
+			"limit":      limit,
+			"total":      total,
+			"totalPages": totalPages,
+		},
+	})
 }
 
 func (h *Handler) adminModerate(w http.ResponseWriter, r *http.Request) {
@@ -827,13 +1050,48 @@ func (h *Handler) adminReports(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, err)
 		return
 	}
+	limit := httputil.ParseLimit(r, 20, 200)
+	page := 1
+	if raw := strings.TrimSpace(r.URL.Query().Get("page")); raw != "" {
+		if n, pErr := strconv.Atoi(raw); pErr == nil && n > 0 {
+			page = n
+		}
+	}
+	offset := (page - 1) * limit
+	statusFilter := strings.TrimSpace(r.URL.Query().Get("status"))
 	ctx := r.Context()
 	var items []map[string]any
+	var total int64
 	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
-		rows, qErr := tx.Query(ctx, `SELECT id, project_id, reason::text, status::text, created_at FROM project_reports ORDER BY created_at DESC LIMIT 100`)
+		where := ""
+		args := []any{}
+		idx := 1
+		if statusFilter != "" {
+			where = ` WHERE pr.status::text = $` + strconv.Itoa(idx)
+			args = append(args, statusFilter)
+			idx++
+		}
+		if cErr := tx.QueryRow(ctx, `SELECT COUNT(*)::bigint FROM project_reports pr`+where, args...).Scan(&total); cErr != nil {
+			return cErr
+		}
+		q := `
+			SELECT pr.id, pr.project_id, pr.reporter_id, pr.reason::text, pr.details, pr.status::text,
+				pr.resolution_notes, pr.resolved_by_id, pr.resolved_at, pr.created_at,
+				p.title, p.slug, p.visibility::text,
+				COALESCE(po.full_name, ''), COALESCE(po.email, ''),
+				ru.full_name, ru.email,
+				res.full_name
+			FROM project_reports pr
+			JOIN projects p ON p.id = pr.project_id
+			LEFT JOIN users po ON po.id = p.owner_id
+			LEFT JOIN users ru ON ru.id = pr.reporter_id
+			LEFT JOIN users res ON res.id = pr.resolved_by_id
+		` + where + ` ORDER BY pr.created_at DESC LIMIT $` + strconv.Itoa(idx) + ` OFFSET $` + strconv.Itoa(idx+1)
+		args = append(args, limit, offset)
+		rows, qErr := tx.Query(ctx, q, args...)
 		if qErr != nil {
 			return qErr
 		}
@@ -841,12 +1099,57 @@ func (h *Handler) adminReports(w http.ResponseWriter, r *http.Request) {
 		items = make([]map[string]any, 0)
 		for rows.Next() {
 			var id, pid uuid.UUID
-			var reason, status string
+			var reporterID, resolvedByID pgtype.UUID
+			var reason, status, pTitle, pSlug, pVis, poName, poEmail string
+			var details, resNotes, ruName, ruEmail, resName pgtype.Text
+			var resolvedAt pgtype.Timestamptz
 			var createdAt time.Time
-			if sErr := rows.Scan(&id, &pid, &reason, &status, &createdAt); sErr != nil {
+			if sErr := rows.Scan(&id, &pid, &reporterID, &reason, &details, &status, &resNotes, &resolvedByID, &resolvedAt, &createdAt,
+				&pTitle, &pSlug, &pVis, &poName, &poEmail, &ruName, &ruEmail, &resName,
+			); sErr != nil {
 				return sErr
 			}
-			items = append(items, map[string]any{"id": id.String(), "project_id": pid.String(), "reason": reason, "status": status, "created_at": createdAt.UTC().Format(time.RFC3339Nano)})
+			var rID, rbID, rAt, detVal, rnVal, reporterObj, resolvedByObj any
+			if reporterID.Valid {
+				rID = uuid.UUID(reporterID.Bytes).String()
+				reporterObj = map[string]any{"fullName": ruName.String, "email": ruEmail.String}
+			}
+			if resolvedByID.Valid {
+				rbID = uuid.UUID(resolvedByID.Bytes).String()
+				resolvedByObj = map[string]any{"fullName": resName.String}
+			}
+			if resolvedAt.Valid {
+				rAt = resolvedAt.Time.UTC().Format(time.RFC3339Nano)
+			}
+			if details.Valid {
+				detVal = details.String
+			}
+			if resNotes.Valid {
+				rnVal = resNotes.String
+			}
+			items = append(items, map[string]any{
+				"id":              id.String(),
+				"projectId":       pid.String(),
+				"project_id":      pid.String(),
+				"reporterId":      rID,
+				"reason":          reason,
+				"details":         detVal,
+				"status":          status,
+				"resolutionNotes": rnVal,
+				"resolvedById":    rbID,
+				"resolvedAt":      rAt,
+				"createdAt":       createdAt.UTC().Format(time.RFC3339Nano),
+				"created_at":      createdAt.UTC().Format(time.RFC3339Nano),
+				"project": map[string]any{
+					"id":         pid.String(),
+					"title":      pTitle,
+					"slug":       pSlug,
+					"visibility": pVis,
+					"owner":      map[string]any{"fullName": poName, "email": poEmail},
+				},
+				"reporter":   reporterObj,
+				"resolvedBy": resolvedByObj,
+			})
 		}
 		return rows.Err()
 	})
@@ -854,7 +1157,20 @@ func (h *Handler) adminReports(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"data": items})
+	totalPages := int((total + int64(limit) - 1) / int64(limit))
+	if totalPages < 1 {
+		totalPages = 1
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+		"items": items,
+		"data":  items,
+		"pagination": map[string]any{
+			"page":       page,
+			"limit":      limit,
+			"total":      total,
+			"totalPages": totalPages,
+		},
+	})
 }
 
 func (h *Handler) adminResolveReport(w http.ResponseWriter, r *http.Request) {
@@ -869,12 +1185,16 @@ func (h *Handler) adminResolveReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Status          string  `json:"status"`
-		ResolutionNotes *string `json:"resolution_notes"`
+		Status            string  `json:"status"`
+		ResolutionNotes   *string `json:"resolution_notes"`
+		ResolutionNotesCC *string `json:"resolutionNotes"`
 	}
 	if err := httputil.DecodeJSON(r, &body); err != nil {
 		httputil.HandleError(w, err)
 		return
+	}
+	if body.ResolutionNotes == nil && body.ResolutionNotesCC != nil {
+		body.ResolutionNotes = body.ResolutionNotesCC
 	}
 	if body.Status == "" {
 		body.Status = "RESOLVED"

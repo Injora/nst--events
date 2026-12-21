@@ -85,9 +85,25 @@ func (h *Handler) listForms(w http.ResponseWriter, r *http.Request) {
 			if publishedAt.Valid {
 				status = "PUBLISHED"
 			}
+			var relAt, clsAt, pubAt any
+			if releaseAt.Valid {
+				relAt = releaseAt.Time.UTC().Format(time.RFC3339Nano)
+			}
+			if closeAt.Valid {
+				clsAt = closeAt.Time.UTC().Format(time.RFC3339Nano)
+			}
+			if publishedAt.Valid {
+				pubAt = publishedAt.Time.UTC().Format(time.RFC3339Nano)
+			}
 			items = append(items, map[string]any{
-				"id": id.String(), "title": title, "purpose": purpose, "status": status,
-				"created_at": createdAt.UTC().Format(time.RFC3339Nano),
+				"id":           id.String(),
+				"title":        title,
+				"purpose":      purpose,
+				"status":       status,
+				"release_at":   relAt,
+				"close_at":     clsAt,
+				"published_at": pubAt,
+				"created_at":   createdAt.UTC().Format(time.RFC3339Nano),
 			})
 		}
 		return rows.Err()

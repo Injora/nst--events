@@ -97,7 +97,8 @@ export default async function ProjectsDirectoryPage({ searchParams }: PageProps)
   }
 
   const items = projectsData.items || projectsData.data || [];
-  const { total, totalPages } = projectsData.pagination;
+  const total = projectsData.pagination?.total ?? items.length;
+  const totalPages = projectsData.pagination?.totalPages ?? 1;
   const hasFilters = Boolean(category || tag || search || status);
 
   return (

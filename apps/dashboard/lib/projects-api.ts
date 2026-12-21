@@ -130,6 +130,7 @@ export const projectsApi = {
     if (query.timeRange) params.set('timeRange', query.timeRange);
 
     const res = await fetch(`${API_BASE_URL}/v1/projects?${params.toString()}`, {
+      headers: { 'X-Client-Platform': 'web' },
       next: { revalidate: 30 },
     });
     if (!res.ok) throw new Error('Failed to load projects');
@@ -138,10 +139,12 @@ export const projectsApi = {
 
   async getCategories(): Promise<ProjectCategoryItem[]> {
     const res = await fetch(`${API_BASE_URL}/v1/projects/categories`, {
+      headers: { 'X-Client-Platform': 'web' },
       next: { revalidate: 300 },
     });
     if (!res.ok) return [];
-    return res.json();
+    const raw = await res.json();
+    return Array.isArray(raw) ? raw : (Array.isArray(raw?.data) ? raw.data : []);
   },
 
   async getPublicBySlug(slug: string, token?: string): Promise<ProjectDetail | null> {

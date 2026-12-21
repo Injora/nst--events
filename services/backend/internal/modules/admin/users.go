@@ -23,57 +23,191 @@ func (h *Handler) listUsers(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, err)
 		return
 	}
-	limit := httputil.ParseLimit(r, 50, 200)
-	search := strings.TrimSpace(r.URL.Query().Get("search"))
+	limit := httputil.ParseLimit(r, 20, 200)
+	search := strings.TrimSpace(r.URL.Query().Get("q"))
+	if search == "" {
+		search = strings.TrimSpace(r.URL.Query().Get("search"))
+	}
 	roleFilter := strings.TrimSpace(r.URL.Query().Get("role"))
+	scope := strings.TrimSpace(r.URL.Query().Get("scope"))
+	cursorStr := strings.TrimSpace(r.URL.Query().Get("cursor"))
+	var cursorID uuid.UUID
+	if cursorStr != "" {
+		parsed, pErr := uuid.Parse(cursorStr)
+		if pErr != nil {
+			httputil.HandleError(w, httputil.BadRequest("Invalid cursor UUID"))
+			return
+		}
+		cursorID = parsed
+	}
 	ctx := r.Context()
 	var items []map[string]any
+	var nextCursor any
+	var platformAdminCount int64
 	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
-		q := `SELECT id, email, full_name, global_role::text, security_version, created_at, deleted_at FROM users WHERE deleted_at IS NULL`
+		if cErr := tx.QueryRow(ctx, `SELECT COUNT(*)::bigint FROM users WHERE global_role = 'PLATFORM_ADMIN' AND deleted_at IS NULL`).Scan(&platformAdminCount); cErr != nil {
+			return cErr
+		}
+		q := `
+			SELECT u.id, u.email, u.full_name, u.global_role::text, u.security_version, u.created_at,
+				ap.batch_id, ap.assignment_source::text, ap.assigned_at,
+				b.program_id, b.admission_year, b.graduation_year,
+				p.name, p.code
+			FROM users u
+			LEFT JOIN user_academic_profiles ap ON ap.user_id = u.id
+			LEFT JOIN academic_batches b ON b.id = ap.batch_id
+			LEFT JOIN academic_programs p ON p.id = b.program_id
+			WHERE u.deleted_at IS NULL
+		`
 		args := []any{}
 		idx := 1
+		if scope == "administrators" {
+			q += ` AND (u.global_role IN ('PLATFORM_ADMIN', 'FACULTY_ADMIN', 'FACULTY_MENTOR') OR EXISTS (SELECT 1 FROM club_memberships cm WHERE cm.user_id = u.id AND cm.role = 'CLUB_ADMIN' AND cm.deleted_at IS NULL))`
+		}
 		if search != "" {
-			q += ` AND (email ILIKE $` + strconv.Itoa(idx) + ` OR full_name ILIKE $` + strconv.Itoa(idx) + `)`
+			q += ` AND (u.email ILIKE $` + strconv.Itoa(idx) + ` OR u.full_name ILIKE $` + strconv.Itoa(idx) + `)`
 			args = append(args, "%"+search+"%")
 			idx++
 		}
-		if roleFilter != "" {
-			q += ` AND global_role::text = $` + strconv.Itoa(idx)
+		if roleFilter != "" && roleFilter != "ALL" {
+			q += ` AND u.global_role::text = $` + strconv.Itoa(idx)
 			args = append(args, roleFilter)
 			idx++
 		}
-		q += ` ORDER BY created_at DESC LIMIT $` + strconv.Itoa(idx)
-		args = append(args, limit)
+		if cursorID != uuid.Nil {
+			var curCreated time.Time
+			if cErr := tx.QueryRow(ctx, `SELECT created_at FROM users WHERE id = $1`, cursorID).Scan(&curCreated); cErr != nil {
+				if errors.Is(cErr, pgx.ErrNoRows) {
+					return httputil.BadRequest("Invalid cursor UUID")
+				}
+				return cErr
+			}
+			q += ` AND (u.created_at, u.id) < ($` + strconv.Itoa(idx) + `, $` + strconv.Itoa(idx+1) + `)`
+			args = append(args, curCreated, cursorID)
+			idx += 2
+		}
+		q += ` ORDER BY u.created_at DESC, u.id DESC LIMIT $` + strconv.Itoa(idx)
+		args = append(args, limit+1)
 		rows, qErr := tx.Query(ctx, q, args...)
 		if qErr != nil {
 			return qErr
 		}
 		defer rows.Close()
-		items = make([]map[string]any, 0)
+		items = make([]map[string]any, 0, limit+1)
+		userIDs := make([]uuid.UUID, 0, limit+1)
 		for rows.Next() {
 			var id uuid.UUID
 			var email, fullName, role string
 			var secVer int32
 			var createdAt time.Time
-			var deletedAt pgtype.Timestamptz
-			if sErr := rows.Scan(&id, &email, &fullName, &role, &secVer, &createdAt, &deletedAt); sErr != nil {
+			var batchID, programID pgtype.UUID
+			var assignSrc, progName, progCode pgtype.Text
+			var assignAt pgtype.Timestamptz
+			var admYear, gradYear pgtype.Int4
+			if sErr := rows.Scan(&id, &email, &fullName, &role, &secVer, &createdAt,
+				&batchID, &assignSrc, &assignAt,
+				&programID, &admYear, &gradYear,
+				&progName, &progCode,
+			); sErr != nil {
 				return sErr
 			}
+			var acadProfile any
+			if batchID.Valid {
+				var assignAtStr any
+				if assignAt.Valid {
+					assignAtStr = assignAt.Time.UTC().Format(time.RFC3339Nano)
+				}
+				acadProfile = map[string]any{
+					"batchId":          uuid.UUID(batchID.Bytes).String(),
+					"assignmentSource": nullableText(assignSrc),
+					"assignedAt":       assignAtStr,
+					"batch": map[string]any{
+						"id":             uuid.UUID(batchID.Bytes).String(),
+						"programId":      nullableUUID(programID),
+						"admissionYear":  admYear.Int32,
+						"graduationYear": gradYear.Int32,
+						"program": map[string]any{
+							"id":   nullableUUID(programID),
+							"name": nullableText(progName),
+							"code": nullableText(progCode),
+						},
+					},
+				}
+			}
 			items = append(items, map[string]any{
-				"id": id.String(), "email": email, "full_name": fullName, "global_role": role,
-				"security_version": secVer, "created_at": createdAt.UTC().Format(time.RFC3339Nano),
+				"id":               id.String(),
+				"email":            email,
+				"fullName":         fullName,
+				"full_name":        fullName,
+				"globalRole":       role,
+				"global_role":      role,
+				"security_version": secVer,
+				"createdAt":        createdAt.UTC().Format(time.RFC3339Nano),
+				"created_at":       createdAt.UTC().Format(time.RFC3339Nano),
+				"academicProfile":  acadProfile,
+				"clubMemberships":  []map[string]any{},
 			})
+			userIDs = append(userIDs, id)
 		}
-		return rows.Err()
+		if rErr := rows.Err(); rErr != nil {
+			return rErr
+		}
+		if len(items) > limit {
+			items = items[:limit]
+			userIDs = userIDs[:limit]
+			nextCursor = items[limit-1]["id"]
+		}
+		if len(userIDs) > 0 {
+			mRows, mErr := tx.Query(ctx, `
+				SELECT cm.id, cm.user_id, cm.role::text, c.id, c.name
+				FROM club_memberships cm
+				JOIN clubs c ON c.id = cm.club_id
+				WHERE cm.user_id = ANY($1::uuid[]) AND cm.deleted_at IS NULL AND c.deleted_at IS NULL
+				ORDER BY c.name ASC
+			`, userIDs)
+			if mErr != nil {
+				return mErr
+			}
+			defer mRows.Close()
+			byUser := make(map[string][]map[string]any, len(userIDs))
+			for mRows.Next() {
+				var mid, muid, cid uuid.UUID
+				var mrole, cname string
+				if sErr := mRows.Scan(&mid, &muid, &mrole, &cid, &cname); sErr != nil {
+					return sErr
+				}
+				key := muid.String()
+				byUser[key] = append(byUser[key], map[string]any{
+					"id":   mid.String(),
+					"role": mrole,
+					"club": map[string]any{"id": cid.String(), "name": cname},
+				})
+			}
+			if rErr := mRows.Err(); rErr != nil {
+				return rErr
+			}
+			for _, item := range items {
+				if mems, ok := byUser[item["id"].(string)]; ok {
+					item["clubMemberships"] = mems
+				}
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		httputil.HandleError(w, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"data": items})
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+		"data": items,
+		"pagination": map[string]any{
+			"next_cursor": nextCursor,
+		},
+		"platform_admin_count": platformAdminCount,
+	})
 }
 
 func (h *Handler) getUser(w http.ResponseWriter, r *http.Request) {
@@ -103,9 +237,44 @@ func (h *Handler) getUser(w http.ResponseWriter, r *http.Request) {
 			}
 			return qErr
 		}
+		mems := make([]map[string]any, 0)
+		mRows, mErr := tx.Query(ctx, `
+			SELECT cm.id, cm.role::text, c.id, c.name
+			FROM club_memberships cm
+			JOIN clubs c ON c.id = cm.club_id
+			WHERE cm.user_id = $1 AND cm.deleted_at IS NULL AND c.deleted_at IS NULL
+			ORDER BY c.name ASC
+		`, targetID)
+		if mErr != nil {
+			return mErr
+		}
+		defer mRows.Close()
+		for mRows.Next() {
+			var mid, cid uuid.UUID
+			var mrole, cname string
+			if sErr := mRows.Scan(&mid, &mrole, &cid, &cname); sErr != nil {
+				return sErr
+			}
+			mems = append(mems, map[string]any{
+				"id":   mid.String(),
+				"role": mrole,
+				"club": map[string]any{"id": cid.String(), "name": cname},
+			})
+		}
+		if rErr := mRows.Err(); rErr != nil {
+			return rErr
+		}
 		resp = map[string]any{
-			"id": targetID.String(), "email": email, "full_name": fullName,
-			"global_role": role, "security_version": secVer, "created_at": createdAt.UTC().Format(time.RFC3339Nano),
+			"id":               targetID.String(),
+			"email":            email,
+			"fullName":         fullName,
+			"full_name":        fullName,
+			"globalRole":       role,
+			"global_role":      role,
+			"security_version": secVer,
+			"createdAt":        createdAt.UTC().Format(time.RFC3339Nano),
+			"created_at":       createdAt.UTC().Format(time.RFC3339Nano),
+			"clubMemberships":  mems,
 		}
 		return nil
 	})
@@ -172,19 +341,56 @@ func (h *Handler) provisionUser(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Email      string `json:"email"`
 		FullName   string `json:"full_name"`
+		FullNameCC string `json:"fullName"`
 		GlobalRole string `json:"global_role"`
+		GlobalCC   string `json:"globalRole"`
+		ClubID     string `json:"club_id"`
+		ClubIDCC   string `json:"clubId"`
+		ClubRole   string `json:"club_role"`
+		ClubRoleCC string `json:"clubRole"`
 	}
 	if err := httputil.DecodeJSON(r, &body); err != nil {
 		httputil.HandleError(w, err)
 		return
 	}
 	body.Email = strings.TrimSpace(strings.ToLower(body.Email))
-	if body.GlobalRole == "" {
-		body.GlobalRole = "FACULTY_MENTOR"
+	fullName := strings.TrimSpace(body.FullName)
+	if fullName == "" {
+		fullName = strings.TrimSpace(body.FullNameCC)
 	}
-	if !strings.Contains(body.Email, "@") || !isValidGlobalRole(body.GlobalRole) {
-		httputil.HandleError(w, httputil.BadRequest("valid email and global_role are required"))
+	role := strings.TrimSpace(body.GlobalRole)
+	if role == "" {
+		role = strings.TrimSpace(body.GlobalCC)
+	}
+	if role == "" {
+		role = "STUDENT"
+		if strings.TrimSpace(body.ClubID) == "" && strings.TrimSpace(body.ClubIDCC) == "" {
+			role = "FACULTY_MENTOR"
+		}
+	}
+	clubIDStr := strings.TrimSpace(body.ClubID)
+	if clubIDStr == "" {
+		clubIDStr = strings.TrimSpace(body.ClubIDCC)
+	}
+	clubRole := strings.TrimSpace(body.ClubRole)
+	if clubRole == "" {
+		clubRole = strings.TrimSpace(body.ClubRoleCC)
+	}
+	if !strings.Contains(body.Email, "@") || !isValidGlobalRole(role) {
+		httputil.HandleError(w, httputil.BadRequest("valid email and globalRole are required"))
 		return
+	}
+	var clubID uuid.UUID
+	if clubIDStr != "" {
+		parsed, pErr := uuid.Parse(clubIDStr)
+		if pErr != nil || parsed == uuid.Nil {
+			httputil.HandleError(w, httputil.BadRequest("invalid clubId"))
+			return
+		}
+		clubID = parsed
+		if clubRole == "" {
+			clubRole = "CLUB_ADMIN"
+		}
 	}
 	ctx := r.Context()
 	var id uuid.UUID
@@ -192,17 +398,37 @@ func (h *Handler) provisionUser(w http.ResponseWriter, r *http.Request) {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
-		return tx.QueryRow(ctx, `
+		if qErr := tx.QueryRow(ctx, `
 			INSERT INTO users (id, google_sub, email, full_name, global_role, updated_at)
 			VALUES (gen_random_uuid(), $1, $2, $3, $4::"GlobalRole", now())
+			ON CONFLICT (email) DO UPDATE SET
+				global_role = CASE WHEN EXCLUDED.global_role::text <> 'STUDENT' THEN EXCLUDED.global_role ELSE users.global_role END,
+				updated_at = now()
 			RETURNING id
-		`, "provisioned:"+uuid.New().String(), body.Email, strings.TrimSpace(body.FullName), body.GlobalRole).Scan(&id)
+		`, "provisioned:"+uuid.New().String(), body.Email, fullName, role).Scan(&id); qErr != nil {
+			return qErr
+		}
+		if clubID != uuid.Nil {
+			if _, mErr := tx.Exec(ctx, `
+				INSERT INTO club_memberships (id, user_id, club_id, role, updated_at)
+				VALUES (gen_random_uuid(), $1, $2, $3::"ClubRole", now())
+				ON CONFLICT (user_id, club_id) DO UPDATE SET role = EXCLUDED.role, deleted_at = NULL, updated_at = now()
+			`, id, clubID, clubRole); mErr != nil {
+				return mErr
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		httputil.HandleError(w, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"id": id.String(), "email": body.Email, "global_role": body.GlobalRole})
+	httputil.WriteJSON(w, http.StatusCreated, map[string]any{
+		"id":          id.String(),
+		"email":       body.Email,
+		"globalRole":  role,
+		"global_role": role,
+	})
 }
 
 func (h *Handler) getUserSessions(w http.ResponseWriter, r *http.Request) {
@@ -295,15 +521,20 @@ func (h *Handler) updateUserBatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		BatchID string `json:"batch_id"`
+		BatchID   string `json:"batch_id"`
+		BatchIDCC string `json:"batchId"`
 	}
 	if err := httputil.DecodeJSON(r, &body); err != nil {
 		httputil.HandleError(w, err)
 		return
 	}
-	bid, pErr := uuid.Parse(strings.TrimSpace(body.BatchID))
+	batchIDStr := strings.TrimSpace(body.BatchID)
+	if batchIDStr == "" {
+		batchIDStr = strings.TrimSpace(body.BatchIDCC)
+	}
+	bid, pErr := uuid.Parse(batchIDStr)
 	if pErr != nil || bid == uuid.Nil {
-		httputil.HandleError(w, httputil.BadRequest("valid batch_id is required"))
+		httputil.HandleError(w, httputil.BadRequest("valid batchId is required"))
 		return
 	}
 	ctx := r.Context()
@@ -331,21 +562,44 @@ func (h *Handler) listStudents(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, err)
 		return
 	}
-	limit := httputil.ParseLimit(r, 50, 200)
-	search := strings.TrimSpace(r.URL.Query().Get("search"))
+	limit := httputil.ParseLimit(r, 50, 10000)
+	search := strings.TrimSpace(r.URL.Query().Get("q"))
+	if search == "" {
+		search = strings.TrimSpace(r.URL.Query().Get("search"))
+	}
+	statusFilter := strings.TrimSpace(r.URL.Query().Get("status"))
 	ctx := r.Context()
 	var items []map[string]any
 	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
-		q := `SELECT id, normalized_email, status::text, created_at FROM authorized_students`
-		args := []any{limit}
-		if search != "" {
-			q += ` WHERE normalized_email ILIKE $2`
-			args = append(args, "%"+search+"%")
+		q := `
+			SELECT s.id, s.normalized_email, s.status::text, s.created_at,
+				u.id, u.full_name, u.global_role::text,
+				b.admission_year, b.graduation_year,
+				p.name, p.code
+			FROM authorized_students s
+			LEFT JOIN users u ON LOWER(u.email) = s.normalized_email AND u.deleted_at IS NULL
+			LEFT JOIN user_academic_profiles ap ON ap.user_id = u.id
+			LEFT JOIN academic_batches b ON b.id = ap.batch_id
+			LEFT JOIN academic_programs p ON p.id = b.program_id
+			WHERE 1=1
+		`
+		args := []any{}
+		idx := 1
+		if statusFilter != "" && (statusFilter == "ACTIVE" || statusFilter == "REVOKED") {
+			q += ` AND s.status::text = $` + strconv.Itoa(idx)
+			args = append(args, statusFilter)
+			idx++
 		}
-		q += ` ORDER BY created_at DESC LIMIT $1`
+		if search != "" {
+			q += ` AND (s.normalized_email ILIKE $` + strconv.Itoa(idx) + ` OR u.full_name ILIKE $` + strconv.Itoa(idx) + `)`
+			args = append(args, "%"+search+"%")
+			idx++
+		}
+		q += ` ORDER BY s.created_at DESC LIMIT $` + strconv.Itoa(idx)
+		args = append(args, limit)
 		rows, qErr := tx.Query(ctx, q, args...)
 		if qErr != nil {
 			return qErr
@@ -356,10 +610,47 @@ func (h *Handler) listStudents(w http.ResponseWriter, r *http.Request) {
 			var id uuid.UUID
 			var email, status string
 			var createdAt time.Time
-			if sErr := rows.Scan(&id, &email, &status, &createdAt); sErr != nil {
+			var uID pgtype.UUID
+			var uName, uRole, progName, progCode pgtype.Text
+			var admYear, gradYear pgtype.Int4
+			if sErr := rows.Scan(&id, &email, &status, &createdAt,
+				&uID, &uName, &uRole,
+				&admYear, &gradYear,
+				&progName, &progCode,
+			); sErr != nil {
 				return sErr
 			}
-			items = append(items, map[string]any{"id": id.String(), "normalized_email": email, "status": status, "created_at": createdAt.UTC().Format(time.RFC3339Nano)})
+			var userObj any
+			if uID.Valid {
+				var acadObj any
+				if admYear.Valid && gradYear.Valid && progCode.Valid {
+					acadObj = map[string]any{
+						"batch": map[string]any{
+							"admissionYear":  admYear.Int32,
+							"graduationYear": gradYear.Int32,
+							"program": map[string]any{
+								"name": nullableText(progName),
+								"code": nullableText(progCode),
+							},
+						},
+					}
+				}
+				userObj = map[string]any{
+					"id":              uuid.UUID(uID.Bytes).String(),
+					"fullName":        nullableText(uName),
+					"globalRole":      nullableText(uRole),
+					"academicProfile": acadObj,
+				}
+			}
+			items = append(items, map[string]any{
+				"id":               id.String(),
+				"normalizedEmail":  email,
+				"normalized_email": email,
+				"status":           status,
+				"createdAt":        createdAt.UTC().Format(time.RFC3339Nano),
+				"created_at":       createdAt.UTC().Format(time.RFC3339Nano),
+				"user":             userObj,
+			})
 		}
 		return rows.Err()
 	})
@@ -367,7 +658,10 @@ func (h *Handler) listStudents(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"data": items})
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+		"data":       items,
+		"pagination": map[string]any{"next_cursor": nil},
+	})
 }
 
 func (h *Handler) addStudent(w http.ResponseWriter, r *http.Request) {

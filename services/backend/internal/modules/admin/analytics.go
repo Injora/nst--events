@@ -192,68 +192,243 @@ func (h *Handler) runScopedAnalyticsCount(w http.ResponseWriter, r *http.Request
 		case "attendance":
 			start, _ := time.Parse(time.RFC3339, r.URL.Query().Get("start"))
 			end, _ := time.Parse(time.RFC3339, r.URL.Query().Get("end"))
-			if sc.Scope == "GLOBAL" {
-				if qErr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM attendance_records WHERE status = 'PRESENT' AND marked_at BETWEEN $1 AND $2`, start, end).Scan(&count); qErr != nil {
-					return qErr
-				}
-			} else {
-				if qErr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM attendance_records ar JOIN attendance_sessions s ON s.id = ar.session_id JOIN event_clubs ec ON ec.event_id = s.event_id WHERE ar.status = 'PRESENT' AND ar.marked_at BETWEEN $1 AND $2 AND ec.club_id = ANY($3::uuid[])`, start, end, sc.ClubIDs).Scan(&count); qErr != nil {
-					return qErr
-				}
+			if end.IsZero() {
+				end = time.Now().UTC()
 			}
-			payload = map[string]any{"total": count, "series": []any{}}
+			var tsRows pgx.Rows
+			var qErr error
+			if sc.Scope == "GLOBAL" {
+				tsRows, qErr = tx.Query(ctx, `
+					SELECT to_char(date_trunc('day', marked_at), 'YYYY-MM-DD') AS d,
+						COUNT(*) FILTER (WHERE status = 'PRESENT')::bigint,
+						COUNT(*) FILTER (WHERE status <> 'PRESENT')::bigint
+					FROM attendance_records
+					WHERE marked_at BETWEEN $1 AND $2
+					GROUP BY d ORDER BY d ASC
+				`, start, end)
+			} else {
+				tsRows, qErr = tx.Query(ctx, `
+					SELECT to_char(date_trunc('day', ar.marked_at), 'YYYY-MM-DD') AS d,
+						COUNT(*) FILTER (WHERE ar.status = 'PRESENT')::bigint,
+						COUNT(*) FILTER (WHERE ar.status <> 'PRESENT')::bigint
+					FROM attendance_records ar
+					JOIN attendance_sessions s ON s.id = ar.session_id
+					JOIN event_clubs ec ON ec.event_id = s.event_id
+					WHERE ar.marked_at BETWEEN $1 AND $2 AND ec.club_id = ANY($3::uuid[])
+					GROUP BY d ORDER BY d ASC
+				`, start, end, sc.ClubIDs)
+			}
+			if qErr != nil {
+				return qErr
+			}
+			defer tsRows.Close()
+			series := make([]map[string]any, 0)
+			for tsRows.Next() {
+				var d string
+				var succ, fail int64
+				if sErr := tsRows.Scan(&d, &succ, &fail); sErr != nil {
+					return sErr
+				}
+				count += succ
+				series = append(series, map[string]any{"date": d, "success": succ, "fail": fail})
+			}
+			if rErr := tsRows.Err(); rErr != nil {
+				return rErr
+			}
+			payload = map[string]any{
+				"total":             count,
+				"series":            series,
+				"time_series":       series,
+				"failure_breakdown": []map[string]any{},
+			}
 		case "events":
+			var pRows pgx.Rows
+			var qErr error
 			if sc.Scope == "GLOBAL" {
-				if qErr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM events WHERE deleted_at IS NULL`).Scan(&count); qErr != nil {
-					return qErr
-				}
+				pRows, qErr = tx.Query(ctx, `SELECT state::text, COUNT(*)::bigint FROM events WHERE deleted_at IS NULL GROUP BY state`)
 			} else {
-				if qErr := tx.QueryRow(ctx, `SELECT COUNT(DISTINCT e.id) FROM events e JOIN event_clubs ec ON ec.event_id = e.id WHERE e.deleted_at IS NULL AND ec.club_id = ANY($1::uuid[])`, sc.ClubIDs).Scan(&count); qErr != nil {
-					return qErr
-				}
+				pRows, qErr = tx.Query(ctx, `SELECT e.state::text, COUNT(DISTINCT e.id)::bigint FROM events e JOIN event_clubs ec ON ec.event_id = e.id WHERE e.deleted_at IS NULL AND ec.club_id = ANY($1::uuid[]) GROUP BY e.state`, sc.ClubIDs)
 			}
-			payload = map[string]any{"total": count}
+			if qErr != nil {
+				return qErr
+			}
+			pipeline := map[string]int64{}
+			for pRows.Next() {
+				var st string
+				var c int64
+				if sErr := pRows.Scan(&st, &c); sErr != nil {
+					pRows.Close()
+					return sErr
+				}
+				pipeline[st] = c
+				count += c
+			}
+			if rErr := pRows.Err(); rErr != nil {
+				pRows.Close()
+				return rErr
+			}
+			pRows.Close()
+
+			var recRows pgx.Rows
+			if sc.Scope == "GLOBAL" {
+				recRows, qErr = tx.Query(ctx, `SELECT id, title, state::text, created_at FROM events WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 10`)
+			} else {
+				recRows, qErr = tx.Query(ctx, `SELECT DISTINCT e.id, e.title, e.state::text, e.created_at FROM events e JOIN event_clubs ec ON ec.event_id = e.id WHERE e.deleted_at IS NULL AND ec.club_id = ANY($1::uuid[]) ORDER BY e.created_at DESC LIMIT 10`, sc.ClubIDs)
+			}
+			if qErr != nil {
+				return qErr
+			}
+			defer recRows.Close()
+			recent := make([]map[string]any, 0)
+			for recRows.Next() {
+				var id uuid.UUID
+				var title, st string
+				var created time.Time
+				if sErr := recRows.Scan(&id, &title, &st, &created); sErr != nil {
+					return sErr
+				}
+				recent = append(recent, map[string]any{"id": id.String(), "title": title, "state": st, "createdAt": created.UTC().Format(time.RFC3339Nano)})
+			}
+			if rErr := recRows.Err(); rErr != nil {
+				return rErr
+			}
+			payload = map[string]any{
+				"total":           count,
+				"pipeline_counts": pipeline,
+				"recent_events":   recent,
+			}
 		case "registrations":
+			var regRows pgx.Rows
+			var qErr error
 			if sc.Scope == "GLOBAL" {
-				if qErr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM event_registrations WHERE deleted_at IS NULL`).Scan(&count); qErr != nil {
-					return qErr
-				}
+				regRows, qErr = tx.Query(ctx, `
+					SELECT to_char(date_trunc('day', registered_at), 'YYYY-MM-DD') AS d, COUNT(*)::bigint
+					FROM event_registrations
+					WHERE deleted_at IS NULL
+					GROUP BY d ORDER BY d ASC LIMIT 90
+				`)
 			} else {
-				if qErr := tx.QueryRow(ctx, `SELECT COUNT(DISTINCT er.id) FROM event_registrations er JOIN event_clubs ec ON ec.event_id = er.event_id WHERE er.deleted_at IS NULL AND ec.club_id = ANY($1::uuid[])`, sc.ClubIDs).Scan(&count); qErr != nil {
-					return qErr
-				}
+				regRows, qErr = tx.Query(ctx, `
+					SELECT to_char(date_trunc('day', er.registered_at), 'YYYY-MM-DD') AS d, COUNT(DISTINCT er.id)::bigint
+					FROM event_registrations er
+					JOIN event_clubs ec ON ec.event_id = er.event_id
+					WHERE er.deleted_at IS NULL AND ec.club_id = ANY($1::uuid[])
+					GROUP BY d ORDER BY d ASC LIMIT 90
+				`, sc.ClubIDs)
 			}
-			payload = map[string]any{"total": count}
+			if qErr != nil {
+				return qErr
+			}
+			defer regRows.Close()
+			series := make([]map[string]any, 0)
+			for regRows.Next() {
+				var d string
+				var c int64
+				if sErr := regRows.Scan(&d, &c); sErr != nil {
+					return sErr
+				}
+				count += c
+				series = append(series, map[string]any{"date": d, "count": c})
+			}
+			if rErr := regRows.Err(); rErr != nil {
+				return rErr
+			}
+			payload = map[string]any{"total": count, "time_series": series}
 		case "clubs":
+			var cRows pgx.Rows
+			var qErr error
 			if sc.Scope == "GLOBAL" {
-				if qErr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM clubs WHERE deleted_at IS NULL`).Scan(&count); qErr != nil {
-					return qErr
-				}
+				cRows, qErr = tx.Query(ctx, `
+					SELECT c.id, c.name,
+						(SELECT COUNT(*)::bigint FROM event_clubs ec JOIN events e ON e.id = ec.event_id WHERE ec.club_id = c.id AND e.deleted_at IS NULL),
+						(SELECT COUNT(*)::bigint FROM club_memberships cm WHERE cm.club_id = c.id AND cm.deleted_at IS NULL)
+					FROM clubs c
+					WHERE c.deleted_at IS NULL
+					ORDER BY c.name ASC
+				`)
 			} else {
-				if qErr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM clubs WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL`, sc.ClubIDs).Scan(&count); qErr != nil {
-					return qErr
-				}
+				cRows, qErr = tx.Query(ctx, `
+					SELECT c.id, c.name,
+						(SELECT COUNT(*)::bigint FROM event_clubs ec JOIN events e ON e.id = ec.event_id WHERE ec.club_id = c.id AND e.deleted_at IS NULL),
+						(SELECT COUNT(*)::bigint FROM club_memberships cm WHERE cm.club_id = c.id AND cm.deleted_at IS NULL)
+					FROM clubs c
+					WHERE c.id = ANY($1::uuid[]) AND c.deleted_at IS NULL
+					ORDER BY c.name ASC
+				`, sc.ClubIDs)
 			}
-			payload = map[string]any{"total": count}
+			if qErr != nil {
+				return qErr
+			}
+			defer cRows.Close()
+			clubsList := make([]map[string]any, 0)
+			for cRows.Next() {
+				var id uuid.UUID
+				var name string
+				var evCnt, memCnt int64
+				if sErr := cRows.Scan(&id, &name, &evCnt, &memCnt); sErr != nil {
+					return sErr
+				}
+				count++
+				clubsList = append(clubsList, map[string]any{
+					"id":            id.String(),
+					"name":          name,
+					"events_count":  evCnt,
+					"members_count": memCnt,
+				})
+			}
+			if rErr := cRows.Err(); rErr != nil {
+				return rErr
+			}
+			payload = map[string]any{"total": count, "clubs": clubsList}
 		case "disputes":
+			var dRows pgx.Rows
+			var qErr error
 			if sc.Scope == "GLOBAL" {
-				if qErr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM attendance_disputes`).Scan(&count); qErr != nil {
-					return qErr
-				}
+				dRows, qErr = tx.Query(ctx, `SELECT status::text, COUNT(*)::bigint FROM attendance_disputes GROUP BY status`)
 			} else {
-				if qErr := tx.QueryRow(ctx, `SELECT COUNT(DISTINCT ad.id) FROM attendance_disputes ad JOIN attendance_sessions s ON s.id = ad.session_id JOIN event_clubs ec ON ec.event_id = s.event_id WHERE ec.club_id = ANY($1::uuid[])`, sc.ClubIDs).Scan(&count); qErr != nil {
-					return qErr
-				}
+				dRows, qErr = tx.Query(ctx, `SELECT ad.status::text, COUNT(DISTINCT ad.id)::bigint FROM attendance_disputes ad JOIN attendance_sessions s ON s.id = ad.session_id JOIN event_clubs ec ON ec.event_id = s.event_id WHERE ec.club_id = ANY($1::uuid[]) GROUP BY ad.status`, sc.ClubIDs)
 			}
-			payload = map[string]any{"total": count}
+			if qErr != nil {
+				return qErr
+			}
+			defer dRows.Close()
+			breakdown := make([]map[string]any, 0)
+			for dRows.Next() {
+				var st string
+				var c int64
+				if sErr := dRows.Scan(&st, &c); sErr != nil {
+					return sErr
+				}
+				count += c
+				breakdown = append(breakdown, map[string]any{"status": st, "count": c})
+			}
+			if rErr := dRows.Err(); rErr != nil {
+				return rErr
+			}
+			payload = map[string]any{"total": count, "breakdown": breakdown}
 		case "users":
 			if sc.Scope != "GLOBAL" {
 				return httputil.Forbidden("User analytics require global admin role")
 			}
-			if qErr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM users WHERE deleted_at IS NULL`).Scan(&count); qErr != nil {
+			uRows, qErr := tx.Query(ctx, `SELECT global_role::text, COUNT(*)::bigint FROM users WHERE deleted_at IS NULL GROUP BY global_role ORDER BY global_role ASC`)
+			if qErr != nil {
 				return qErr
 			}
-			payload = map[string]any{"total": count}
+			defer uRows.Close()
+			roleBreakdown := make([]map[string]any, 0)
+			for uRows.Next() {
+				var role string
+				var c int64
+				if sErr := uRows.Scan(&role, &c); sErr != nil {
+					return sErr
+				}
+				count += c
+				roleBreakdown = append(roleBreakdown, map[string]any{"role": role, "count": c})
+			}
+			if rErr := uRows.Err(); rErr != nil {
+				return rErr
+			}
+			payload = map[string]any{"total": count, "role_breakdown": roleBreakdown}
 		}
 		return nil
 	})

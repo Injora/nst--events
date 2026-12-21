@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -60,14 +61,21 @@ func (h *Handler) listAuditLogs(w http.ResponseWriter, r *http.Request) {
 				_ = json.Unmarshal([]byte(newRaw.String), &newState)
 			}
 			items = append(items, map[string]any{
-				"id":             id,
+				"id":             strconv.FormatInt(id, 10),
+				"actorId":        nullableUUID(actorID),
 				"actor_id":       nullableUUID(actorID),
 				"action":         action,
+				"entityType":     entityType,
 				"entity_type":    entityType,
+				"entityId":       nullableUUID(entityID),
 				"entity_id":      nullableUUID(entityID),
+				"previousState":  prevState,
 				"previous_state": prevState,
+				"newState":       newState,
 				"new_state":      newState,
+				"ipAddress":      nullableText(ipAddr),
 				"ip_address":     nullableText(ipAddr),
+				"createdAt":      createdAt.UTC().Format(time.RFC3339Nano),
 				"created_at":     createdAt.UTC().Format(time.RFC3339Nano),
 				"actor": map[string]any{
 					"email":     nullableText(actorEmail),
@@ -81,7 +89,10 @@ func (h *Handler) listAuditLogs(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"data": items})
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+		"data":       items,
+		"pagination": map[string]any{"next_cursor": nil},
+	})
 }
 
 func (h *Handler) createProgram(w http.ResponseWriter, r *http.Request) {
@@ -289,7 +300,44 @@ func (h *Handler) listRateLimits(w http.ResponseWriter, r *http.Request) {
 		httputil.HandleError(w, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"data": items})
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+		"replicas":  1,
+		"window_ms": 900000,
+		"settings": func() []map[string]any {
+			out := make([]map[string]any, 0, len(items))
+			for _, it := range items {
+				maxVal, _ := it["max_total"].(int32)
+				out = append(out, map[string]any{
+					"bucket":                it["bucket"],
+					"max":                   maxVal,
+					"window_ms":             900000,
+					"floor":                 10,
+					"ceiling":               100000,
+					"effective_per_replica": maxVal,
+				})
+			}
+			return out
+		}(),
+		"buckets": func() []map[string]any {
+			out := make([]map[string]any, 0, len(items))
+			for _, it := range items {
+				maxVal, _ := it["max_total"].(int32)
+				out = append(out, map[string]any{
+					"bucket":      it["bucket"],
+					"max_total":   maxVal,
+					"per_replica": maxVal,
+					"enabled":     it["enabled"],
+					"source":      "db",
+					"min":         10,
+					"max":         100000,
+					"default":     maxVal,
+					"updated_at":  it["updated_at"],
+				})
+			}
+			return out
+		}(),
+		"data": items,
+	})
 }
 
 func (h *Handler) updateRateLimitBucket(w http.ResponseWriter, r *http.Request) {
@@ -301,14 +349,23 @@ func (h *Handler) updateRateLimitBucket(w http.ResponseWriter, r *http.Request) 
 	bucket := strings.TrimSpace(chi.URLParam(r, "bucket"))
 	var body struct {
 		MaxTotal int32 `json:"max_total"`
+		Max      int32 `json:"max"`
 		Enabled  *bool `json:"enabled"`
 	}
 	if err := httputil.DecodeJSON(r, &body); err != nil {
 		httputil.HandleError(w, err)
 		return
 	}
-	if bucket == "" || body.MaxTotal <= 0 || body.Enabled == nil {
-		httputil.HandleError(w, httputil.BadRequest("bucket, positive max_total, and enabled are required"))
+	maxVal := body.MaxTotal
+	if maxVal <= 0 {
+		maxVal = body.Max
+	}
+	enabled := true
+	if body.Enabled != nil {
+		enabled = *body.Enabled
+	}
+	if bucket == "" || maxVal <= 0 {
+		httputil.HandleError(w, httputil.BadRequest("bucket and positive max_total are required"))
 		return
 	}
 	ctx := r.Context()
@@ -320,7 +377,7 @@ func (h *Handler) updateRateLimitBucket(w http.ResponseWriter, r *http.Request) 
 			INSERT INTO rate_limit_settings (bucket, max_total, enabled, updated_by, updated_at)
 			VALUES ($1, $2, $3, $4, now())
 			ON CONFLICT (bucket) DO UPDATE SET max_total = EXCLUDED.max_total, enabled = EXCLUDED.enabled, updated_by = EXCLUDED.updated_by, updated_at = now()
-		`, bucket, body.MaxTotal, *body.Enabled, uid); qErr != nil {
+		`, bucket, maxVal, enabled, uid); qErr != nil {
 			return qErr
 		}
 		_, nErr := tx.Exec(ctx, `SELECT pg_notify('rate_limit_settings_changed', $1)`, bucket)
@@ -330,7 +387,7 @@ func (h *Handler) updateRateLimitBucket(w http.ResponseWriter, r *http.Request) 
 		httputil.HandleError(w, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"bucket": bucket, "max_total": body.MaxTotal, "enabled": *body.Enabled})
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"bucket": bucket, "max_total": maxVal, "enabled": enabled})
 }
 
 func (h *Handler) resetRateLimits(w http.ResponseWriter, r *http.Request) {
@@ -502,45 +559,122 @@ func (h *Handler) listAuthEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	limit := httputil.ParseLimit(r, 50, 200)
+	evFilter := strings.TrimSpace(r.URL.Query().Get("event_type"))
+	platFilter := strings.TrimSpace(r.URL.Query().Get("platform"))
+	netFilter := strings.TrimSpace(r.URL.Query().Get("network_class"))
+	userFilter := strings.TrimSpace(r.URL.Query().Get("user_id"))
+	cursorStr := strings.TrimSpace(r.URL.Query().Get("cursor"))
+	var cursorID uuid.UUID
+	if cursorStr != "" {
+		if parsed, pErr := uuid.Parse(cursorStr); pErr == nil {
+			cursorID = parsed
+		}
+	}
 	ctx := r.Context()
 	var items []map[string]any
+	var nextCursor any
 	err = database.WithSystemTx(ctx, h.pool, func(tx pgx.Tx, _ *sqlc.Queries) error {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
-		rows, qErr := tx.Query(ctx, `
-			SELECT id, user_id, event_type, platform, network_class, device_class, failure_reason, created_at
-			FROM auth_events
-			ORDER BY created_at DESC
-			LIMIT $1
-		`, limit)
+		q := `
+			SELECT ae.id, ae.user_id, ae.event_type, ae.platform, ae.app_version, ae.user_agent_family,
+				ae.device_class, ae.ip_hash, ae.raw_ip, ae.network_class, ae.failure_reason, ae.created_at,
+				u.email, u.full_name
+			FROM auth_events ae
+			LEFT JOIN users u ON u.id = ae.user_id
+			WHERE 1=1
+		`
+		args := []any{}
+		idx := 1
+		if evFilter != "" {
+			q += ` AND ae.event_type = $` + strconv.Itoa(idx)
+			args = append(args, evFilter)
+			idx++
+		}
+		if platFilter != "" {
+			q += ` AND ae.platform = $` + strconv.Itoa(idx)
+			args = append(args, platFilter)
+			idx++
+		}
+		if netFilter != "" {
+			q += ` AND ae.network_class = $` + strconv.Itoa(idx)
+			args = append(args, netFilter)
+			idx++
+		}
+		if userFilter != "" {
+			if puid, pErr := uuid.Parse(userFilter); pErr == nil {
+				q += ` AND ae.user_id = $` + strconv.Itoa(idx)
+				args = append(args, puid)
+				idx++
+			}
+		}
+		if cursorID != uuid.Nil {
+			var curCreated time.Time
+			if cErr := tx.QueryRow(ctx, `SELECT created_at FROM auth_events WHERE id = $1`, cursorID).Scan(&curCreated); cErr == nil {
+				q += ` AND (ae.created_at, ae.id) < ($` + strconv.Itoa(idx) + `, $` + strconv.Itoa(idx+1) + `)`
+				args = append(args, curCreated, cursorID)
+				idx += 2
+			}
+		}
+		q += ` ORDER BY ae.created_at DESC, ae.id DESC LIMIT $` + strconv.Itoa(idx)
+		args = append(args, limit+1)
+		rows, qErr := tx.Query(ctx, q, args...)
 		if qErr != nil {
 			return qErr
 		}
 		defer rows.Close()
-		items = make([]map[string]any, 0, limit)
+		items = make([]map[string]any, 0, limit+1)
 		for rows.Next() {
 			var id uuid.UUID
 			var eUID pgtype.UUID
-			var evType, plat, netCls string
-			var devCls, failReason pgtype.Text
+			var evType, plat, ipHash, netCls string
+			var appVer, uaFam, devCls, rawIP, failReason, uEmail, uName pgtype.Text
 			var createdAt time.Time
-			if sErr := rows.Scan(&id, &eUID, &evType, &plat, &netCls, &devCls, &failReason, &createdAt); sErr != nil {
+			if sErr := rows.Scan(&id, &eUID, &evType, &plat, &appVer, &uaFam, &devCls, &ipHash, &rawIP, &netCls, &failReason, &createdAt, &uEmail, &uName); sErr != nil {
 				return sErr
 			}
+			var userObj any
+			if eUID.Valid {
+				userObj = map[string]any{
+					"id":        uuid.UUID(eUID.Bytes).String(),
+					"email":     nullableText(uEmail),
+					"full_name": nullableText(uName),
+				}
+			}
 			items = append(items, map[string]any{
-				"id": id.String(), "user_id": nullableUUID(eUID), "event_type": evType, "platform": plat,
-				"network_class": netCls, "device_class": nullableText(devCls), "failure_reason": nullableText(failReason),
-				"created_at": createdAt.UTC().Format(time.RFC3339Nano),
+				"id":                id.String(),
+				"user_id":           nullableUUID(eUID),
+				"user":              userObj,
+				"event_type":        evType,
+				"platform":          plat,
+				"app_version":       nullableText(appVer),
+				"user_agent_family": nullableText(uaFam),
+				"device_class":      nullableText(devCls),
+				"ip_hash":           ipHash,
+				"raw_ip":            nullableText(rawIP),
+				"network_class":     netCls,
+				"failure_reason":    nullableText(failReason),
+				"created_at":        createdAt.UTC().Format(time.RFC3339Nano),
 			})
 		}
-		return rows.Err()
+		if rErr := rows.Err(); rErr != nil {
+			return rErr
+		}
+		if len(items) > limit {
+			items = items[:limit]
+			nextCursor = items[limit-1]["id"]
+		}
+		return nil
 	})
 	if err != nil {
 		httputil.HandleError(w, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"data": items})
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+		"data":       items,
+		"pagination": map[string]any{"next_cursor": nextCursor},
+	})
 }
 
 func (h *Handler) getAuthStats(w http.ResponseWriter, r *http.Request) {
@@ -555,19 +689,142 @@ func (h *Handler) getAuthStats(w http.ResponseWriter, r *http.Request) {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
-		var total, logins, failures, reuse int64
+		var total, logins, failures, reuse, dau, wau int64
 		if qErr := tx.QueryRow(ctx, `
 			SELECT
 				COUNT(*)::bigint,
 				COUNT(*) FILTER (WHERE event_type = 'LOGIN_SUCCESS')::bigint,
-				COUNT(*) FILTER (WHERE event_type = 'LOGIN_FAILED')::bigint,
-				COUNT(*) FILTER (WHERE event_type = 'REUSE_DETECTED')::bigint
+				COUNT(*) FILTER (WHERE event_type IN ('LOGIN_FAILED', 'REFRESH_FAILED'))::bigint,
+				COUNT(*) FILTER (WHERE event_type = 'REUSE_DETECTED')::bigint,
+				COUNT(DISTINCT user_id) FILTER (WHERE event_type = 'LOGIN_SUCCESS')::bigint
 			FROM auth_events
 			WHERE created_at >= now() - interval '24 hours'
-		`).Scan(&total, &logins, &failures, &reuse); qErr != nil {
+		`).Scan(&total, &logins, &failures, &reuse, &dau); qErr != nil {
 			return qErr
 		}
-		stats = map[string]any{"total_24h": total, "login_success_24h": logins, "login_failed_24h": failures, "reuse_detected_24h": reuse}
+		if qErr := tx.QueryRow(ctx, `
+			SELECT COUNT(DISTINCT user_id)::bigint FROM auth_events
+			WHERE event_type = 'LOGIN_SUCCESS' AND created_at >= now() - interval '7 days'
+		`).Scan(&wau); qErr != nil {
+			return qErr
+		}
+		platRows, pErr := tx.Query(ctx, `
+			SELECT platform, COUNT(*)::bigint FROM auth_events
+			WHERE created_at >= now() - interval '24 hours'
+			GROUP BY platform
+		`)
+		if pErr != nil {
+			return pErr
+		}
+		defer platRows.Close()
+		platformBreakdown := map[string]int64{}
+		for platRows.Next() {
+			var k string
+			var c int64
+			if sErr := platRows.Scan(&k, &c); sErr != nil {
+				return sErr
+			}
+			platformBreakdown[k] = c
+		}
+		if rErr := platRows.Err(); rErr != nil {
+			return rErr
+		}
+		netRows, nErr := tx.Query(ctx, `
+			SELECT network_class, COUNT(*)::bigint FROM auth_events
+			WHERE created_at >= now() - interval '24 hours'
+			GROUP BY network_class
+		`)
+		if nErr != nil {
+			return nErr
+		}
+		defer netRows.Close()
+		networkBreakdown := map[string]int64{}
+		for netRows.Next() {
+			var k string
+			var c int64
+			if sErr := netRows.Scan(&k, &c); sErr != nil {
+				return sErr
+			}
+			networkBreakdown[k] = c
+		}
+		if rErr := netRows.Err(); rErr != nil {
+			return rErr
+		}
+		failRows, fErr := tx.Query(ctx, `
+			SELECT COALESCE(failure_reason, 'unknown'), COUNT(*)::bigint FROM auth_events
+			WHERE event_type IN ('LOGIN_FAILED', 'REFRESH_FAILED') AND created_at >= now() - interval '24 hours'
+			GROUP BY failure_reason
+			ORDER BY COUNT(*) DESC
+			LIMIT 10
+		`)
+		if fErr != nil {
+			return fErr
+		}
+		defer failRows.Close()
+		topReasons := make([]map[string]any, 0)
+		for failRows.Next() {
+			var reason string
+			var c int64
+			if sErr := failRows.Scan(&reason, &c); sErr != nil {
+				return sErr
+			}
+			topReasons = append(topReasons, map[string]any{"reason": reason, "count": c})
+		}
+		if rErr := failRows.Err(); rErr != nil {
+			return rErr
+		}
+		tsRows, tErr := tx.Query(ctx, `
+			SELECT date_trunc('hour', created_at) AS bucket,
+				COUNT(*) FILTER (WHERE event_type = 'LOGIN_SUCCESS')::bigint,
+				COUNT(*) FILTER (WHERE event_type IN ('LOGIN_FAILED', 'REFRESH_FAILED'))::bigint
+			FROM auth_events
+			WHERE created_at >= now() - interval '24 hours'
+			GROUP BY bucket
+			ORDER BY bucket ASC
+		`)
+		if tErr != nil {
+			return tErr
+		}
+		defer tsRows.Close()
+		timeSeries := make([]map[string]any, 0)
+		for tsRows.Next() {
+			var b time.Time
+			var sc, fc int64
+			if sErr := tsRows.Scan(&b, &sc, &fc); sErr != nil {
+				return sErr
+			}
+			timeSeries = append(timeSeries, map[string]any{
+				"timestamp":     b.UTC().Format(time.RFC3339),
+				"success_count": sc,
+				"failure_count": fc,
+			})
+		}
+		if rErr := tsRows.Err(); rErr != nil {
+			return rErr
+		}
+		attempts := logins + failures
+		failureRate := float64(0)
+		if attempts > 0 {
+			failureRate = (float64(failures) / float64(attempts)) * 100
+		}
+		stats = map[string]any{
+			"total_24h":          total,
+			"login_success_24h":  logins,
+			"login_failed_24h":   failures,
+			"reuse_detected_24h": reuse,
+			"summary": map[string]any{
+				"total_success":  logins,
+				"total_failed":   failures,
+				"total_attempts": attempts,
+				"failure_rate":   failureRate,
+				"dau":            dau,
+				"wau":            wau,
+			},
+			"time_series":         timeSeries,
+			"platform_breakdown":  platformBreakdown,
+			"network_breakdown":   networkBreakdown,
+			"top_failure_reasons": topReasons,
+		}
 		return nil
 	})
 	if err != nil {
@@ -589,18 +846,35 @@ func (h *Handler) queueMonitoring(w http.ResponseWriter, r *http.Request) {
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
-		var pending, processing, done, dead int64
+		var pending, processing, waiting, retryPending, failed, done, dead, archived int64
 		if qErr := tx.QueryRow(ctx, `
 			SELECT
 				COUNT(*) FILTER (WHERE status = 'PENDING')::bigint,
 				COUNT(*) FILTER (WHERE status = 'PROCESSING')::bigint,
+				COUNT(*) FILTER (WHERE status::text = 'WAITING_FOR_RECEIPTS')::bigint,
+				COUNT(*) FILTER (WHERE status::text = 'RETRY_PENDING')::bigint,
+				COUNT(*) FILTER (WHERE status::text = 'FAILED')::bigint,
 				COUNT(*) FILTER (WHERE status = 'COMPLETED')::bigint,
-				COUNT(*) FILTER (WHERE status = 'DEAD_LETTER')::bigint
+				COUNT(*) FILTER (WHERE status = 'DEAD_LETTER')::bigint,
+				COUNT(*) FILTER (WHERE status::text = 'ARCHIVED')::bigint
 			FROM notification_jobs
-		`).Scan(&pending, &processing, &done, &dead); qErr != nil {
+		`).Scan(&pending, &processing, &waiting, &retryPending, &failed, &done, &dead, &archived); qErr != nil {
 			return qErr
 		}
-		resp = map[string]any{"pending": pending, "processing": processing, "completed": done, "dead_letter": dead}
+		resp = map[string]any{
+			"pending":                    pending,
+			"processing":                 processing,
+			"completed":                  done,
+			"dead_letter":                dead,
+			"pending_count":              pending,
+			"processing_count":           processing,
+			"waiting_for_receipts_count": waiting,
+			"retry_pending_count":        retryPending,
+			"failed_count":               failed,
+			"dead_letter_count":          dead,
+			"archived_count":             archived,
+			"completed_count":            done,
+		}
 		return nil
 	})
 	if err != nil {
@@ -631,7 +905,7 @@ func (h *Handler) queryQueueJobs(w http.ResponseWriter, r *http.Request, statusF
 		if _, sErr := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", uid.String()); sErr != nil {
 			return sErr
 		}
-		q := `SELECT id, status::text, priority, attempt_count, last_error, available_at, created_at FROM notification_jobs`
+		q := `SELECT id, status::text, priority, attempt_count, last_error, payload::text, ticket_ids::text, idempotency_key, available_at, created_at, updated_at FROM notification_jobs`
 		args := []any{limit}
 		if statusFilter != "" {
 			q += ` WHERE status::text = $2`
@@ -646,17 +920,32 @@ func (h *Handler) queryQueueJobs(w http.ResponseWriter, r *http.Request, statusF
 		items = make([]map[string]any, 0)
 		for rows.Next() {
 			var id uuid.UUID
-			var st, prio string
+			var st, prio, payloadRaw, idemKey string
 			var attempts int32
-			var lastErr pgtype.Text
-			var nextRun, createdAt time.Time
-			if sErr := rows.Scan(&id, &st, &prio, &attempts, &lastErr, &nextRun, &createdAt); sErr != nil {
+			var lastErr, ticketRaw pgtype.Text
+			var nextRun, createdAt, updatedAt time.Time
+			if sErr := rows.Scan(&id, &st, &prio, &attempts, &lastErr, &payloadRaw, &ticketRaw, &idemKey, &nextRun, &createdAt, &updatedAt); sErr != nil {
 				return sErr
 			}
+			var payload, ticketIDs any
+			_ = json.Unmarshal([]byte(payloadRaw), &payload)
+			if ticketRaw.Valid && ticketRaw.String != "" {
+				_ = json.Unmarshal([]byte(ticketRaw.String), &ticketIDs)
+			}
 			items = append(items, map[string]any{
-				"id": id.String(), "status": st, "priority": prio, "attempts": attempts,
-				"last_error": nullableText(lastErr), "next_run_at": nextRun.UTC().Format(time.RFC3339Nano),
-				"created_at": createdAt.UTC().Format(time.RFC3339Nano),
+				"id":              id.String(),
+				"status":          st,
+				"priority":        prio,
+				"attempts":        attempts,
+				"attempt_count":   attempts,
+				"payload":         payload,
+				"ticket_ids":      ticketIDs,
+				"idempotency_key": idemKey,
+				"last_error":      nullableText(lastErr),
+				"next_run_at":     nextRun.UTC().Format(time.RFC3339Nano),
+				"available_at":    nextRun.UTC().Format(time.RFC3339Nano),
+				"created_at":      createdAt.UTC().Format(time.RFC3339Nano),
+				"updated_at":      updatedAt.UTC().Format(time.RFC3339Nano),
 			})
 		}
 		return rows.Err()
@@ -665,7 +954,10 @@ func (h *Handler) queryQueueJobs(w http.ResponseWriter, r *http.Request, statusF
 		httputil.HandleError(w, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"data": items})
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+		"data":       items,
+		"pagination": map[string]any{"next_cursor": nil, "has_more": false},
+	})
 }
 
 func (h *Handler) queueJobByID(w http.ResponseWriter, r *http.Request) {
