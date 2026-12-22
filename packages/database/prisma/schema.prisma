@@ -1568,3 +1568,84 @@ model ConsumedSseTicket {
 }
 
 
+model TekronEvent {
+  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title                  String
+  slug                   String   @unique
+  description            String
+  venue                  String
+  startTime              DateTime @map("start_time") @db.Timestamptz(6)
+  endTime                DateTime @map("end_time") @db.Timestamptz(6)
+  unstopUrl              String?  @map("unstop_url")
+  submissionInstructions String?  @map("submission_instructions")
+  status                 String   @default("draft")
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  registrations TekronRegistration[]
+
+  @@map("tekron_events")
+}
+
+model TekronProfile {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email       String   @unique
+  name        String?
+  age         Int?
+  gender      String?
+  college     String?
+  phone       String?
+  avatarUrl   String?  @map("avatar_url")
+  isOnboarded Boolean  @default(false) @map("is_onboarded")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("tekron_profiles")
+}
+
+model TekronRegistration {
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tekronEventId        String    @map("tekron_event_id") @db.Uuid
+  email                String
+  teamName             String?   @map("team_name")
+  unstopRegistrationId String?   @map("unstop_registration_id")
+  source               String
+  status               String    @default("registered")
+  importedAt           DateTime? @map("imported_at") @db.Timestamptz(6)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  event TekronEvent @relation(fields: [tekronEventId], references: [id], onDelete: Restrict)
+
+  @@unique([tekronEventId, email])
+  @@index([email])
+  @@map("tekron_registrations")
+}
+
+model TekronEmailLog {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recipientEmail String    @map("recipient_email")
+  recipientName  String?   @map("recipient_name")
+  template       String    @default("welcome")
+  subject        String
+  bodyText       String?   @map("body_text")
+  status         String    @default("queued")
+  sentAt         DateTime? @map("sent_at") @db.Timestamptz(6)
+  errorMessage   String?   @map("error_message")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([recipientEmail, template])
+  @@index([status, createdAt])
+  @@map("tekron_email_logs")
+}
+
+model TekronAuthToken {
+  tokenHash String   @id @map("token_hash")
+  kind      String
+  email     String
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([email, kind])
+  @@index([expiresAt])
+  @@map("tekron_auth_tokens")
+}

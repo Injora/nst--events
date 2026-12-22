@@ -5,11 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/mail"
 	"net/url"
 	"os"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 const defaultIPPepper = "nst-events-auth-ip-pepper-default-salt"
@@ -51,6 +54,9 @@ type Config struct {
 	DBMaxConns                   int32
 	SSERevalidationInterval      time.Duration
 	SSEReconnectMaxBackoff       time.Duration
+	SMTPAddr                     string
+	SMTPFrom                     *mail.Address
+	TekronDevAdminID             uuid.UUID
 }
 
 // LogValue redacts all sensitive credentials and tokens when Config is logged.
@@ -170,6 +176,29 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		jwtLegacyUntil = &utcUntil
 	}
 
+	smtpAddr := strings.TrimSpace(getenv("SMTP_ADDR"))
+	if smtpAddr == "" && nodeEnv == "development" {
+		smtpAddr = "localhost:1025"
+	}
+	rawSMTPFrom := strings.TrimSpace(getenv("SMTP_FROM"))
+	if rawSMTPFrom == "" {
+		rawSMTPFrom = "Tekron 3.0 <tekron@localhost>"
+	}
+	smtpFrom, err := mail.ParseAddress(rawSMTPFrom)
+	if err != nil {
+		return Config{}, fmt.Errorf("config: invalid SMTP_FROM: %w", err)
+	}
+
+	var tekronDevAdminID uuid.UUID
+	if raw := strings.TrimSpace(getenv("TEKRON_DEV_ADMIN_ID")); raw != "" {
+		if nodeEnv != "development" {
+			return Config{}, errors.New("config: [STARTUP_VALIDATION_FAILED] TEKRON_DEV_ADMIN_ID is only allowed when NODE_ENV=development")
+		}
+		if tekronDevAdminID, err = uuid.Parse(raw); err != nil {
+			return Config{}, fmt.Errorf("config: invalid TEKRON_DEV_ADMIN_ID: %w", err)
+		}
+	}
+
 	cfg := Config{
 		NodeEnv:                      nodeEnv,
 		Port:                         port,
@@ -206,6 +235,9 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		DBMaxConns:                   int32(parsePositiveInt(getenv("DB_MAX_CONNS"), 20)),
 		SSERevalidationInterval:      time.Duration(parsePositiveInt(getenv("SSE_REVALIDATION_INTERVAL_MS"), 60_000)) * time.Millisecond,
 		SSEReconnectMaxBackoff:       time.Duration(parsePositiveInt(getenv("SSE_RECONNECT_MAX_BACKOFF_MS"), 30_000)) * time.Millisecond,
+		SMTPAddr:                     smtpAddr,
+		SMTPFrom:                     smtpFrom,
+		TekronDevAdminID:             tekronDevAdminID,
 	}
 
 	if cfg.AttendanceOfflineSyncEnabled {

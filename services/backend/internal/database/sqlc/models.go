@@ -2479,6 +2479,68 @@ type Team struct {
 	NormalizedName string             `json:"normalized_name"`
 }
 
+type TekronAuthToken struct {
+	TokenHash string    `json:"token_hash"`
+	Kind      string    `json:"kind"`
+	Email     string    `json:"email"`
+	ExpiresAt time.Time `json:"expires_at"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type TekronEmailLog struct {
+	ID             uuid.UUID          `json:"id"`
+	RecipientEmail string             `json:"recipient_email"`
+	RecipientName  pgtype.Text        `json:"recipient_name"`
+	Template       string             `json:"template"`
+	Subject        string             `json:"subject"`
+	BodyText       pgtype.Text        `json:"body_text"`
+	Status         string             `json:"status"`
+	SentAt         pgtype.Timestamptz `json:"sent_at"`
+	ErrorMessage   pgtype.Text        `json:"error_message"`
+	CreatedAt      time.Time          `json:"created_at"`
+}
+
+type TekronEvent struct {
+	ID                     uuid.UUID   `json:"id"`
+	Title                  string      `json:"title"`
+	Slug                   string      `json:"slug"`
+	Description            string      `json:"description"`
+	Venue                  string      `json:"venue"`
+	StartTime              time.Time   `json:"start_time"`
+	EndTime                time.Time   `json:"end_time"`
+	UnstopUrl              pgtype.Text `json:"unstop_url"`
+	SubmissionInstructions pgtype.Text `json:"submission_instructions"`
+	Status                 string      `json:"status"`
+	CreatedAt              time.Time   `json:"created_at"`
+	UpdatedAt              time.Time   `json:"updated_at"`
+}
+
+type TekronProfile struct {
+	ID          uuid.UUID   `json:"id"`
+	Email       string      `json:"email"`
+	Name        pgtype.Text `json:"name"`
+	Age         pgtype.Int4 `json:"age"`
+	Gender      pgtype.Text `json:"gender"`
+	College     pgtype.Text `json:"college"`
+	Phone       pgtype.Text `json:"phone"`
+	AvatarUrl   pgtype.Text `json:"avatar_url"`
+	IsOnboarded bool        `json:"is_onboarded"`
+	CreatedAt   time.Time   `json:"created_at"`
+	UpdatedAt   time.Time   `json:"updated_at"`
+}
+
+type TekronRegistration struct {
+	ID                   uuid.UUID          `json:"id"`
+	TekronEventID        uuid.UUID          `json:"tekron_event_id"`
+	Email                string             `json:"email"`
+	TeamName             pgtype.Text        `json:"team_name"`
+	UnstopRegistrationID pgtype.Text        `json:"unstop_registration_id"`
+	Source               string             `json:"source"`
+	Status               string             `json:"status"`
+	ImportedAt           pgtype.Timestamptz `json:"imported_at"`
+	CreatedAt            time.Time          `json:"created_at"`
+}
+
 type User struct {
 	ID              uuid.UUID          `json:"id"`
 	GoogleSub       string             `json:"google_sub"`

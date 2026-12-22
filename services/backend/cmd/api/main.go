@@ -23,6 +23,7 @@ import (
 	"github.com/nst-sdc/nst--events/services/backend/internal/database"
 	"github.com/nst-sdc/nst--events/services/backend/internal/http/middleware"
 	"github.com/nst-sdc/nst--events/services/backend/internal/http/server"
+	"github.com/nst-sdc/nst--events/services/backend/internal/modules/tekron"
 	"github.com/nst-sdc/nst--events/services/backend/internal/observability"
 	"github.com/nst-sdc/nst--events/services/backend/internal/realtime"
 )
@@ -190,6 +191,13 @@ func run(logger *slog.Logger) error {
 	telemetry := auth.NewTelemetryLogger(appPool, cfg.AuthEventsIPPepper, cfg.CampusCIDRBlocks, logger)
 	authSvc := auth.NewService(cfg, appPool, jwtSvc, googleClient, telemetry, logger)
 
+	tekronMailer := tekron.NewMailer(appPool, cfg, logger)
+	bgWG.Add(1)
+	go func() {
+		defer bgWG.Done()
+		tekronMailer.Run(ctx)
+	}()
+
 	health := database.NewHealthChecker(appPool, nil)
 	deps := server.RouterDeps{
 		Config:  cfg,
@@ -206,6 +214,8 @@ func run(logger *slog.Logger) error {
 		Pool:        appPool,
 		AuthService: authSvc,
 		SSEHub:      sseHub,
+
+		TekronMailer: tekronMailer,
 	}
 	if err := server.ValidateRouterDeps(deps); err != nil {
 		appPool.Close()

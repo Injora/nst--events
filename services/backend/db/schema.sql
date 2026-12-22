@@ -1338,6 +1338,17 @@ END;
 $$;
 
 --
+-- Name: current_tekron_email(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.current_tekron_email() RETURNS text
+    LANGUAGE sql STABLE
+    SET search_path TO 'public', 'pg_catalog'
+    AS $$
+  SELECT nullif(current_setting('app.tekron_email', true), '');
+$$;
+
+--
 -- Name: current_user_global_role(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2007,6 +2018,44 @@ CREATE FUNCTION public.is_team_member(p_team_id uuid, p_user_id uuid) RETURNS bo
         )
     )
   END;
+$$;
+
+--
+-- Name: is_tekron_admin(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.is_tekron_admin() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_catalog'
+    AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.users u
+    WHERE u.id = public.current_user_id()
+      AND u.deleted_at IS NULL
+      AND (
+        u.global_role IN ('PLATFORM_ADMIN', 'FACULTY_ADMIN')
+        OR EXISTS (
+          SELECT 1 FROM public.club_memberships cm
+          JOIN public.clubs c ON c.id = cm.club_id
+          WHERE cm.user_id = u.id
+            AND cm.role = 'CLUB_ADMIN'
+            AND cm.deleted_at IS NULL
+            AND c.status = 'ACTIVE'
+            AND c.deleted_at IS NULL
+        )
+      )
+  );
+$$;
+
+--
+-- Name: is_tekron_system(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.is_tekron_system() RETURNS boolean
+    LANGUAGE sql STABLE
+    SET search_path TO 'public', 'pg_catalog'
+    AS $$
+  SELECT public.current_user_id() IS NULL AND public.current_tekron_email() IS NULL;
 $$;
 
 --
@@ -5462,6 +5511,99 @@ CREATE TABLE public.teams (
 ALTER TABLE ONLY public.teams FORCE ROW LEVEL SECURITY;
 
 --
+-- Name: tekron_auth_tokens; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tekron_auth_tokens (
+    token_hash text NOT NULL,
+    kind text NOT NULL,
+    email text NOT NULL,
+    expires_at timestamp(6) with time zone NOT NULL,
+    created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT tekron_auth_tokens_kind_check CHECK ((kind = ANY (ARRAY['sign_in_link'::text, 'session'::text])))
+);
+
+--
+-- Name: tekron_email_logs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tekron_email_logs (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    recipient_email text NOT NULL,
+    recipient_name text,
+    template text DEFAULT 'welcome'::text NOT NULL,
+    subject text NOT NULL,
+    body_text text,
+    status text DEFAULT 'queued'::text NOT NULL,
+    sent_at timestamp(6) with time zone,
+    error_message text,
+    created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT tekron_email_logs_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'sent'::text, 'failed'::text])))
+);
+
+--
+-- Name: tekron_events; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tekron_events (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    title text NOT NULL,
+    slug text NOT NULL,
+    description text NOT NULL,
+    venue text NOT NULL,
+    start_time timestamp(6) with time zone NOT NULL,
+    end_time timestamp(6) with time zone NOT NULL,
+    unstop_url text,
+    submission_instructions text,
+    status text DEFAULT 'draft'::text NOT NULL,
+    created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT tekron_events_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'published'::text, 'cancelled'::text]))),
+    CONSTRAINT tekron_events_time_check CHECK ((end_time > start_time))
+);
+
+--
+-- Name: tekron_profiles; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tekron_profiles (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    email text NOT NULL,
+    name text,
+    age integer,
+    gender text,
+    college text,
+    phone text,
+    avatar_url text,
+    is_onboarded boolean DEFAULT false NOT NULL,
+    created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT tekron_profiles_age_check CHECK (((age >= 10) AND (age <= 100))),
+    CONSTRAINT tekron_profiles_email_check CHECK ((email = lower(email))),
+    CONSTRAINT tekron_profiles_gender_check CHECK ((gender = ANY (ARRAY['female'::text, 'male'::text, 'non_binary'::text, 'undisclosed'::text]))),
+    CONSTRAINT tekron_profiles_onboarded_check CHECK (((NOT is_onboarded) OR (num_nulls(name, age, gender, college, phone) = 0)))
+);
+
+--
+-- Name: tekron_registrations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tekron_registrations (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tekron_event_id uuid NOT NULL,
+    email text NOT NULL,
+    team_name text,
+    unstop_registration_id text,
+    source text NOT NULL,
+    status text DEFAULT 'registered'::text NOT NULL,
+    imported_at timestamp(6) with time zone,
+    created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT tekron_registrations_email_check CHECK ((email = lower(email))),
+    CONSTRAINT tekron_registrations_source_check CHECK ((source = ANY (ARRAY['unstop_csv'::text, 'direct'::text]))),
+    CONSTRAINT tekron_registrations_status_check CHECK ((status = ANY (ARRAY['registered'::text, 'interested'::text])))
+);
+
+--
 -- Name: audit_logs id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -5886,6 +6028,41 @@ ALTER TABLE ONLY public.teams
 
 ALTER TABLE ONLY public.teams
     ADD CONSTRAINT teams_pkey PRIMARY KEY (id);
+
+--
+-- Name: tekron_auth_tokens tekron_auth_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tekron_auth_tokens
+    ADD CONSTRAINT tekron_auth_tokens_pkey PRIMARY KEY (token_hash);
+
+--
+-- Name: tekron_email_logs tekron_email_logs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tekron_email_logs
+    ADD CONSTRAINT tekron_email_logs_pkey PRIMARY KEY (id);
+
+--
+-- Name: tekron_events tekron_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tekron_events
+    ADD CONSTRAINT tekron_events_pkey PRIMARY KEY (id);
+
+--
+-- Name: tekron_profiles tekron_profiles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tekron_profiles
+    ADD CONSTRAINT tekron_profiles_pkey PRIMARY KEY (id);
+
+--
+-- Name: tekron_registrations tekron_registrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tekron_registrations
+    ADD CONSTRAINT tekron_registrations_pkey PRIMARY KEY (id);
 
 --
 -- Name: user_academic_profiles user_academic_profiles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -6548,6 +6725,54 @@ CREATE INDEX system_policies_published_at_idx ON public.system_policies USING bt
 --
 
 CREATE UNIQUE INDEX teams_id_event_id_key ON public.teams USING btree (id, event_id);
+
+--
+-- Name: tekron_auth_tokens_email_kind_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX tekron_auth_tokens_email_kind_idx ON public.tekron_auth_tokens USING btree (email, kind);
+
+--
+-- Name: tekron_auth_tokens_expires_at_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX tekron_auth_tokens_expires_at_idx ON public.tekron_auth_tokens USING btree (expires_at);
+
+--
+-- Name: tekron_email_logs_recipient_email_template_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX tekron_email_logs_recipient_email_template_key ON public.tekron_email_logs USING btree (recipient_email, template);
+
+--
+-- Name: tekron_email_logs_status_created_at_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX tekron_email_logs_status_created_at_idx ON public.tekron_email_logs USING btree (status, created_at);
+
+--
+-- Name: tekron_events_slug_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX tekron_events_slug_key ON public.tekron_events USING btree (slug);
+
+--
+-- Name: tekron_profiles_email_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX tekron_profiles_email_key ON public.tekron_profiles USING btree (email);
+
+--
+-- Name: tekron_registrations_email_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX tekron_registrations_email_idx ON public.tekron_registrations USING btree (email);
+
+--
+-- Name: tekron_registrations_tekron_event_id_email_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX tekron_registrations_tekron_event_id_email_key ON public.tekron_registrations USING btree (tekron_event_id, email);
 
 --
 -- Name: user_academic_profiles_batch_id_idx; Type: INDEX; Schema: public; Owner: -
@@ -7369,6 +7594,13 @@ ALTER TABLE ONLY public.teams
     ADD CONSTRAINT teams_leader_id_fkey FOREIGN KEY (leader_id) REFERENCES public.users(id) ON UPDATE CASCADE ON DELETE RESTRICT;
 
 --
+-- Name: tekron_registrations tekron_registrations_tekron_event_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tekron_registrations
+    ADD CONSTRAINT tekron_registrations_tekron_event_id_fkey FOREIGN KEY (tekron_event_id) REFERENCES public.tekron_events(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+--
 -- Name: user_academic_profiles user_academic_profiles_assigned_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7388,6 +7620,30 @@ ALTER TABLE ONLY public.user_academic_profiles
 
 ALTER TABLE ONLY public.user_academic_profiles
     ADD CONSTRAINT user_academic_profiles_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: tekron_email_logs Admin or system reads tekron_email_logs; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Admin or system reads tekron_email_logs" ON public.tekron_email_logs FOR SELECT USING ((public.is_tekron_admin() OR public.is_tekron_system()));
+
+--
+-- Name: tekron_email_logs Admin or system updates tekron_email_logs; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Admin or system updates tekron_email_logs" ON public.tekron_email_logs FOR UPDATE USING ((public.is_tekron_admin() OR public.is_tekron_system())) WITH CHECK ((public.is_tekron_admin() OR public.is_tekron_system()));
+
+--
+-- Name: tekron_email_logs Admin queues tekron_email_logs; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Admin queues tekron_email_logs" ON public.tekron_email_logs FOR INSERT WITH CHECK (public.is_tekron_admin());
+
+--
+-- Name: tekron_registrations Admin updates tekron_registrations; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Admin updates tekron_registrations" ON public.tekron_registrations FOR UPDATE USING (public.is_tekron_admin()) WITH CHECK (public.is_tekron_admin());
 
 --
 -- Name: project_contributors Allow ALL on project_contributors; Type: POLICY; Schema: public; Owner: -
@@ -8423,6 +8679,12 @@ CREATE POLICY "Allow users to read own refresh_tokens" ON public.refresh_tokens 
 CREATE POLICY "Allow users to update own refresh_tokens" ON public.refresh_tokens FOR UPDATE TO nst_app USING ((user_id = public.current_user_id())) WITH CHECK ((user_id = public.current_user_id()));
 
 --
+-- Name: tekron_events Anyone reads non-draft tekron_events; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Anyone reads non-draft tekron_events" ON public.tekron_events FOR SELECT USING (((status <> 'draft'::text) OR public.is_tekron_admin()));
+
+--
 -- Name: notification_jobs Authenticated users can enqueue jobs; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -8471,6 +8733,38 @@ CREATE POLICY "Enable update for participants and mentors" ON public.leadership_
 CREATE POLICY "Enable update/delete for creator and admins" ON public.announcements FOR UPDATE TO nst_app USING (((created_by = public.current_user_id()) OR (public.current_user_global_role() = ANY (ARRAY['PLATFORM_ADMIN'::text, 'FACULTY_ADMIN'::text]))));
 
 --
+-- Name: tekron_profiles Owner or admin inserts tekron_profiles; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Owner or admin inserts tekron_profiles" ON public.tekron_profiles FOR INSERT WITH CHECK (((email = public.current_tekron_email()) OR (public.is_tekron_admin() AND (NOT is_onboarded))));
+
+--
+-- Name: tekron_profiles Owner or admin reads tekron_profiles; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Owner or admin reads tekron_profiles" ON public.tekron_profiles FOR SELECT USING (((email = public.current_tekron_email()) OR public.is_tekron_admin()));
+
+--
+-- Name: tekron_registrations Owner or admin reads tekron_registrations; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Owner or admin reads tekron_registrations" ON public.tekron_registrations FOR SELECT USING (((email = public.current_tekron_email()) OR public.is_tekron_admin()));
+
+--
+-- Name: tekron_profiles Owner or admin updates tekron_profiles; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Owner or admin updates tekron_profiles" ON public.tekron_profiles FOR UPDATE USING (((email = public.current_tekron_email()) OR (public.is_tekron_admin() AND (NOT is_onboarded)))) WITH CHECK (((email = public.current_tekron_email()) OR (public.is_tekron_admin() AND (NOT is_onboarded))));
+
+--
+-- Name: tekron_registrations Owner registers directly, admin imports tekron_registrations; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "Owner registers directly, admin imports tekron_registrations" ON public.tekron_registrations FOR INSERT WITH CHECK ((((email = public.current_tekron_email()) AND (source = 'direct'::text) AND (EXISTS ( SELECT 1
+   FROM public.tekron_events e
+  WHERE ((e.id = tekron_registrations.tekron_event_id) AND (e.status = 'published'::text))))) OR public.is_tekron_admin()));
+
+--
 -- Name: rate_limit_overrides Postgres superuser access to rate_limit_overrides; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -8505,6 +8799,12 @@ CREATE POLICY "System can retry and replay notification jobs" ON public.notifica
 --
 
 CREATE POLICY "System can update notifications" ON public.notifications FOR UPDATE TO nst_app USING (true) WITH CHECK (true);
+
+--
+-- Name: tekron_auth_tokens System manages tekron_auth_tokens; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY "System manages tekron_auth_tokens" ON public.tekron_auth_tokens USING (public.is_tekron_system()) WITH CHECK (public.is_tekron_system());
 
 --
 -- Name: notifications Users can delete their own notifications; Type: POLICY; Schema: public; Owner: -
@@ -9135,6 +9435,36 @@ ALTER TABLE public.system_policies ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.teams ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: tekron_auth_tokens; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.tekron_auth_tokens ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: tekron_email_logs; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.tekron_email_logs ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: tekron_events; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.tekron_events ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: tekron_profiles; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.tekron_profiles ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: tekron_registrations; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.tekron_registrations ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: user_academic_profiles; Type: ROW SECURITY; Schema: public; Owner: -

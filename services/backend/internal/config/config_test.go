@@ -177,3 +177,32 @@ func TestAssertProductionConfigRejectsUnboundedLegacyJWT(t *testing.T) {
 		t.Fatalf("expected bounded legacy JWT window to pass, got %v", err)
 	}
 }
+
+func TestTekronDevAdminIDOnlyInDevelopment(t *testing.T) {
+	t.Parallel()
+	const id = "7e4a0000-0000-4000-8000-000000000001"
+	cases := []struct {
+		nodeEnv, value string
+		wantErr        bool
+	}{
+		{"production", id, true},
+		{"test", id, true},
+		{"development", id, false},
+		{"development", "not-a-uuid", true},
+	}
+	for _, tc := range cases {
+		env := baseTestEnv()
+		env["NODE_ENV"] = tc.nodeEnv
+		env["METRICS_TOKEN"] = "prod-metrics-token-32-characters-long"
+		env["ALLOWED_ORIGINS"] = "https://events.nstsdc.org"
+		env["TEKRON_DEV_ADMIN_ID"] = tc.value
+		cfg, err := LoadFromEnv(mapGetenv(env))
+		if tc.wantErr {
+			if err == nil || !strings.Contains(err.Error(), "TEKRON_DEV_ADMIN_ID") {
+				t.Errorf("%s %q: want TEKRON_DEV_ADMIN_ID error, got %v", tc.nodeEnv, tc.value, err)
+			}
+		} else if err != nil || cfg.TekronDevAdminID.String() != id {
+			t.Errorf("%s %q: got %v %v", tc.nodeEnv, tc.value, cfg.TekronDevAdminID, err)
+		}
+	}
+}

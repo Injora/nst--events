@@ -35,6 +35,7 @@ import (
 	"github.com/nst-sdc/nst--events/services/backend/internal/modules/sse"
 	"github.com/nst-sdc/nst--events/services/backend/internal/modules/students"
 	"github.com/nst-sdc/nst--events/services/backend/internal/modules/teams"
+	"github.com/nst-sdc/nst--events/services/backend/internal/modules/tekron"
 	"github.com/nst-sdc/nst--events/services/backend/internal/modules/users"
 	"github.com/nst-sdc/nst--events/services/backend/internal/observability"
 	"github.com/nst-sdc/nst--events/services/backend/internal/realtime"
@@ -57,6 +58,7 @@ type RouterDeps struct {
 	Pool           *database.AppPool
 	AuthService    *auth.Service
 	SSEHub         *realtime.Hub
+	TekronMailer   *tekron.Mailer
 }
 
 // ValidateRouterDeps enforces production safety invariants before serving traffic.
@@ -180,6 +182,10 @@ func NewRouter(deps RouterDeps) http.Handler {
 					// DEC-07 approved deprecated compatibility stub (returns [] for team leader)
 					tr.With(authn).Get("/{id}/invitations", handlers.TeamInvitationsCompat(deps.Pool))
 					teamsHandler.MountTeamRoutes(tr, authn)
+				})
+
+				v1.Route("/tekron", func(tr chi.Router) {
+					tekron.NewHandler(deps.Pool, deps.Config, deps.AuthService, deps.TekronMailer).Mount(tr, authn)
 				})
 
 				v1.Route("/admin", func(ar chi.Router) {

@@ -1,0 +1,8 @@
+Registration ID,Team Name,Candidate's Name,Candidate's Email,Candidate's Mobile,Candidate's Organisation,Registration Date
+UNS-30001,Null Pointers,Aarav Menon,aarav.menon@example.com,+91 98000 00001,Pune Institute of Computer Technology,2026-12-10
+UNS-30001,Null Pointers,Diya Kulkarni,diya.kulkarni@example.com,+91 98000 00002,Pune Institute of Computer Technology,2026-12-10
+UNS-30002,Chrono Crew,Kabir Shaikh,Kabir.Shaikh@Example.org,9800000003,"MIT World Peace University, Pune",2026-12-11
+UNS-30003,,Meera Iyer,meera.iyer@example.net,98000-00004,COEP Technological University,2026-12-12
+UNS-30004,Solo Orbit,Rohan D'Souza,rohan.dsouza@example.com,,Fergusson College,2026-12-12
+UNS-30002,Chrono Crew,Kabir Shaikh,kabir.shaikh@example.org,9800000003,"MIT World Peace University, Pune",2026-12-13
+UNS-30005,Broken Row,No Email,not-an-email,9800000006,Unknown College,2026-12-13

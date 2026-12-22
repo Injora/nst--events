@@ -1,0 +1,1 @@
+Hi {{name}}, we see you've registered for Tekron! For a smoother fest experience—tracking your events, venues, schedules, and submissions—please complete your profile on NST Events: {{onboarding_link}}

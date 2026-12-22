@@ -35,6 +35,9 @@ func RouteLimits(next http.Handler) http.Handler {
 		case strings.HasPrefix(path, "/v1/admin/students/import"):
 			limit = StudentImportBodyLimitBytes
 			deadline = UploadDeadline
+		case strings.HasPrefix(path, "/v1/tekron/admin/events/") && strings.HasSuffix(path, "/import"):
+			limit = StudentImportBodyLimitBytes
+			deadline = UploadDeadline
 		case strings.HasSuffix(path, "/attendance/export"):
 			deadline = UploadDeadline
 		case strings.HasPrefix(path, "/v1/admin/policies"):

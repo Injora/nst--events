@@ -1,0 +1,3 @@
+Sign in to Tekron 3.0: {{sign_in_link}}
+
+This link works once and expires in 15 minutes. If you didn't request it, ignore this email.

@@ -4937,12 +4937,234 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+
+  /v1/tekron/events:
+    get:
+      operationId: listTekronEvents
+      summary: List published Tekron events
+      tags: [Tekron]
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TekronEventList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /v1/tekron/auth/request-link:
+    post:
+      operationId: requestTekronSignInLink
+      summary: Email a single-use Tekron sign-in link
+      tags: [Tekron]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TekronSignInRequest'
+      responses:
+        '204':
+          description: Success
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /v1/tekron/auth/verify:
+    post:
+      operationId: verifyTekronSignInLink
+      summary: Exchange a sign-in link token for a tekron_session cookie
+      tags: [Tekron]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TekronVerifyRequest'
+      responses:
+        '204':
+          description: Success
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/tekron/auth/logout:
+    post:
+      operationId: logoutTekron
+      summary: End the Tekron session
+      tags: [Tekron]
+      security: []
+      responses:
+        '204':
+          description: Success
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /v1/tekron/me:
+    get:
+      operationId: getTekronMe
+      summary: Get the signed-in student profile and registrations
+      tags: [Tekron]
+      security:
+        - tekronSession: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TekronMe'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/tekron/profile:
+    put:
+      operationId: saveTekronProfile
+      summary: Complete or update the Tekron profile
+      tags: [Tekron]
+      security:
+        - tekronSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TekronProfileInput'
+      responses:
+        '204':
+          description: Success
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/tekron/events/{id}/register:
+    post:
+      operationId: registerForTekronEvent
+      summary: Register, or mark interest when registration happens on Unstop
+      tags: [Tekron]
+      security:
+        - tekronSession: []
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      responses:
+        '204':
+          description: Success
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /v1/tekron/admin/dev-login:
+    post:
+      operationId: devLoginTekronAdmin
+      summary: Local development only. Sign in the seeded admin
+      tags: [Tekron]
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TekronDevLogin'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/tekron/admin/events:
+    get:
+      operationId: listTekronAdminEvents
+      summary: List all Tekron events with registration counts
+      tags: [Tekron]
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TekronAdminEventList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /v1/tekron/admin/emails:
+    get:
+      operationId: listTekronEmails
+      summary: List recent welcome emails
+      tags: [Tekron]
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TekronEmailList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /v1/tekron/admin/events/{id}/import:
+    post:
+      operationId: importTekronRegistrations
+      summary: Import an Unstop registrations CSV
+      tags: [Tekron]
+      parameters:
+        - $ref: '#/components/parameters/UUIDPathId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TekronImportUpload'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TekronImportSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    tekronSession:
+      type: apiKey
+      in: cookie
+      name: tekron_session
+      description: HttpOnly session for inter-college Tekron students
 
   parameters:
     UUIDPathId:
@@ -5381,3 +5603,235 @@ components:
     GenericObject:
       type: object
       additionalProperties: true
+
+    TekronEvent:
+      type: object
+      required: [id, title, slug, description, venue, start_time, end_time, unstop_url, submission_instructions, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+        venue:
+          type: string
+        start_time:
+          type: string
+          format: date-time
+        end_time:
+          type: string
+          format: date-time
+        unstop_url:
+          type: [string, 'null']
+        submission_instructions:
+          type: [string, 'null']
+        status:
+          type: string
+          enum: [draft, published, cancelled]
+
+    TekronEventList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TekronEvent'
+
+    TekronAdminEvent:
+      type: object
+      required: [id, title, slug, description, venue, start_time, end_time, unstop_url, submission_instructions, status, registration_count]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+        venue:
+          type: string
+        start_time:
+          type: string
+          format: date-time
+        end_time:
+          type: string
+          format: date-time
+        unstop_url:
+          type: [string, 'null']
+        submission_instructions:
+          type: [string, 'null']
+        status:
+          type: string
+          enum: [draft, published, cancelled]
+        registration_count:
+          type: integer
+
+    TekronAdminEventList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TekronAdminEvent'
+
+    TekronSignInRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+
+    TekronVerifyRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+
+    TekronProfile:
+      type: object
+      required: [name, age, gender, college, phone, avatar_url, is_onboarded]
+      properties:
+        name:
+          type: [string, 'null']
+        age:
+          type: [integer, 'null']
+        gender:
+          type: [string, 'null']
+          description: One of female, male, non_binary, undisclosed
+        college:
+          type: [string, 'null']
+        phone:
+          type: [string, 'null']
+        avatar_url:
+          type: [string, 'null']
+        is_onboarded:
+          type: boolean
+
+    TekronProfileInput:
+      type: object
+      required: [name, age, gender, college, phone]
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        age:
+          type: integer
+          minimum: 10
+          maximum: 100
+        gender:
+          type: string
+          enum: [female, male, non_binary, undisclosed]
+        college:
+          type: string
+          maxLength: 200
+        phone:
+          type: string
+        avatar_url:
+          type: [string, 'null']
+          description: An https image link or a base64 JPEG, PNG or WebP data URL up to 60 KiB
+
+    TekronRegistration:
+      type: object
+      required: [status, source, team_name, unstop_registration_id, event]
+      properties:
+        status:
+          type: string
+          enum: [registered, interested]
+        source:
+          type: string
+          enum: [unstop_csv, direct]
+        team_name:
+          type: [string, 'null']
+        unstop_registration_id:
+          type: [string, 'null']
+        event:
+          $ref: '#/components/schemas/TekronEvent'
+
+    TekronMe:
+      type: object
+      required: [email, profile, registrations]
+      properties:
+        email:
+          type: string
+        profile:
+          $ref: '#/components/schemas/TekronProfile'
+        registrations:
+          type: array
+          items:
+            $ref: '#/components/schemas/TekronRegistration'
+
+    TekronDevLogin:
+      type: object
+      required: [access_token, expires_in]
+      properties:
+        access_token:
+          type: string
+        expires_in:
+          type: integer
+
+    TekronEmail:
+      type: object
+      required: [id, recipient_email, subject, body_text, status, sent_at, error_message]
+      properties:
+        id:
+          type: string
+          format: uuid
+        recipient_email:
+          type: string
+        subject:
+          type: string
+        body_text:
+          type: [string, 'null']
+        status:
+          type: string
+          enum: [queued, sent, failed]
+        sent_at:
+          type: [string, 'null']
+          format: date-time
+        error_message:
+          type: [string, 'null']
+
+    TekronEmailList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TekronEmail'
+
+    TekronImportUpload:
+      type: object
+      required: [file]
+      properties:
+        file:
+          type: string
+          format: binary
+
+    TekronImportSummary:
+      type: object
+      required: [total_rows, added, duplicates, invalid_rows, invalid_lines, emails_queued]
+      properties:
+        total_rows:
+          type: integer
+        added:
+          type: integer
+        duplicates:
+          type: integer
+        invalid_rows:
+          type: integer
+        invalid_lines:
+          type: array
+          items: { type: integer }
+        emails_queued:
+          type: integer
